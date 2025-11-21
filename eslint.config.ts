@@ -1,11 +1,12 @@
 import eslint from '@eslint/js'
+import json from '@eslint/json'
 import prettierConfig from 'eslint-config-prettier'
 import prettierPlugin from 'eslint-plugin-prettier'
+import { Config as PrettierConfig } from 'prettier'
 import { defineConfig, globalIgnores } from 'eslint/config'
-import jsoncParser from 'jsonc-eslint-parser'
 import tseslint, { ConfigWithExtends } from 'typescript-eslint'
 
-const prettier = {
+const prettier: PrettierConfig = {
   semi: false,
   trailingComma: 'es5',
   singleQuote: true,
@@ -18,10 +19,12 @@ const prettier = {
 
 export default defineConfig(
   globalIgnores(['.yarn/'], 'Ignore .yarn directory'),
-  eslint.configs.recommended,
+
+  // lint TS and JS files
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     extends: [
+      eslint.configs.recommended,
       ...tseslint.configs.strictTypeChecked,
       ...tseslint.configs.stylisticTypeChecked,
       prettierConfig,
@@ -39,23 +42,41 @@ export default defineConfig(
       'prettier/prettier': ['warn', prettier],
     },
   } satisfies ConfigWithExtends,
+
+  // lint JSON files
   {
-    files: ['**/*.json', '**/*.jsonc'],
-    languageOptions: {
-      parser: jsoncParser,
-    },
-    plugins: {
-      prettier: prettierPlugin,
-    },
+    files: ['**/*.json'],
+    ignores: ['package-lock.json'],
+    plugins: { json, prettier: prettierPlugin },
+    language: 'json/json',
+    extends: ['json/recommended', prettierConfig],
     rules: {
       'prettier/prettier': [
         'warn',
         {
           ...prettier,
-          trailingComma: 'none', // JSON does not allow trailing commas
-          singleQuote: false, // JSON requires double quotes
-        },
+          trailingComma: 'none',
+          singleQuote: false,
+        } satisfies PrettierConfig,
       ],
     },
-  } satisfies ConfigWithExtends
+  },
+
+  // lint JSONC files
+  {
+    files: ['**/*.jsonc', '.vscode/*.json'],
+    plugins: { json, prettier: prettierPlugin },
+    language: 'json/jsonc',
+    extends: ['json/recommended', prettierConfig],
+    rules: {
+      'prettier/prettier': [
+        'warn',
+        {
+          ...prettier,
+          trailingComma: 'none',
+          singleQuote: false,
+        } satisfies PrettierConfig,
+      ],
+    },
+  }
 )

@@ -9,15 +9,14 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@eslint/json": "^0.14.0",
     "@tsconfig/node22": "^22.0.5",
     "@tsconfig/strictest": "^2.0.8",
     "@types/node": "^22.13.14",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-jsonc": "^2.21.0",
     "eslint-plugin-prettier": "^5.5.4",
     "jiti": "^2.6.1",
-    "jsonc-eslint-parser": "^2.4.1",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.47.0"
