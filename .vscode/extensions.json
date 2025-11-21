@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    // ESLint support
+    "dbaeumer.vscode-eslint",
+    // Comment rewrapping
+    "stkb.rewrap"
+  ]
+}
