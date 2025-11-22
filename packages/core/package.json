@@ -1,0 +1,14 @@
+{
+  "name": "@monorepo/core",
+  "version": "0.0.0",
+  "scripts": {
+    "lint": "yarn lint:ts && yarn lint:eslint",
+    "lint:ts": "tsc -p tsconfig.json --noEmit",
+    "lint:eslint": "eslint . --cache --max-warnings=0"
+  },
+  "devDependencies": {
+    "@monorepo/tsconfig": "*",
+    "eslint": "^9.39.1",
+    "typescript": "^5.9.3"
+  }
+}

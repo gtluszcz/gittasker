@@ -148,12 +148,16 @@ __metadata:
   resolution: "@monorepo/core@workspace:packages/core"
   dependencies:
     "@monorepo/tsconfig": "npm:*"
+    eslint: "npm:^9.39.1"
+    typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
 
 "@monorepo/tsconfig@npm:*, @monorepo/tsconfig@workspace:packages/tsconfig":
   version: 0.0.0-use.local
   resolution: "@monorepo/tsconfig@workspace:packages/tsconfig"
+  dependencies:
+    eslint: "npm:^9.39.1"
   languageName: unknown
   linkType: soft
 

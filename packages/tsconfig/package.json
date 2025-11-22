@@ -3,5 +3,12 @@
   "version": "0.0.0",
   "exports": {
     "./configs/node22.json": "./configs/node22.json"
+  },
+  "scripts": {
+    "lint": "yarn lint:eslint",
+    "lint:eslint": "eslint . --cache --max-warnings=0"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1"
   }
 }

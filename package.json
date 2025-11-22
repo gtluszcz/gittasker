@@ -5,9 +5,10 @@
     "packages/*"
   ],
   "scripts": {
-    "lint": "yarn lint:ts && yarn lint:linter",
-    "lint:ts": "tsc -p tsconfig.json --noEmit",
-    "lint:linter": "eslint . --cache --max-warnings=0"
+    "lint": "yarn lint:root",
+    "lint:root": "yarn lint:root:ts && yarn lint:root:eslint",
+    "lint:root:ts": "tsc -p tsconfig.json --noEmit",
+    "lint:root:eslint": "eslint . --cache --max-warnings=0 --ignore-pattern \"packages/**\""
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
