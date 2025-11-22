@@ -11,17 +11,12 @@
     "lint:root:eslint": "eslint . --cache --max-warnings=0 --ignore-pattern \"packages/**\""
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@eslint/json": "^0.14.0",
+    "@monorepo/eslint": "*",
     "@monorepo/tsconfig": "*",
     "@types/node": "^22.13.14",
     "eslint": "^9.39.1",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.4",
     "jiti": "^2.6.1",
-    "prettier": "^3.6.2",
     "turbo": "^2.6.1",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.47.0"
+    "typescript": "^5.9.3"
   }
 }

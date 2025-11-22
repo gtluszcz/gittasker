@@ -153,6 +153,22 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@monorepo/eslint@npm:*, @monorepo/eslint@workspace:packages/eslint":
+  version: 0.0.0-use.local
+  resolution: "@monorepo/eslint@workspace:packages/eslint"
+  dependencies:
+    "@eslint/js": "npm:^9.39.1"
+    "@eslint/json": "npm:^0.14.0"
+    "@monorepo/tsconfig": "npm:*"
+    eslint: "npm:^9.39.1"
+    eslint-config-prettier: "npm:^10.1.8"
+    eslint-plugin-prettier: "npm:^5.5.4"
+    prettier: "npm:^3.6.2"
+    typescript: "npm:^5.9.3"
+    typescript-eslint: "npm:^8.47.0"
+  languageName: unknown
+  linkType: soft
+
 "@monorepo/tsconfig@npm:*, @monorepo/tsconfig@workspace:packages/tsconfig":
   version: 0.0.0-use.local
   resolution: "@monorepo/tsconfig@workspace:packages/tsconfig"
@@ -970,18 +986,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "monorepo@workspace:."
   dependencies:
-    "@eslint/js": "npm:^9.39.1"
-    "@eslint/json": "npm:^0.14.0"
+    "@monorepo/eslint": "npm:*"
     "@monorepo/tsconfig": "npm:*"
     "@types/node": "npm:^22.13.14"
     eslint: "npm:^9.39.1"
-    eslint-config-prettier: "npm:^10.1.8"
-    eslint-plugin-prettier: "npm:^5.5.4"
     jiti: "npm:^2.6.1"
-    prettier: "npm:^3.6.2"
     turbo: "npm:^2.6.1"
     typescript: "npm:^5.9.3"
-    typescript-eslint: "npm:^8.47.0"
   languageName: unknown
   linkType: soft
 
