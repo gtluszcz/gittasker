@@ -23,11 +23,8 @@ export default defineConfig(
   },
 
   {
-    files: [
-      '**/*.jsonc',
-      // All json files inside .vscode are in fact jsonc
-      '.vscode/*.json',
-    ],
+    // All json files inside .vscode are in fact jsonc.
+    files: ['**/*.jsonc', '.vscode/*.json'],
     extends: [jsoncConfig],
   }
 )
