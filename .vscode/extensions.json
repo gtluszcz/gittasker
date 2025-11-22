@@ -3,6 +3,8 @@
     // ESLint support
     "dbaeumer.vscode-eslint",
     // Comment rewrapping
-    "stkb.rewrap"
+    "stkb.rewrap",
+    // Vitest support
+    "vitest.explorer"
   ]
 }
