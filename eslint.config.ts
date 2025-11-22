@@ -19,6 +19,7 @@ const prettier: PrettierConfig = {
 
 export default defineConfig(
   globalIgnores(['.yarn/'], 'Ignore .yarn directory'),
+  globalIgnores(['.turbo/'], 'Ignore .turbo directory'),
 
   // lint TS and JS files
   {

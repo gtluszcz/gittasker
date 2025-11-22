@@ -5,7 +5,7 @@
     "packages/*"
   ],
   "scripts": {
-    "lint": "yarn lint:root",
+    "lint": "yarn turbo run lint lint:root --log-order=grouped --output-logs=new-only",
     "lint:root": "yarn lint:root:ts && yarn lint:root:eslint",
     "lint:root:ts": "tsc -p tsconfig.json --noEmit",
     "lint:root:eslint": "eslint . --cache --max-warnings=0 --ignore-pattern \"packages/**\""
@@ -20,6 +20,7 @@
     "eslint-plugin-prettier": "^5.5.4",
     "jiti": "^2.6.1",
     "prettier": "^3.6.2",
+    "turbo": "^2.6.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.47.0"
   }
