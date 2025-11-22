@@ -1,0 +1,7 @@
+{
+  "name": "@monorepo/tsconfig",
+  "version": "0.0.0",
+  "exports": {
+    "./configs/node22.json": "./configs/node22.json"
+  }
+}

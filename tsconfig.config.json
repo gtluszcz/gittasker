@@ -1,11 +1,4 @@
 {
-  "extends": [
-    "@tsconfig/strictest/tsconfig.json",
-    "@tsconfig/node22/tsconfig.json"
-  ],
-  "include": ["*.config.ts"],
-  "compilerOptions": {
-    "module": "ESNext",
-    "moduleResolution": "Bundler"
-  }
+  "extends": "@monorepo/tsconfig/configs/node22.json",
+  "include": ["*.config.ts"]
 }

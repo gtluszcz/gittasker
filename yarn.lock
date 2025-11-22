@@ -143,6 +143,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@monorepo/core@workspace:packages/core":
+  version: 0.0.0-use.local
+  resolution: "@monorepo/core@workspace:packages/core"
+  dependencies:
+    "@monorepo/tsconfig": "npm:*"
+  languageName: unknown
+  linkType: soft
+
+"@monorepo/tsconfig@npm:*, @monorepo/tsconfig@workspace:packages/tsconfig":
+  version: 0.0.0-use.local
+  resolution: "@monorepo/tsconfig@workspace:packages/tsconfig"
+  languageName: unknown
+  linkType: soft
+
 "@nodelib/fs.scandir@npm:2.1.5":
   version: 2.1.5
   resolution: "@nodelib/fs.scandir@npm:2.1.5"
@@ -174,20 +188,6 @@ __metadata:
   version: 0.2.9
   resolution: "@pkgr/core@npm:0.2.9"
   checksum: 10c0/ac8e4e8138b1a7a4ac6282873aef7389c352f1f8b577b4850778f5182e4a39a5241facbe48361fec817f56d02b51691b383010843fb08b34a8e8ea3614688fd5
-  languageName: node
-  linkType: hard
-
-"@tsconfig/node22@npm:^22.0.5":
-  version: 22.0.5
-  resolution: "@tsconfig/node22@npm:22.0.5"
-  checksum: 10c0/c64b1d51e1556da9212463799f5096289d2cc8561eaed10cd0a0a36c25790b4c6bed30c0f846afccf8da75b5750326fa281216a908c2b67ead7b55adaf3eda22
-  languageName: node
-  linkType: hard
-
-"@tsconfig/strictest@npm:^2.0.8":
-  version: 2.0.8
-  resolution: "@tsconfig/strictest@npm:2.0.8"
-  checksum: 10c0/96d7f1c6988c284886e7f2caea87415a6ebc779dc24c3f102cfa83b7d924da1363176b09c4600d11a1205bf2d819f35515c542a4bbcbe2fe13c1d7833376d203
   languageName: node
   linkType: hard
 
@@ -968,8 +968,7 @@ __metadata:
   dependencies:
     "@eslint/js": "npm:^9.39.1"
     "@eslint/json": "npm:^0.14.0"
-    "@tsconfig/node22": "npm:^22.0.5"
-    "@tsconfig/strictest": "npm:^2.0.8"
+    "@monorepo/tsconfig": "npm:*"
     "@types/node": "npm:^22.13.14"
     eslint: "npm:^9.39.1"
     eslint-config-prettier: "npm:^10.1.8"
