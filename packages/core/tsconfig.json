@@ -1,3 +1,4 @@
 {
-  "extends": "@monorepo/tsconfig/configs/node22.json"
+  "extends": "@monorepo/tsconfig/configs/node22.json",
+  "exclude": ["coverage"]
 }

@@ -5,6 +5,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig(
   globalIgnores(['.yarn/'], 'Ignore .yarn directory'),
   globalIgnores(['.turbo/'], 'Ignore .turbo directory'),
+  globalIgnores(['**/coverage/'], 'Ignore vitest coverage directory'),
 
   {
     files: ['**/*.ts', '**/*.tsx'],
