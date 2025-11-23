@@ -23,5 +23,14 @@ export const tsConfig = defineConfig({
   },
   rules: {
     'prettier/prettier': ['warn', tsPrettierConfig],
+    '@typescript-eslint/consistent-type-definitions': ['warn', 'type'],
+    '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+    'no-restricted-imports': [
+      'warn',
+      {
+        // Restrict relative imports
+        patterns: ['.*'],
+      },
+    ],
   },
 })
