@@ -24,7 +24,7 @@ export default defineConfig(
   },
 
   {
-    // All json files inside .vscode are in fact jsonc.
+    // All the .json files inside .vscode are in fact jsonc.
     files: ['**/*.jsonc', '.vscode/*.json'],
     extends: [jsoncConfig],
   }
