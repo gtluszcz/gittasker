@@ -7,12 +7,14 @@
     "lint:eslint": "eslint . --cache --max-warnings=0"
   },
   "devDependencies": {
+    "@eslint-react/eslint-plugin": "^2.3.7",
     "@eslint/js": "^9.39.1",
     "@eslint/json": "^0.14.0",
     "@monorepo/tsconfig": "*",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
+    "eslint-plugin-react-hooks": "^7.0.1",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.47.0"

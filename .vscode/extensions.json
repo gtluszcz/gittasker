@@ -5,6 +5,8 @@
     // Comment rewrapping
     "stkb.rewrap",
     // Vitest support
-    "vitest.explorer"
+    "vitest.explorer",
+    // Tailwind CSS IntelliSense
+    "bradlc.vscode-tailwindcss"
   ]
 }

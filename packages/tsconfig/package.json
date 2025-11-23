@@ -2,7 +2,8 @@
   "name": "@monorepo/tsconfig",
   "version": "0.0.0",
   "exports": {
-    "./configs/node22.json": "./configs/node22.json"
+    "./configs/bundler.json": "./configs/bundler.json",
+    "./configs/viteReact.json": "./configs/viteReact.json"
   },
   "scripts": {
     "lint": "yarn lint:eslint",

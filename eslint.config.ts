@@ -1,11 +1,13 @@
 import { jsoncConfig, jsonConfig } from '@monorepo/eslint/src/configs/json'
 import { tsConfig } from '@monorepo/eslint/src/configs/ts'
+import { reactConfig } from '@monorepo/eslint/src/configs/react'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig(
   globalIgnores(['.yarn/'], 'Ignore .yarn directory'),
   globalIgnores(['.turbo/'], 'Ignore .turbo directory'),
   globalIgnores(['**/coverage/'], 'Ignore vitest coverage directory'),
+  globalIgnores(['**/dist/'], 'Ignore built distribution files'),
 
   {
     files: ['**/*.ts', '**/*.tsx'],
@@ -13,9 +15,14 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         projectService: true,
-        tsconfigRootDir: __dirname,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+
+  {
+    files: ['**/*.tsx'],
+    extends: [reactConfig],
   },
 
   {
