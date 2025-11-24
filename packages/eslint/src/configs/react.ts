@@ -12,5 +12,8 @@ export const reactConfig = defineConfig([
         ...globals.browser,
       },
     },
+    rules: {
+      '@eslint-react/naming-convention/use-state': 'off',
+    },
   },
 ])
