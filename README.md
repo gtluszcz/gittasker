@@ -54,6 +54,6 @@ Runs Vitest via Turbo. Configuration:
 ## Setup
 
 ```bash
-nvm use        # Node 20
+nvm use
 yarn install
 ```
