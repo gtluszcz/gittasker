@@ -1,6 +1,59 @@
-# monorepo
+# Monorepo
 
-### Tooling used:
-1. yarn 2 (berry) - node dependency manager
-   - Yarn workspace is proven to be a solid foundation for a typescript monorepo.
-   - We use `nodeLinker: node-modules` for full compatibility with Node.js and JavaScript ecosystem.
+A TypeScript monorepo using Yarn workspaces and Turbo for task orchestration.
+
+## Tech Stack
+
+- **Package Manager:** Yarn 4 with workspaces
+- **Task Runner:** Turbo
+- **Language:** TypeScript 5.9 (strict mode)
+- **Frontend:** React 19 + Vite + Tailwind CSS
+- **Testing:** Vitest
+- **Linting:** ESLint 9 (flat config) + Prettier
+
+## Structure
+
+```
+packages
+├── app
+├── core
+├── eslint
+└── tsconfig
+```
+
+- **app** - React + Vite web application with Tailwind CSS
+- **core** - Shared business logic and utilities
+- **eslint** - Shared ESLint configurations for TypeScript, React, and JSON
+- **tsconfig** - Shared TypeScript configurations
+
+## Scripts
+
+### Linting
+
+```bash
+yarn lint
+```
+
+Runs ESLint via Turbo across all packages. Configuration:
+- Root config in `eslint.config.ts` using flat config format
+- Shared configs from `@monorepo/eslint` for TypeScript, React, and JSON
+- Prettier integration for formatting (no semicolons, single quotes)
+
+### Testing
+
+```bash
+yarn test
+```
+
+Runs Vitest via Turbo. Configuration:
+- Root `vitest.config.ts` defines multi-project setup (`packages/*`)
+- Each package has its own `vitest.config.ts`
+- Test files use pattern `*.vi.test.ts`
+- Coverage via `@vitest/coverage-v8` (available but disabled by default)
+
+## Setup
+
+```bash
+nvm use        # Node 20
+yarn install
+```
