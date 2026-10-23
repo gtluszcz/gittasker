@@ -1,39 +1,108 @@
 import { parse as parseYaml } from 'yaml'
 
-// A task file in the latest format version, parsed.
-export type Content = {
+// What every task file format version has in common.
+export type GenericContent = { version: number }
+
+// Declares a format version's type, rejecting one that doesn't conform to
+// `GenericContent`.
+export type ContentVersion<T extends GenericContent> = T
+
+// Format version 1.
+export type ContentV1 = ContentVersion<{
+  version: 1
   title: string
-  version: number
   // The whole Markdown body after the frontmatter, trimmed
   description: string
-}
+}>
 
-// A task file as found on disk, before migration: the frontmatter fields (of
-// any version) and the raw body.
+// Every format version, oldest first: element `n - 1` has `version: n`. To
+// add a version, add its type here, its parser to `PARSERS` and the migration
+// from the previous version to `MIGRATIONS`; the compiler flags a missing one.
+export type Versions = [ContentV1]
+
+// A task file in the latest format version, parsed.
+export type Content = Latest<Versions>
+
+// A task file as found on disk, before parsing: the frontmatter fields and the
+// raw body. Only the version has been read.
 export type RawContent = {
   version: number
   frontmatter: Record<string, unknown>
   body: string
 }
 
-// Upgrades raw content from version `n` to `n + 1`.
-export type Migration = (raw: RawContent) => RawContent
+// The latest version of a list of versions.
+export type Latest<Vs extends readonly GenericContent[]> = Vs extends readonly [
+  ...unknown[],
+  infer Last extends GenericContent,
+]
+  ? Last
+  : never
 
-// `migrations[n]` upgrades version `n` to `n + 1`.
-export type Migrations = Record<number, Migration>
+// One parser per version: validates raw content as that version's type.
+export type Parsers<Vs extends readonly GenericContent[]> = {
+  [K in keyof Vs]: (raw: RawContent) => Vs[K] | Error
+}
 
-export const LATEST_VERSION = 1
-export const MIGRATIONS: Migrations = {}
+// One migration per step, oldest first: element `n - 1` upgrades version `n`
+// to `n + 1`.
+export type Migrations<Vs extends readonly GenericContent[]> =
+  Vs extends readonly [
+    infer From,
+    infer To extends GenericContent,
+    ...infer Rest extends GenericContent[],
+  ]
+    ? [(content: From) => To, ...Migrations<[To, ...Rest]>]
+    : []
+
+// Everything needed to read a list of versions.
+export type Format<Vs extends readonly GenericContent[]> = {
+  parsers: Parsers<Vs>
+  migrations: Migrations<Vs>
+}
+
+export function parseV1(raw: RawContent): ContentV1 | Error {
+  const { title } = raw.frontmatter
+  if (title === undefined || title === null) return new Error('Missing title')
+  if (typeof title !== 'string') return new Error('Invalid title: not text')
+  if (title.trim() === '') return new Error('Missing title')
+
+  return { version: 1, title: title.trim(), description: raw.body.trim() }
+}
+
+export const PARSERS: Parsers<Versions> = [parseV1]
+export const MIGRATIONS: Migrations<Versions> = []
+export const FORMAT: Format<Versions> = {
+  parsers: PARSERS,
+  migrations: MIGRATIONS,
+}
 
 const FRONTMATTER =
   /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/
 
 export function parseContent(text: string): Content | Error {
+  return parseWith(text, FORMAT)
+}
+
+// Reads the file, parses it as the version it declares, then migrates it to
+// the latest version of `format`.
+export function parseWith<Vs extends readonly GenericContent[]>(
+  text: string,
+  format: Format<Vs>
+): Latest<Vs> | Error {
   const raw = parseRaw(text)
   if (raw instanceof Error) return raw
-  const migrated = migrate(raw)
-  if (migrated instanceof Error) return migrated
-  return validate(migrated)
+
+  // Erased at runtime: the parsers are a plain list of functions.
+  const parsers = format.parsers as readonly ((
+    raw: RawContent
+  ) => GenericContent | Error)[]
+  const parse = raw.version >= 1 ? parsers[raw.version - 1] : undefined
+  if (!parse) return new Error(`Unknown version: ${String(raw.version)}`)
+
+  const content = parse(raw)
+  if (content instanceof Error) return content
+  return migrate<Vs>(content as Vs[number], format.migrations)
 }
 
 // Splits the file into frontmatter and body, and reads the version.
@@ -61,53 +130,42 @@ export function parseRaw(text: string): RawContent | Error {
   return { version, frontmatter, body: text.slice(match[0].length) }
 }
 
-// Runs the migrations one version at a time up to `latest`. Pure: the file on
-// disk is never touched.
-export function migrate(
-  raw: RawContent,
-  migrations: Migrations = MIGRATIONS,
-  latest: number = LATEST_VERSION
-): RawContent | Error {
-  if (raw.version > latest || raw.version < 1) {
-    return new Error(`Unknown version: ${String(raw.version)}`)
+// Runs the migrations one version at a time up to the latest. Pure: the file
+// on disk is never touched.
+export function migrate<Vs extends readonly GenericContent[]>(
+  content: Vs[number],
+  migrations: Migrations<Vs>
+): Latest<Vs> | Error {
+  // Erased at runtime: the migrations are a plain list of functions.
+  const steps = migrations as readonly ((
+    content: GenericContent
+  ) => GenericContent)[]
+  const latest = steps.length + 1
+  if (content.version > latest || content.version < 1) {
+    return new Error(`Unknown version: ${String(content.version)}`)
   }
 
-  let current = raw
+  let current: GenericContent = content
   while (current.version < latest) {
-    const migration = migrations[current.version]
-    if (!migration) {
-      return new Error(`Unknown version: ${String(current.version)}`)
-    }
     const from = current.version
+    const step = steps[from - 1]
+    if (!step) return new Error(`Unknown version: ${String(from)}`)
     try {
-      current = migration(current)
+      current = step(current)
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       return new Error(
         `Migration from version ${String(from)} failed: ${reason}`
       )
     }
+    // The types rule this out, but a cast or a plain-JS caller could not.
     if (current.version !== from + 1) {
       return new Error(
         `Migration from version ${String(from)} produced version ${String(current.version)}`
       )
     }
   }
-  return current
-}
-
-// Checks raw content in the latest format and builds the Content.
-export function validate(raw: RawContent): Content | Error {
-  const { title } = raw.frontmatter
-  if (title === undefined || title === null) return new Error('Missing title')
-  if (typeof title !== 'string') return new Error('Invalid title: not text')
-  if (title.trim() === '') return new Error('Missing title')
-
-  return {
-    title: title.trim(),
-    version: raw.version,
-    description: raw.body.trim(),
-  }
+  return current as Latest<Vs>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
