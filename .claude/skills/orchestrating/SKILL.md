@@ -54,8 +54,14 @@ The worker's prompt must include:
   lists each question with its recommended answer. Small, reversible choices
   it makes itself and records under Decisions.
 - Before finishing: run `yarn lint` and `yarn test`, no dev servers.
-- Finish with a message starting `DONE:` giving the branch, commits, a short
-  summary and what you should check.
+- Then open a PR to `main` on GitHub (`origin`): push its branch under a short
+  descriptive name (`git push origin HEAD:<name>`, e.g.
+  `fix-vite-proxy-errors`) and create the PR with `gh pr create --base main`.
+  The PR title is the task's title; the body names the task id and covers
+  what changed, why, how it was tested and what to check, and ends with the
+  repo's PR attribution. It must not merge the PR.
+- Finish with a message starting `DONE:` giving the PR URL, the branch,
+  commits, a short summary and what you should check.
 
 After starting it, tell the user what you started and what you told it,
 including any decision you made on the user's behalf.
@@ -86,24 +92,28 @@ Resume the worker with the answer via SendMessage.
 ## When a worker finishes
 
 1. Verify, don't trust the report: check the branch's commits and that the
-   worktree is clean, read the key code, and run `yarn lint` and
-   `yarn test --force` (so Turbo doesn't reuse the worker's cached results)
-   in the worktree.
-2. Report to the user: what was built, decisions the worker made, anything
-   that needs the user's judgement, and its follow-ups. Show key code (types,
-   signatures) when the user would want to check the design.
-3. Ask whether to merge.
+   worktree is clean, that the PR exists and its branch matches the local
+   one, read the key code, and run `yarn lint` and `yarn test --force` (so
+   Turbo doesn't reuse the worker's cached results) in the worktree.
+2. Report to the user: the PR link, what was built, decisions the worker
+   made, anything that needs the user's judgement, and its follow-ups. Show
+   key code (types, signatures) when the user would want to check the design.
+3. Ask whether to merge the PR.
 
 ## Merging and cleanup
 
-Only when the user says so:
+The user usually merges the PR on GitHub and tells you. Merge it yourself
+(`gh pr merge <number> --merge --delete-branch`) only when the user asks you
+to. Either way, once it's merged:
 
-1. Commit anything pending on `main` first, if the user asked for it.
-2. Merge the worker's branch into `main`.
+1. Check the PR really is merged (`gh pr view <number>`), and commit and push
+   anything pending on `main` the user asked for.
+2. `git pull` on `main`. Delete the PR's remote branch if GitHub didn't
+   (`git push origin --delete <name>`).
 3. Run `yarn lint` and `yarn test` on `main`. If something broke, fix it
    or report it; say what you changed.
-4. Remove the worktree (`git worktree remove <path>`) and delete the branch
-   (`git branch -d <branch>`), so the dashboard no longer lists it.
+4. Remove the worktree (`git worktree remove <path>`) and delete the local
+   branch (`git branch -d <branch>`), so the dashboard no longer lists it.
 
 Commit only when the user asks, and keep their approvals specific: approval
 to merge one branch doesn't cover the next.
