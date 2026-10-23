@@ -19,6 +19,7 @@ read it too, since you write the task definitions they work from.
   fresh nanoid, frontmatter, and a definition clear enough for an agent with
   no context (goal, relevant files, constraints, when it is done). Leave out
   `## Report`; the worker writes it.
+- New tasks get `status: backlog` unless the user says otherwise.
 - Write down the user's decisions in the definition, in their words where it
   matters, so the worker doesn't have to guess.
 - **Never edit a finished task to change the work.** If the user wants changes
