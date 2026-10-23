@@ -3,8 +3,13 @@ import type { ServerMessage, WorktreeDto } from '@monorepo/server/src/messages'
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed'
 
-// Address of the `@monorepo/server` websocket endpoint.
-const SERVER_WS_URL = 'ws://localhost:3000/ws'
+// Address of the `@monorepo/server`: provided by the Electron app at runtime,
+// otherwise injected at build time from `.env`.
+const server = window.server ?? {
+  host: import.meta.env.VITE_SERVER_HOST,
+  port: import.meta.env.VITE_SERVER_PORT,
+}
+const SERVER_WS_URL = `ws://${server.host}:${String(server.port)}/ws`
 const RECONNECT_DELAY_MS = 1000
 
 function applyMessage(

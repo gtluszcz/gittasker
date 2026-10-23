@@ -1,0 +1,11 @@
+{
+  "extends": "@monorepo/tsconfig/configs/bundler.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@monorepo/app/*": ["./*"]
+    }
+  },
+  "exclude": ["coverage", "dist"]
+}

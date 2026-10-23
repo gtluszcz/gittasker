@@ -1,0 +1,40 @@
+{
+  "name": "@monorepo/app",
+  "version": "0.0.0",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "dev": "yarn build:main && concurrently -k -n renderer,main,electron \"yarn dev:renderer\" \"yarn dev:main\" \"yarn dev:electron\"",
+    "dev:renderer": "yarn workspace @monorepo/web dev --port 5173 --strictPort",
+    "dev:main": "yarn build:main --watch=forever",
+    "dev:electron": "wait-on tcp:localhost:5173 && RENDERER_URL=http://localhost:5173 electronmon .",
+    "build": "yarn build:renderer && yarn build:main",
+    "build:renderer": "yarn workspace @monorepo/web build",
+    "build:main": "esbuild src/main.ts src/preload.ts --bundle --platform=node --format=cjs --external:electron --outdir=dist --out-extension:.js=.cjs",
+    "start": "yarn build && electron .",
+    "test": "vitest run --project @monorepo/app --passWithNoTests",
+    "lint": "yarn lint:ts && yarn lint:eslint",
+    "lint:ts": "tsc -p tsconfig.json --noEmit",
+    "lint:eslint": "eslint . --cache --max-warnings=0"
+  },
+  "dependencies": {
+    "@monorepo/server": "*",
+    "@monorepo/web": "*"
+  },
+  "devDependencies": {
+    "@monorepo/tsconfig": "*",
+    "@types/node": "^22.13.14",
+    "concurrently": "^10.0.6",
+    "electron": "^45.0.0",
+    "electronmon": "^2.0.4",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.13",
+    "wait-on": "^9.5.1"
+  },
+  "electronmon": {
+    "patterns": [
+      "!src/**"
+    ]
+  }
+}
