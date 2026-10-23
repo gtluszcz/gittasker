@@ -1,3 +1,4 @@
+import type { TaskDto } from '@monorepo/server/src/messages'
 import { useProject } from '@monorepo/web/src/useProject'
 
 const statusLabel = {
@@ -32,7 +33,7 @@ export function App() {
                   {[...worktree.tasks]
                     .sort((a, b) => a.id.localeCompare(b.id))
                     .map((task) => (
-                      <li key={task.id}>{task.id}</li>
+                      <TaskItem key={task.id} task={task} />
                     ))}
                 </ul>
               )}
@@ -41,5 +42,24 @@ export function App() {
         </ul>
       )}
     </main>
+  )
+}
+
+// A broken task file shows its error instead of disappearing
+function TaskItem({ task }: { task: TaskDto }) {
+  const id = <span className="font-mono text-xs text-gray-500">{task.id}</span>
+
+  if (!task.content.ok) {
+    return (
+      <li>
+        {id} <span className="text-sm text-red-600">{task.content.error}</span>
+      </li>
+    )
+  }
+
+  return (
+    <li>
+      {task.content.value.title} {id}
+    </li>
   )
 }
