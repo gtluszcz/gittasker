@@ -1,7 +1,7 @@
 ---
 title: Serve the web from the server
 version: 2
-status: backlog
+status: finished
 ---
 
 Make the server serve the built web app, so the web always talks to the
@@ -50,3 +50,58 @@ Done when:
 - After building the web, running the server alone serves the full dashboard
   at `http://localhost:3000`.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+The server now serves the built web app, the web connects to `/ws` on its own
+host, and Electron is a plain window pointed at the in-process server (or at
+Vite in `dev`). The preload, `window.server`, `VITE_SERVER_*`, `.env` and
+`base: './'` are gone.
+
+### What was done
+
+- `packages/server/src/app.ts`: `createApp(webRoot)` adds
+  `express.static(webRoot)` after `/api/health` when `webRoot` is set.
+- `packages/server/src/server.ts`: new `webRoot: string | undefined` option
+  on `startServer`, passed to `createApp`.
+- `packages/server/src/index.ts`: serves `WEB_ROOT`, default
+  `packages/web/dist` (`join(__dirname, '../../web/dist')`), and logs it.
+- `packages/web/src/useProject.ts`: connects to `ws(s)://${location.host}/ws`,
+  with `wss` when the page is `https:`.
+- `packages/web/vite.config.ts`: dropped `base: './'`; added `server.proxy`
+  for `/api` and `/ws` (`ws: true`) to `http://localhost:${SERVER_PORT ??
+  3000}`.
+- `packages/app/src/main.ts`: passes `webRoot` (`../../web/dist` from
+  `dist/`) and loads `RENDERER_URL ?? http://localhost:<port>/`; no
+  `webPreferences`.
+- Removed `packages/app/src/preload.ts` (and its esbuild entry in
+  `packages/app/package.json`), `packages/web/src/env.d.ts`,
+  `packages/web/.env`.
+- `AGENTS.md` (server, web, app notes; Running; Gotchas) and `README.md`
+  (server line) updated.
+
+### Key findings
+
+- The web's tsconfig already gets `vite/client` types from
+  `configs/viteReact.json`, so `env.d.ts` could go entirely.
+- Verified: after `yarn workspace @monorepo/web build`, the standalone server
+  on port 3917 served `/` (dashboard HTML), `/assets/*.js` (200),
+  `/api/health` (`{"ok":true}`) and a `/ws` snapshot. Killed afterwards.
+
+### Decisions
+
+- The standalone server finds the web via env var `WEB_ROOT`, defaulting to
+  `packages/web/dist` relative to `server/src`. If the folder is missing, `/`
+  is a 404 but the API still works; no warning added.
+- Electron passes `webRoot` in `dev` too (harmless; the window loads Vite).
+- Vite's proxy target port reads `SERVER_PORT` (default 3000), the same name
+  the app uses, so `SERVER_PORT=4000 yarn workspace @monorepo/app dev` lines
+  up for both processes.
+- No SPA history fallback: the web has no client-side routes.
+
+### Follow-ups
+
+- No tests cover `createApp`/`startServer`; a Vitest test with `port: 0` and
+  a temp `webRoot` would be cheap.

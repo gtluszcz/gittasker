@@ -1,11 +1,15 @@
 import express from 'express'
 
-export function createApp() {
+// `webRoot`: a built web app (`packages/web/dist`) to serve at `/`; without
+// it, only the API is served.
+export function createApp(webRoot: string | undefined) {
   const app = express()
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true })
   })
+
+  if (webRoot !== undefined) app.use(express.static(webRoot))
 
   return app
 }
