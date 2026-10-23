@@ -719,25 +719,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@monorepo/app@workspace:packages/app":
-  version: 0.0.0-use.local
-  resolution: "@monorepo/app@workspace:packages/app"
-  dependencies:
-    "@monorepo/tsconfig": "npm:*"
-    "@tailwindcss/vite": "npm:^4.1.17"
-    "@types/react": "npm:^19.2.5"
-    "@types/react-dom": "npm:^19.2.3"
-    "@vitejs/plugin-react": "npm:^5.1.1"
-    eslint: "npm:^9.39.1"
-    globals: "npm:^16.5.0"
-    react: "npm:^19.2.0"
-    react-dom: "npm:^19.2.0"
-    tailwindcss: "npm:^4.1.17"
-    typescript: "npm:~5.9.3"
-    vite: "npm:^7.2.4"
-  languageName: unknown
-  linkType: soft
-
 "@monorepo/core@workspace:packages/core":
   version: 0.0.0-use.local
   resolution: "@monorepo/core@workspace:packages/core"
@@ -772,6 +753,25 @@ __metadata:
   resolution: "@monorepo/tsconfig@workspace:packages/tsconfig"
   dependencies:
     eslint: "npm:^9.39.1"
+  languageName: unknown
+  linkType: soft
+
+"@monorepo/web@workspace:packages/web":
+  version: 0.0.0-use.local
+  resolution: "@monorepo/web@workspace:packages/web"
+  dependencies:
+    "@monorepo/tsconfig": "npm:*"
+    "@tailwindcss/vite": "npm:^4.1.17"
+    "@types/react": "npm:^19.2.5"
+    "@types/react-dom": "npm:^19.2.3"
+    "@vitejs/plugin-react": "npm:^5.1.1"
+    eslint: "npm:^9.39.1"
+    globals: "npm:^16.5.0"
+    react: "npm:^19.2.0"
+    react-dom: "npm:^19.2.0"
+    tailwindcss: "npm:^4.1.17"
+    typescript: "npm:~5.9.3"
+    vite: "npm:^7.2.4"
   languageName: unknown
   linkType: soft
 

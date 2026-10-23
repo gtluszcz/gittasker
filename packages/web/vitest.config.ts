@@ -1,11 +1,11 @@
-import viteConfig from '@monorepo/app/vite.config'
+import viteConfig from '@monorepo/web/vite.config'
 import { defineProject, mergeConfig } from 'vitest/config'
 
 export default mergeConfig(
   viteConfig,
   defineProject({
     test: {
-      name: '@monorepo/app',
+      name: '@monorepo/web',
       include: ['**/*.vi.test.ts'],
     },
   })

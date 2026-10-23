@@ -15,13 +15,13 @@ A TypeScript monorepo using Yarn workspaces and Turbo for task orchestration.
 
 ```
 packages
-├── app
 ├── core
 ├── eslint
-└── tsconfig
+├── tsconfig
+└── web
 ```
 
-- **app** - React + Vite web application with Tailwind CSS
+- **web** - React + Vite web application with Tailwind CSS
 - **core** - Shared business logic and utilities
 - **eslint** - Shared ESLint configurations for TypeScript, React, and JSON
 - **tsconfig** - Shared TypeScript configurations
