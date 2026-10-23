@@ -16,7 +16,6 @@ A TypeScript monorepo using Yarn workspaces and Turbo for task orchestration.
 ```
 packages
 ├── app
-├── core
 ├── eslint
 ├── filesystem
 ├── server
@@ -26,7 +25,6 @@ packages
 
 - **app** - Electron app that runs the server and opens the web in a window
 - **web** - React + Vite web application with Tailwind CSS
-- **core** - Shared business logic and utilities
 - **filesystem** - Watches git worktrees and their `tasks/` files on disk
 - **server** - Express + WebSocket server exposing the filesystem state to web
 - **eslint** - Shared ESLint configurations for TypeScript, React, and JSON

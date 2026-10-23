@@ -991,17 +991,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@monorepo/core@workspace:packages/core":
-  version: 0.0.0-use.local
-  resolution: "@monorepo/core@workspace:packages/core"
-  dependencies:
-    "@monorepo/tsconfig": "npm:*"
-    eslint: "npm:^9.39.1"
-    typescript: "npm:^5.9.3"
-    vitest: "npm:^4.0.13"
-  languageName: unknown
-  linkType: soft
-
 "@monorepo/eslint@npm:*, @monorepo/eslint@workspace:packages/eslint":
   version: 0.0.0-use.local
   resolution: "@monorepo/eslint@workspace:packages/eslint"
