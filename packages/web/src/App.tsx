@@ -1,4 +1,4 @@
-import type { TaskDto } from '@monorepo/server/src/messages'
+import type { TaskDto, TaskStatusDto } from '@monorepo/server/src/messages'
 import { useProject } from '@monorepo/web/src/useProject'
 
 const statusLabel = {
@@ -6,6 +6,20 @@ const statusLabel = {
   open: 'Connected',
   closed: 'Disconnected, retrying…',
 } as const
+
+const taskStatusLabel: Record<TaskStatusDto, string> = {
+  backlog: 'Backlog',
+  to_do: 'To do',
+  in_progress: 'In progress',
+  finished: 'Finished',
+}
+
+const taskStatusStyle: Record<TaskStatusDto, string> = {
+  backlog: 'bg-gray-100 text-gray-600',
+  to_do: 'bg-blue-100 text-blue-700',
+  in_progress: 'bg-amber-100 text-amber-800',
+  finished: 'bg-green-100 text-green-700',
+}
 
 export function App() {
   const { worktrees, status } = useProject()
@@ -57,9 +71,15 @@ function TaskItem({ task }: { task: TaskDto }) {
     )
   }
 
+  const { title, status } = task.content.value
   return (
     <li>
-      {task.content.value.title} {id}
+      <span
+        className={`rounded px-1.5 py-0.5 text-xs font-medium ${taskStatusStyle[status]}`}
+      >
+        {taskStatusLabel[status]}
+      </span>{' '}
+      {title} {id}
     </li>
   )
 }

@@ -5,8 +5,12 @@
 export type TaskContentDto = {
   title: string
   version: number
+  status: TaskStatusDto
   description: string
 }
+
+// Where a task stands, from not planned yet to done.
+export type TaskStatusDto = 'backlog' | 'to_do' | 'in_progress' | 'finished'
 
 export type TaskDto = {
   id: string

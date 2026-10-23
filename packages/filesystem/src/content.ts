@@ -15,10 +15,23 @@ export type ContentV1 = ContentVersion<{
   description: string
 }>
 
+// Where a task stands, from not planned yet to done.
+export const STATUSES = ['backlog', 'to_do', 'in_progress', 'finished'] as const
+export type Status = (typeof STATUSES)[number]
+
+// Format version 2: adds the task's status.
+export type ContentV2 = ContentVersion<{
+  version: 2
+  title: string
+  status: Status
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
-export type Versions = [ContentV1]
+export type Versions = [ContentV1, ContentV2]
 
 // A task file in the latest format version, parsed.
 export type Content = Latest<Versions>
@@ -62,16 +75,33 @@ export type Format<Vs extends readonly GenericContent[]> = {
 }
 
 export function parseV1(raw: RawContent): ContentV1 | Error {
-  const { title } = raw.frontmatter
-  if (title === undefined || title === null) return new Error('Missing title')
-  if (typeof title !== 'string') return new Error('Invalid title: not text')
-  if (title.trim() === '') return new Error('Missing title')
+  const title = parseTitle(raw.frontmatter['title'])
+  if (title instanceof Error) return title
 
-  return { version: 1, title: title.trim(), description: raw.body.trim() }
+  return { version: 1, title, description: raw.body.trim() }
 }
 
-export const PARSERS: Parsers<Versions> = [parseV1]
-export const MIGRATIONS: Migrations<Versions> = []
+export function parseV2(raw: RawContent): ContentV2 | Error {
+  const title = parseTitle(raw.frontmatter['title'])
+  if (title instanceof Error) return title
+  const status = parseStatus(raw.frontmatter['status'])
+  if (status instanceof Error) return status
+
+  return { version: 2, title, status, description: raw.body.trim() }
+}
+
+// Version 1 had no status. Tasks written before version 2 are treated as done.
+export function migrateV1(content: ContentV1): ContentV2 {
+  return {
+    version: 2,
+    title: content.title,
+    status: 'finished',
+    description: content.description,
+  }
+}
+
+export const PARSERS: Parsers<Versions> = [parseV1, parseV2]
+export const MIGRATIONS: Migrations<Versions> = [migrateV1]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
   migrations: MIGRATIONS,
@@ -166,6 +196,27 @@ export function migrate<Vs extends readonly GenericContent[]>(
     }
   }
   return current as Latest<Vs>
+}
+
+function parseTitle(title: unknown): string | Error {
+  if (title === undefined || title === null) return new Error('Missing title')
+  if (typeof title !== 'string') return new Error('Invalid title: not text')
+  if (title.trim() === '') return new Error('Missing title')
+  return title.trim()
+}
+
+function parseStatus(status: unknown): Status | Error {
+  if (status === undefined || status === null) {
+    return new Error('Missing status')
+  }
+  if (!isStatus(status)) {
+    return new Error(`Invalid status: ${JSON.stringify(status)}`)
+  }
+  return status
+}
+
+function isStatus(value: unknown): value is Status {
+  return (STATUSES as readonly unknown[]).includes(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

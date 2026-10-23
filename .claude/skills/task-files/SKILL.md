@@ -31,12 +31,13 @@ Never make up an id by hand or derive it from the title.
 ## File format
 
 A task file is Markdown with YAML frontmatter. The current format version is
-**1**; always write it.
+**2**; always write it for new tasks.
 
 ```markdown
 ---
 title: Short imperative summary of the task
-version: 1
+version: 2
+status: to_do
 ---
 
 The task definition: what to do, relevant context, and when it is done.
@@ -49,6 +50,16 @@ The task definition: what to do, relevant context, and when it is done.
 - `title`: one line, imperative ("Parse task files in filesystem").
 - `version`: the task file format version, not a revision counter. Don't bump
   it when you edit the task.
+- `status`: where the task stands. Required in version 2; it must be one of:
+  - `backlog`: not planned yet.
+  - `to_do`: ready to be picked up.
+  - `in_progress`: an agent is working on it.
+  - `finished`: done.
+
+**Never upgrade an existing task file's version**, not even your own task's.
+A version 1 task (no `status`) stays version 1 and has no status to update;
+the dashboard shows it as `finished`. Only tasks created after version 2 was
+added are written as version 2.
 
 **Never add a new format version on your own.** A new version is needed only
 when a feature has to store something task files don't hold yet, and that is a
@@ -74,6 +85,9 @@ agent that started you) gave you.
   worktrees.
 - **Don't rewrite the definition.** If it's wrong or unclear, note it under
   Open questions and tell your manager.
+- **Keep the status current**, like the report: if your task is version 2,
+  set `status: in_progress` when you start and `status: finished` when the
+  work is done. A version 1 task has no status; leave its frontmatter alone.
 - **Keep the report current while you work**, not only at the end. Update it
   after each meaningful step (a finding, a decision, a finished piece of
   work), so the dashboard shows real progress and the next agent can pick up
@@ -124,8 +138,9 @@ report and tell your manager instead.
 When you are allowed:
 
 1. Generate a fresh id with the command above.
-2. Write `tasks/<id>.md` with the frontmatter and a definition clear enough
-   for an agent with no context. Leave out `## Report`; the agent who takes
+2. Write `tasks/<id>.md` with the version 2 frontmatter and a definition
+   clear enough for an agent with no context. Set `status` to `backlog` or
+   `to_do`, as your manager told you. Leave out `## Report`; the agent who takes
    the task writes it.
 3. Mention the new task's id under Follow-ups in your own report.
 

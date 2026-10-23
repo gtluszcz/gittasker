@@ -4,6 +4,7 @@ import {
   type Format,
   type GenericContent,
   migrate,
+  migrateV1,
   type Migrations,
   parseContent,
   parseRaw,
@@ -16,11 +17,12 @@ function expectError(result: GenericContent | Error, message: string | RegExp) {
 }
 
 describe('parseContent', () => {
-  it('parses a task, keeping the whole body as the description', () => {
+  it('parses a version 2 task, keeping the whole body as the description', () => {
     const text = [
       '---',
       'title: Parse task files',
-      'version: 1',
+      'version: 2',
+      'status: in_progress',
       '---',
       '',
       'Do the thing.',
@@ -33,15 +35,40 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 1,
+      version: 2,
+      status: 'in_progress',
       description: 'Do the thing.\n\n## Report\n\nDone.',
     })
+  })
+
+  it('parses each status', () => {
+    for (const status of ['backlog', 'to_do', 'in_progress', 'finished']) {
+      expect(
+        parseContent(`---\ntitle: A\nversion: 2\nstatus: ${status}\n---\n`)
+      ).toEqual({ title: 'A', version: 2, status, description: '' })
+    }
+  })
+
+  it('migrates a version 1 task to version 2 as finished', () => {
+    expect(parseContent('---\ntitle: A\nversion: 1\n---\nBody\n')).toEqual({
+      title: 'A',
+      version: 2,
+      status: 'finished',
+      description: 'Body',
+    })
+  })
+
+  it('ignores a status in a version 1 task', () => {
+    expect(
+      parseContent('---\ntitle: A\nversion: 1\nstatus: to_do\n---\n')
+    ).toMatchObject({ version: 2, status: 'finished' })
   })
 
   it('parses an empty body', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---')).toEqual({
       title: 'A',
-      version: 1,
+      version: 2,
+      status: 'finished',
       description: '',
     })
   })
@@ -51,7 +78,8 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'A',
-      version: 1,
+      version: 2,
+      status: 'finished',
       description: 'Body',
     })
   })
@@ -97,8 +125,8 @@ describe('parseContent', () => {
 
   it('fails on an unknown version', () => {
     expectError(
-      parseContent('---\ntitle: A\nversion: 2\n---\n'),
-      'Unknown version: 2'
+      parseContent('---\ntitle: A\nversion: 3\n---\n'),
+      'Unknown version: 3'
     )
     expectError(
       parseContent('---\ntitle: A\nversion: 0\n---\n'),
@@ -120,6 +148,52 @@ describe('parseContent', () => {
       parseContent('---\ntitle: [a]\nversion: 1\n---\n'),
       'Invalid title'
     )
+  })
+
+  it('fails on a version 2 task without a title', () => {
+    expectError(
+      parseContent('---\nversion: 2\nstatus: to_do\n---\n'),
+      'Missing title'
+    )
+  })
+
+  it('fails on a version 2 task without a status', () => {
+    expectError(
+      parseContent('---\ntitle: A\nversion: 2\n---\n'),
+      'Missing status'
+    )
+    expectError(
+      parseContent('---\ntitle: A\nversion: 2\nstatus:\n---\n'),
+      'Missing status'
+    )
+  })
+
+  it('fails on an unknown status', () => {
+    expectError(
+      parseContent('---\ntitle: A\nversion: 2\nstatus: done\n---\n'),
+      'Invalid status: "done"'
+    )
+    expectError(
+      parseContent('---\ntitle: A\nversion: 2\nstatus: 1\n---\n'),
+      'Invalid status: 1'
+    )
+    expectError(
+      parseContent('---\ntitle: A\nversion: 2\nstatus: To_Do\n---\n'),
+      'Invalid status'
+    )
+  })
+})
+
+describe('migrateV1', () => {
+  it('keeps the title and description and marks the task finished', () => {
+    expect(
+      migrateV1({ version: 1, title: 'Old', description: 'Definition' })
+    ).toEqual({
+      version: 2,
+      title: 'Old',
+      status: 'finished',
+      description: 'Definition',
+    })
   })
 })
 
