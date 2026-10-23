@@ -6,7 +6,10 @@ export function serializeTask(task: Task): TaskDto {
   return {
     id: task.id,
     path: task.path,
-    content: task.content,
+    content:
+      task.content instanceof Error
+        ? { ok: false, error: task.content.message }
+        : { ok: true, value: task.content },
     lastModified: task.lastModified,
   }
 }

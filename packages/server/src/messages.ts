@@ -1,10 +1,18 @@
 // Shared with the web package, so this file must not import anything
 // Node-specific.
 
+// A parsed task file, in the latest format version.
+export type TaskContentDto = {
+  title: string
+  version: number
+  description: string
+}
+
 export type TaskDto = {
   id: string
   path: string
-  content: string
+  // Either the parsed task or why its file couldn't be parsed
+  content: { ok: true; value: TaskContentDto } | { ok: false; error: string }
   lastModified: number
 }
 
