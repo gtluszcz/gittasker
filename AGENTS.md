@@ -17,7 +17,10 @@ them):
   can live anywhere on disk.
 - **Tasks:** one file per task in `<worktree>/tasks/`. The filename may have any
   extension or none; the task id is the basename without extension
-  (`tasks/task_001.md` → `task_001`).
+  (`tasks/task_001.md` → `task_001`). Agents write tasks as
+  `tasks/<nanoid>.md` with frontmatter and a report; the `task-files` skill
+  (`.claude/skills/task-files/SKILL.md`) has the rules. Read it before
+  creating or editing a task file. Task files are never renamed.
 - **State-as-logs:** agents write unique files rather than sharing one state
   file, so there are no merge conflicts; history lives in git commits.
 - **Latest snapshot:** if the same task file exists in several worktrees, the
