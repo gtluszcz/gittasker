@@ -6,28 +6,21 @@ const requestedPort = Number(process.env['SERVER_PORT'] ?? 3000)
 const projectPath = process.env['PROJECT_PATH'] ?? process.cwd()
 
 // `__dirname` is `packages/app/dist` once bundled.
-const webIndexPath = join(__dirname, '../../web/dist/index.html')
+const webRoot = join(__dirname, '../../web/dist')
 // Set by the `dev` script to the web's Vite dev server, for hot reload.
 const rendererUrl = process.env['RENDERER_URL']
-const preloadPath = join(__dirname, 'preload.cjs')
 
 function createWindow(serverPort: number) {
-  const window = new BrowserWindow({
-    width: 1000,
-    height: 700,
-    webPreferences: {
-      preload: preloadPath,
-      // Read by the preload script, which exposes it to the web.
-      additionalArguments: [`--server-port=${String(serverPort)}`],
-    },
-  })
-  void (rendererUrl === undefined
-    ? window.loadFile(webIndexPath)
-    : window.loadURL(rendererUrl))
+  const window = new BrowserWindow({ width: 1000, height: 700 })
+  void window.loadURL(rendererUrl ?? `http://localhost:${String(serverPort)}/`)
 }
 
 void app.whenReady().then(async () => {
-  const server = await startServer({ port: requestedPort, projectPath })
+  const server = await startServer({
+    port: requestedPort,
+    projectPath,
+    webRoot,
+  })
   app.on('will-quit', () => {
     server.close()
   })

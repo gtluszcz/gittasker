@@ -46,38 +46,42 @@ filesystem ──▶ server ──(websocket)──▶ web
   `Task` watches its file. All three are typed `EventEmitter`s; `Project`
   re-emits `worktree.*` and `task.*` events. Call `unwatch()` to stop.
 - **`server`**: Express + `ws` on one HTTP server. `startServer({ port,
-  projectPath })` returns `{ port, close }`. `port: 0` picks a free port, and the
-  returned `port` is the real one. Data flows over the websocket at `/ws`: a
-  `snapshot` on connect, then one message per event. HTTP has only
-  `/api/health`. Add REST endpoints only for commands (writes), not reads.
+  projectPath, webRoot })` returns `{ port, close }`. `port: 0` picks a free
+  port, and the returned `port` is the real one. `webRoot` is a built
+  `web/dist` folder served statically at `/` (`undefined`: API only). Data
+  flows over the websocket at `/ws`: a `snapshot` on connect, then one message
+  per event. Besides the web files, HTTP has only `/api/health`. Add REST
+  endpoints only for commands (writes), not reads.
 - **`server/src/messages.ts`**: the wire types (`ServerMessage`, `TaskDto`,
   `WorktreeDto`). They're shared with `web`, so this file must not import
   anything Node-specific.
 - **`web`**: React + Tailwind. `useProject` keeps a live copy of the state from
-  the websocket and reconnects every second. The server address comes from
-  `window.server` (set by the Electron preload) or, in a plain browser, from the
-  build-time `VITE_SERVER_HOST`/`VITE_SERVER_PORT` in `packages/web/.env`.
-- **`app`**: Electron. The main process runs the server **in-process** and opens
-  a window. The port is chosen at runtime (`SERVER_PORT`, default 3000) and
-  reaches the renderer via `additionalArguments` → `preload.ts` →
-  `contextBridge` (`window.server`). Don't bake the port in at build time.
+  the websocket and reconnects every second. The page is always served by the
+  server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
+  on its own host (`location.host`). Server + web are a complete app; never
+  give the web its server address any other way.
+- **`app`**: Electron, a thin wrapper. The main process runs the server
+  **in-process** (port from `SERVER_PORT`, default 3000) with `webRoot`
+  pointing at `web/dist`, and opens a window at `http://localhost:<port>/`. In
+  `dev` the window loads Vite instead (`RENDERER_URL`). There's no preload:
+  everything the web needs goes over the websocket or HTTP.
 
 ## Running
 
 ```bash
 yarn workspace @monorepo/app dev     # Electron + Vite HMR + main rebuild/restart
 yarn workspace @monorepo/app start   # production-like build, then Electron
-yarn workspace @monorepo/server dev  # server alone (tsx watch)
-yarn workspace @monorepo/web dev     # web alone in a browser
+yarn workspace @monorepo/server dev  # server alone (tsx watch), serves web/dist
+yarn workspace @monorepo/web dev     # web with HMR in a browser, needs the server
 ```
 
 - Ports: server 3000 (`SERVER_PORT` in app, `PORT` in server), Vite 5173
   (fixed with `--strictPort` in the app's `dev`). Check that both are free
-  first.
+  first. Vite's proxy targets `SERVER_PORT` (default 3000).
+- The server alone serves the dashboard from `WEB_ROOT` (default
+  `packages/web/dist`); run `yarn workspace @monorepo/web build` first.
 - `PROJECT_PATH` sets the repo to watch (default: cwd; any subfolder of the repo
   works).
-- The web's `base: './'` is required: the Electron build loads it via
-  `file://`.
 
 ## Conventions
 
@@ -122,8 +126,8 @@ yarn test
   `export` and `( … )` groups are not supported.
 - **`tsx` runs packages without `"type": "module"` as CommonJS**, so top-level
   `await` fails there. `server/src/index.ts` uses `.then()` for that reason.
-- **Electron main and preload** are bundled by esbuild into
-  `packages/app/dist/*.cjs`. The bundle includes the `server` and `filesystem`
+- **Electron main** is bundled by esbuild into
+  `packages/app/dist/main.cjs`. The bundle includes the `server` and `filesystem`
   sources, which is why Node never has to resolve the extensionless
   `@monorepo/*/src/...` imports at runtime. Only `electron` is external. Use
   `--watch=forever` under `concurrently`: plain `--watch` exits when stdin

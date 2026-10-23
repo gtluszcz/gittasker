@@ -7,6 +7,9 @@ import { attachWebSocket } from '@monorepo/server/src/websocket'
 export type ServerOptions = {
   port: number
   projectPath: string
+  // Folder of the built web app to serve at `/`; `undefined` serves only the
+  // API.
+  webRoot: string | undefined
 }
 
 export type RunningServer = {
@@ -19,9 +22,10 @@ export type RunningServer = {
 export function startServer({
   port,
   projectPath,
+  webRoot,
 }: ServerOptions): Promise<RunningServer> {
   const project = new Project(projectPath)
-  const server = createServer(createApp())
+  const server = createServer(createApp(webRoot))
   const wss = attachWebSocket(server, project)
 
   const close = () => {

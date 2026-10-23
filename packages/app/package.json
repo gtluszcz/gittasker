@@ -9,7 +9,7 @@
     "dev:electron": "wait-on tcp:localhost:5173 && RENDERER_URL=http://localhost:5173 electronmon .",
     "build": "yarn build:renderer && yarn build:main",
     "build:renderer": "yarn workspace @monorepo/web build",
-    "build:main": "esbuild src/main.ts src/preload.ts --bundle --platform=node --format=cjs --external:electron --outdir=dist --out-extension:.js=.cjs",
+    "build:main": "esbuild src/main.ts --bundle --platform=node --format=cjs --external:electron --outdir=dist --out-extension:.js=.cjs",
     "start": "yarn build && electron .",
     "test": "vitest run --project @monorepo/app --passWithNoTests",
     "lint": "yarn lint:ts && yarn lint:eslint",
