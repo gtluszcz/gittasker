@@ -1,0 +1,45 @@
+import { useProject } from '@monorepo/web/src/useProject'
+
+const statusLabel = {
+  connecting: 'Connecting…',
+  open: 'Connected',
+  closed: 'Disconnected, retrying…',
+} as const
+
+export function App() {
+  const { worktrees, status } = useProject()
+
+  return (
+    <main className="mx-auto max-w-3xl p-6">
+      <header className="mb-6 flex items-baseline justify-between">
+        <h1 className="text-2xl font-bold">Worktrees</h1>
+        <span className="text-sm text-gray-500">{statusLabel[status]}</span>
+      </header>
+
+      {worktrees.length === 0 ? (
+        <p className="text-gray-500">No worktrees.</p>
+      ) : (
+        <ul className="space-y-4">
+          {worktrees.map((worktree) => (
+            <li key={worktree.path} className="rounded border p-4">
+              <h2 className="font-mono text-sm font-semibold">
+                {worktree.path}
+              </h2>
+              {worktree.tasks.length === 0 ? (
+                <p className="mt-2 text-sm text-gray-500">No tasks.</p>
+              ) : (
+                <ul className="mt-2 list-disc pl-5">
+                  {[...worktree.tasks]
+                    .sort((a, b) => a.id.localeCompare(b.id))
+                    .map((task) => (
+                      <li key={task.id}>{task.id}</li>
+                    ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  )
+}

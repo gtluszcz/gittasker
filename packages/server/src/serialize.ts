@@ -1,17 +1,6 @@
 import type { Task } from '@monorepo/filesystem/src/task'
 import type { Worktree } from '@monorepo/filesystem/src/worktree'
-
-export type TaskDto = {
-  id: string
-  path: string
-  content: string
-  lastModified: number
-}
-
-export type WorktreeDto = {
-  path: string
-  tasks: TaskDto[]
-}
+import type { TaskDto, WorktreeDto } from '@monorepo/server/src/messages'
 
 export function serializeTask(task: Task): TaskDto {
   return {

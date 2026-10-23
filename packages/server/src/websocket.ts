@@ -1,20 +1,11 @@
 import type { Server } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { Project } from '@monorepo/filesystem/src/project'
+import type { ServerMessage } from '@monorepo/server/src/messages'
 import {
   serializeTask,
   serializeWorktree,
-  type TaskDto,
-  type WorktreeDto,
 } from '@monorepo/server/src/serialize'
-
-export type ServerMessage =
-  | { type: 'snapshot'; worktrees: WorktreeDto[] }
-  | { type: 'worktree.added'; worktree: WorktreeDto }
-  | { type: 'worktree.removed'; worktreePath: string }
-  | { type: 'task.added'; worktreePath: string; task: TaskDto }
-  | { type: 'task.changed'; worktreePath: string; task: TaskDto }
-  | { type: 'task.removed'; worktreePath: string; taskId: string }
 
 function send(socket: WebSocket, message: ServerMessage) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))

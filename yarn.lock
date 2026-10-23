@@ -942,7 +942,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@monorepo/server@workspace:packages/server":
+"@monorepo/server@npm:*, @monorepo/server@workspace:packages/server":
   version: 0.0.0-use.local
   resolution: "@monorepo/server@workspace:packages/server"
   dependencies:
@@ -972,6 +972,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@monorepo/web@workspace:packages/web"
   dependencies:
+    "@monorepo/server": "npm:*"
     "@monorepo/tsconfig": "npm:*"
     "@tailwindcss/vite": "npm:^4.1.17"
     "@types/react": "npm:^19.2.5"

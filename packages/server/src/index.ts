@@ -7,7 +7,7 @@ const port = Number(process.env['PORT'] ?? 3000)
 const projectPath = process.env['PROJECT_PATH'] ?? process.cwd()
 
 const project = new Project(projectPath)
-const server = createServer(createApp(project))
+const server = createServer(createApp())
 const wss = attachWebSocket(server, project)
 
 server.listen(port, () => {
