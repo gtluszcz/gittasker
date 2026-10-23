@@ -19,9 +19,12 @@
   // When installing dependencies using VSCode, use yarn.
   "npm.packageManager": "yarn",
   // VSCode should use local TypeScript installation.
-  "typescript.tsdk": "./node_modules/typescript/lib",
+  "js/ts.tsdk.path": "./node_modules/typescript/lib",
+  // Prompt to switch to the workspace TypeScript version when opening the
+  // project (VSCode never switches on its own for security reasons).
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
   // When suggesting imports, prefer non-relative paths.
-  "typescript.preferences.importModuleSpecifier": "non-relative",
+  "js/ts.preferences.importModuleSpecifier": "non-relative",
   // Wrap comments to specified length.
   "rewrap.wrappingColumn": 80,
   // Show ruller at specified character length.
