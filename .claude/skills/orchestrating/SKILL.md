@@ -26,7 +26,7 @@ read it too, since you write the task definitions they work from.
   to work that is already done, write a new task that refers to the old one.
 - **Never rename a task file**, not even one you just created.
 - Commit the task before starting a worker: workers' worktrees branch from
-  `master`, so they only see committed files. Ask the user before committing
+  `main`, so they only see committed files. Ask the user before committing
   unless they already asked you to start the worker.
 
 ## Starting a worker
@@ -45,7 +45,7 @@ The worker's prompt must include:
   - whether it may create new task files (by default: no; it lists
     follow-ups in its report instead),
   - it may commit on its own branch, with the repo's commit attribution, but
-    never merge into `master` or touch other branches,
+    never merge into `main` or touch other branches,
   - whether it may add dependencies.
 - Relevant decisions the user made in this conversation that aren't in the
   task file.
@@ -67,7 +67,7 @@ including any decision you made on the user's behalf.
   instructions. Tell the user you passed it on.
 - Don't do the worker's work yourself or edit files it is working on.
 - If the user asks for progress, check the worktree (`git worktree list`,
-  `git log master..<branch>`, its task file's report). Don't guess.
+  `git log main..<branch>`, its task file's report). Don't guess.
 
 ## Answering questions
 
@@ -98,9 +98,9 @@ Resume the worker with the answer via SendMessage.
 
 Only when the user says so:
 
-1. Commit anything pending on `master` first, if the user asked for it.
-2. Merge the worker's branch into `master`.
-3. Run `yarn lint` and `yarn test` on `master`. If something broke, fix it
+1. Commit anything pending on `main` first, if the user asked for it.
+2. Merge the worker's branch into `main`.
+3. Run `yarn lint` and `yarn test` on `main`. If something broke, fix it
    or report it; say what you changed.
 4. Remove the worktree (`git worktree remove <path>`) and delete the branch
    (`git branch -d <branch>`), so the dashboard no longer lists it.

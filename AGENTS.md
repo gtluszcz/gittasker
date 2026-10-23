@@ -110,8 +110,11 @@ yarn workspace @monorepo/web dev     # web with HMR in a browser, needs the serv
   Run `yarn install`.
 - **Build tooling stays as inline `package.json` scripts** (CLI flags, script
   composition, env-var prefixes), not separate build-script files.
-- **Commits:** the maintainer commits directly to `master` (no remote yet), with
-  short imperative subjects. Commit only when asked.
+- **Commits:** the maintainer commits directly to `main`, with short
+  imperative subjects. Commit only when asked.
+- **Remote:** `origin` is the private GitHub repo `gtluszcz/gittasker`, with
+  `main` as the default branch. Agents never push or open PRs unless told
+  to; the maintainer pushes.
 
 ## Verify before finishing
 
