@@ -49,6 +49,14 @@ The task definition: what to do, relevant context, and when it is done.
 - `title`: one line, imperative ("Parse task files in filesystem").
 - `version`: the task file format version, not a revision counter. Don't bump
   it when you edit the task.
+
+**Never add a new format version on your own.** A new version is needed only
+when a feature has to store something task files don't hold yet, and that is a
+big decision that only the user makes. Never add one, or change the format,
+without the user's explicit permission. If you think your work needs one, say
+so under Open questions and ask your manager. Once the user has approved it,
+the steps are in the comment on `Versions` in
+`packages/filesystem/src/content.ts`.
 - The body has two parts:
   1. **Definition**, on top: written by whoever creates the task. It states
      the goal, the context needed, and when the task is done.

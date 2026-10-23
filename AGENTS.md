@@ -21,6 +21,10 @@ them):
   `tasks/<nanoid>.md` with frontmatter and a report; the `task-files` skill
   (`.claude/skills/task-files/SKILL.md`) has the rules. Read it before
   creating or editing a task file. Task files are never renamed.
+- **Task file format versions** (`packages/filesystem/src/content.ts`): a new
+  version is needed only when a feature must store something tasks don't hold
+  yet. Only the user decides this: never add a version or change the format
+  without the user's explicit permission.
 - **State-as-logs:** agents write unique files rather than sharing one state
   file, so there are no merge conflicts; history lives in git commits.
 - **Latest snapshot:** if the same task file exists in several worktrees, the
