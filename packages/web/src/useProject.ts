@@ -78,7 +78,20 @@ export function useProject() {
     return () => {
       disposed = true
       clearTimeout(reconnectTimer)
-      socket?.close()
+      if (socket === undefined) return
+      const current = socket
+      current.onmessage = null
+      // Closing a socket mid-handshake makes the browser drop the connection,
+      // which Vite's dev proxy logs as an EPIPE/ECONNRESET stack trace. This
+      // happens on every load in dev, since StrictMode runs effects twice; so
+      // let the handshake finish and close cleanly then.
+      if (current.readyState === WebSocket.CONNECTING) {
+        current.onopen = () => {
+          current.close()
+        }
+      } else {
+        current.close()
+      }
     }
   }, [])
 
