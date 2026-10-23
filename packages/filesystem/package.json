@@ -1,0 +1,17 @@
+{
+  "name": "@monorepo/filesystem",
+  "version": "0.0.0",
+  "scripts": {
+    "test": "vitest run --project @monorepo/filesystem --passWithNoTests",
+    "lint": "yarn lint:ts && yarn lint:eslint",
+    "lint:ts": "tsc -p tsconfig.json --noEmit",
+    "lint:eslint": "eslint . --cache --max-warnings=0"
+  },
+  "devDependencies": {
+    "@monorepo/tsconfig": "*",
+    "@types/node": "^22.13.14",
+    "eslint": "^9.39.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.13"
+  }
+}

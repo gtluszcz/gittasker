@@ -748,6 +748,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@monorepo/filesystem@workspace:packages/filesystem":
+  version: 0.0.0-use.local
+  resolution: "@monorepo/filesystem@workspace:packages/filesystem"
+  dependencies:
+    "@monorepo/tsconfig": "npm:*"
+    "@types/node": "npm:^22.13.14"
+    eslint: "npm:^9.39.1"
+    typescript: "npm:^5.9.3"
+    vitest: "npm:^4.0.13"
+  languageName: unknown
+  linkType: soft
+
 "@monorepo/tsconfig@npm:*, @monorepo/tsconfig@workspace:packages/tsconfig":
   version: 0.0.0-use.local
   resolution: "@monorepo/tsconfig@workspace:packages/tsconfig"
