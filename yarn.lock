@@ -1625,6 +1625,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"baseline-browser-mapping@npm:^2.11.31":
+  version: 2.11.31
+  resolution: "baseline-browser-mapping@npm:2.11.31"
+  bin:
+    baseline-browser-mapping: dist/cli.cjs
+  checksum: 10c0/5c86b9a1efe9db2411b6f3268ae015ca7cc5229e5e53c20263936e9dbbe9651d2fc19dc46642f7a3db8ad2b4a300c5bbc702d3b79c49e740ff0fcc97e3c55692
+  languageName: node
+  linkType: hard
+
 "baseline-browser-mapping@npm:^2.8.25":
   version: 2.8.30
   resolution: "baseline-browser-mapping@npm:2.8.30"
@@ -3082,6 +3091,7 @@ __metadata:
     "@monorepo/tsconfig": "npm:*"
     "@types/node": "npm:^22.13.14"
     "@vitest/coverage-v8": "npm:^4.0.13"
+    baseline-browser-mapping: "npm:^2.11.31"
     eslint: "npm:^9.39.1"
     jiti: "npm:^2.6.1"
     turbo: "npm:^2.6.1"
