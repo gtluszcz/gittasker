@@ -7,6 +7,7 @@ import {
   watch,
 } from 'node:fs'
 import { basename, extname } from 'node:path'
+import { type Content, parseContent } from '@monorepo/filesystem/src/content'
 
 export function taskId(filename: string) {
   return basename(filename, extname(filename))
@@ -15,8 +16,10 @@ export function taskId(filename: string) {
 export class Task extends EventEmitter<{ changed: [Task] }> {
   path: string
   id: string
-  content = ''
+  // The parsed task, or why the file couldn't be parsed or migrated
+  content: Content | Error = new Error('File not read yet')
   lastModified = 0
+  private text: string | undefined
   private watcher: FSWatcher | undefined
 
   get isWatching() {
@@ -49,11 +52,11 @@ export class Task extends EventEmitter<{ changed: [Task] }> {
 
   private sync() {
     try {
-      const content = readFileSync(this.path, 'utf8')
+      const text = readFileSync(this.path, 'utf8')
       const lastModified = statSync(this.path).mtimeMs
-      const changed =
-        content !== this.content || lastModified !== this.lastModified
-      this.content = content
+      const changed = text !== this.text || lastModified !== this.lastModified
+      this.content = parseContent(text)
+      this.text = text
       this.lastModified = lastModified
       if (changed) this.emit('changed', this)
     } catch {

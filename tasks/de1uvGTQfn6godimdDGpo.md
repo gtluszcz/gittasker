@@ -25,3 +25,28 @@ description.
   rather than disappear.
 - **Tests:** add `*.vi.test.ts` tests for parsing (valid, each failure case)
   and for migrating an older version.
+
+## Report
+
+### Summary
+
+In progress. Parsing and migration are done in `filesystem` and tested. Next:
+the wire format (`TaskDto`) and the web.
+
+### What was done
+
+- `packages/filesystem/src/content.ts`: `parseContent(text)` returns
+  `Content | Error`, in three steps: `parseRaw` (frontmatter and version),
+  `migrate` (one version at a time up to `LATEST_VERSION`), `validate` (the
+  latest format: `title`).
+- `packages/filesystem/src/task.ts`: `Task.content` is now `Content | Error`.
+- Tests: `content.vi.test.ts`, `task.vi.test.ts`.
+
+### Decisions
+
+- `Content` is `{ title, version, description }`. `description` is the whole
+  body after the frontmatter, trimmed. The `## Report` split is only a
+  writing convention in the skill, not something the code knows about. (I
+  first split the body into definition and report, then removed the split
+  when the user corrected this.)
+- Added the `yaml` dependency to `filesystem` for the frontmatter.
