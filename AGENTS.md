@@ -51,14 +51,40 @@ filesystem ──▶ server ──(websocket)──▶ web
   served statically at `/` (`undefined`: API only). Data
   flows over the websocket at `/ws`: a `snapshot` (the project and its
   worktrees) on connect, then one message per event. Besides the web files,
-  HTTP has only `/api/health`; any other page path (no file extension, not
-  under `/api` or `/ws`) gets `index.html`, the SPA fallback in `app.ts`. Add
-  REST endpoints only for commands (writes), not reads.
+  HTTP has `/api/health` and `/api/projects` (below); any other page path
+  (no file extension, not under `/api` or `/ws`) gets `index.html`, the SPA
+  fallback in `app.ts`. **REST rule:** the live state of the watched project
+  (worktrees, tasks) stays on the websocket. REST is for commands (writes)
+  and for reading stored data, such as the project list.
+- **Stored projects (`/api/projects`, `server/src/projectsRouter.ts`):**
+  `POST { path }` adds a project (201; 200 with the stored one if its repo is
+  already there; 400 if the path isn't an absolute folder inside a git repo),
+  `GET` lists them, `GET /:id` gets one, `DELETE /:id` removes one (204);
+  unknown ids are 404. Bodies are `ProjectRecordDto` (`{ id, path }`) and
+  errors `ApiErrorDto` (`{ error }`), in `server/src/api.ts` (shared with
+  `web`, so no Node imports). The id is `describeProject`'s, so every
+  worktree and subfolder of a repo is one project. No update endpoint: a
+  different path is a different project. Nothing watches the stored
+  projects yet; the server still watches only `projectPath`.
+- **Data folder (`dataDir`):** `server/src/dataStore.ts` keeps
+  `<dataDir>/data.json`: `{ "projects": { "<id>": { "path": "…" } } }`.
+  Other top-level keys are kept when it's rewritten. The folder and file are
+  created on the first write; a missing file means no data. There's no
+  cache: every request reads the file, so hand edits aren't lost. Writes are
+  atomic (temp file + rename), and `update(change)` runs read → `change` →
+  write one at a time on a promise chain, so concurrent requests don't lose
+  changes; `change` must be synchronous (do slow work such as
+  `describeProject` before `update`). A file that can't be parsed is a 500
+  naming the problem (and logged) and is never overwritten. **Only one
+  server per data folder:** the queue covers one process, and there's no
+  file locking, so two servers on one folder can overwrite each other. The
+  defaults keep them apart (Electron: `userData`; standalone:
+  `~/.config/gittasker`).
 - **The server's host interface:** `ServerOptions` (`server/src/server.ts`)
   is everything a host provides: `port`, `projectPath`, `webRoot` and
-  `dataDir` (a folder for the server's own files; unused so far, and never
-  created). Each host has a thin entry file that builds the options, starts
-  the server and reports on it; the server code is the same for both:
+  `dataDir` (the folder for the server's own files, above). Each host has a
+  thin entry file that builds the options, starts the server and reports on
+  it; the server code is the same for both:
   - standalone, `server/src/index.ts`: options from env vars, logs to the
     console, stops on `SIGINT`;
   - Electron, `app/src/server.electron.ts`: runs in a `utilityProcess`, gets
