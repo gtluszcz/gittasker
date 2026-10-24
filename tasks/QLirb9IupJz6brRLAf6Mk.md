@@ -1,7 +1,7 @@
 ---
 title: Add project CRUD endpoints to the server
 version: 2
-status: backlog
+status: finished
 ---
 
 Let the server remember projects: a REST API under `/api/projects` that adds,
@@ -110,3 +110,98 @@ Done when:
   repos or worktrees of different repos) all end up in the file.
 - `/api/health`, `/ws` and the SPA fallback still work.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Done. The server now has `POST/GET/GET :id/DELETE :id` under `/api/projects`,
+stored in `<dataDir>/data.json` through a small queued, atomic store. Every
+Done-when check passed with `curl` against the standalone server, and
+`yarn lint --force` and `yarn test` pass.
+
+### What was done
+
+- `packages/server/src/api.ts` (new, shared with `web`, no Node imports):
+  `ProjectRecordDto` (`{ id, path }`), `AddProjectRequestDto`, `ApiErrorDto`
+  (`{ error }`).
+- `packages/server/src/dataStore.ts` (new): `createDataStore(dataDir)` →
+  `{ read, update }`. `read` parses `data.json` on every call (a missing file is
+  `{ projects: {} }`) and checks the shape. `update(change)` runs read → change
+  → write on one promise chain, and the tail is reset with
+  `run.catch(() => undefined)`. Writes go to `data.json.<random>.tmp` and are
+  then renamed, with `mkdir -p` on the folder first. Unknown top-level keys
+  stay. A broken file throws `DataFileError` and is never written.
+- `packages/server/src/projectsRouter.ts` (new): the four endpoints, using
+  `express.json()`. POST checks that `path` is an absolute string and an
+  existing folder, then calls `describeProject` (both outside the queue).
+  A repo that is already stored returns the stored record with 200; a new
+  one returns 201. DELETE returns 204. Unknown ids return 404. A broken data
+  file returns 500 with the parse error and logs it. A bad JSON body returns
+  400. Every error body is `{ error }`.
+- `packages/server/src/app.ts`: `createApp(webRoot, dataDir)` mounts the
+  router. `server.ts` passes `dataDir` through and rewrites the `dataDir`
+  comment: created on the first write, one server per folder.
+- `packages/server/src/projectInfo.ts`: `describeProject`'s `execSync` now
+  pipes git's stderr (`stdio: ['ignore', 'pipe', 'pipe']`). Without that,
+  each 400 for a non-repo path also printed `fatal: not a git repository` to
+  the server console.
+- `AGENTS.md`: the new REST rule (live project state stays on the
+  websocket; REST is for commands and for reading stored data), the
+  endpoints, the data folder layout, and the one-server-per-folder rule.
+
+### How it was verified
+
+Standalone server: `PORT=3100` (Electron held 3000), with `DATA_DIR` set to a
+scratchpad folder and test repos created with `git init` in the scratchpad.
+
+- The list starts empty. Adding this worktree returned 201. Adding its
+  `packages/` subfolder, then the main checkout (the same repo), each
+  returned 200 with the same single entry.
+- A folder that isn't a repo, a path that doesn't exist, a relative path, no
+  body, and bad JSON each returned 400 with a message.
+- GET of the id returned 200. GET and DELETE of an unknown id returned 404.
+  DELETE returned 204, and a second DELETE returned 404.
+- Four `POST`s sent at the same time (`&`, three new repos plus an existing
+  one) all ended up in the file.
+- A hand-added top-level key (`recent`) survived a later write. No `.tmp`
+  files were left over.
+- A truncated `data.json` gave a 500 on GET and on POST, was logged, and
+  was left unchanged. `"projects": []` also gave a 500.
+- After a restart, the list was still there and a new POST worked (so the
+  queue recovers after a failed update). Removing the data folder and then
+  POSTing created it again.
+- `/api/health` returned 200. `/projects/abc` returned `index.html` (the SPA
+  fallback). `/missing.js` and `/api/nope` returned 404. `/ws` sent a
+  `snapshot`.
+- `yarn lint --force`, `yarn test` and `packages/web`'s
+  `npx tsc -p tsconfig.app.json --noEmit` all pass.
+
+### Decisions
+
+- The stored `path` is the path from the first POST, as given (not
+  normalized to the repo root). A later POST from the same repo doesn't
+  change it.
+- 201 for a new project and 200 for one already stored, so callers can tell
+  them apart. DELETE returns 204 with no body.
+- `/api/projects` errors are always JSON `{ error }`, including errors from
+  `express.json()`. Other `/api` 404s still use Express's default.
+- The shape check covers only what the server relies on: an object
+  `projects` whose entries each have a string `path`. Anything else gives a
+  500, and the file stays untouched.
+- I checked the folder with `statSync` before calling `describeProject`, so
+  a missing path gets a clearer message than "not a git repository".
+
+### Key findings
+
+- The worktree had no `node_modules`. `npx` quietly used the main
+  checkout's packages until I ran `yarn install` (no lockfile change).
+
+### Follow-ups
+
+- File locking (or a lock file) if two servers ever need to share one data
+  folder.
+- Tests for `dataStore` (queue ordering, failure recovery, keeping unknown
+  keys) and for the router, once tests are wanted.
+- Web: list and add stored projects on the welcome page; maybe live list
+  updates over the websocket.

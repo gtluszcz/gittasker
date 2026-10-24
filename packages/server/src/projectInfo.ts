@@ -11,6 +11,9 @@ export function describeProject(projectPath: string): ProjectDto {
   const gitCommonDir = realpathSync(
     execSync('git rev-parse --path-format=absolute --git-common-dir', {
       cwd: projectPath,
+      // Keep git's stderr ("not a git repository") in the thrown error
+      // instead of printing it to the server's console.
+      stdio: ['ignore', 'pipe', 'pipe'],
     })
       .toString()
       .trim()

@@ -17,8 +17,12 @@ export type ServerOptions = {
   // Folder of the built web app to serve at `/`; `undefined` serves only the
   // API.
   webRoot: string | undefined
-  // Folder for the server's own files (recent projects and the like). Not
-  // used yet: the server never creates it or writes to it.
+  // Folder for the server's own files: `data.json` with the stored projects
+  // (`/api/projects`). Created on the first write. Only one server may use a
+  // folder at a time: writes are queued only within one process, so two
+  // servers on one folder can overwrite each other's changes. The hosts'
+  // defaults keep them apart (Electron: `userData`; standalone:
+  // `~/.config/gittasker`).
   dataDir: string
 }
 
@@ -33,9 +37,10 @@ export function startServer({
   port,
   projectPath,
   webRoot,
+  dataDir,
 }: ServerOptions): Promise<RunningServer> {
   const project = new Project(projectPath)
-  const server = createServer(createApp(webRoot))
+  const server = createServer(createApp(webRoot, dataDir))
   const wss = attachWebSocket(server, project, describeProject(projectPath))
 
   const close = () => {
