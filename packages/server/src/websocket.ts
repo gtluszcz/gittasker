@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { Project } from '@monorepo/filesystem/src/project'
-import type { ServerMessage } from '@monorepo/server/src/messages'
+import type { ProjectDto, ServerMessage } from '@monorepo/server/src/messages'
 import {
   serializeTask,
   serializeWorktree,
@@ -13,7 +13,11 @@ function send(socket: WebSocket, message: ServerMessage) {
 
 // Pushes every Project event to connected clients; each new client first
 // receives a snapshot so it doesn't need a separate REST call.
-export function attachWebSocket(server: Server, project: Project) {
+export function attachWebSocket(
+  server: Server,
+  project: Project,
+  projectDto: ProjectDto
+) {
   const wss = new WebSocketServer({ server, path: '/ws' })
 
   const broadcast = (message: ServerMessage) => {
@@ -25,6 +29,7 @@ export function attachWebSocket(server: Server, project: Project) {
   wss.on('connection', (socket) => {
     send(socket, {
       type: 'snapshot',
+      project: projectDto,
       worktrees: [...project.worktrees.values()].map(serializeWorktree),
     })
   })

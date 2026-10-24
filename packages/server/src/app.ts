@@ -1,3 +1,4 @@
+import { extname } from 'node:path'
 import express from 'express'
 
 // `webRoot`: a built web app (`packages/web/dist/<target>`) to serve at `/`;
@@ -9,7 +10,20 @@ export function createApp(webRoot: string | undefined) {
     res.json({ ok: true })
   })
 
-  if (webRoot !== undefined) app.use(express.static(webRoot))
+  if (webRoot !== undefined) {
+    app.use(express.static(webRoot))
+    // The web routes with real paths (`/projects/<id>`), so any other page
+    // request gets `index.html` and the web's router takes over. `/api` and
+    // `/ws` stay the server's, and so do paths with a file extension (a
+    // missing script stays a 404 instead of becoming HTML).
+    app.get(/^\/(?!api(?:\/|$)|ws(?:\/|$))/, (req, res, next) => {
+      if (extname(req.path) !== '') {
+        next()
+        return
+      }
+      res.sendFile('index.html', { root: webRoot })
+    })
+  }
 
   return app
 }

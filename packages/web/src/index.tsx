@@ -2,7 +2,8 @@
 import './index.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from '@monorepo/web/src/App'
+import { RouterProvider } from '@tanstack/react-router'
+import { router } from '@monorepo/web/src/router'
 
 const root = document.getElementById('root')
 if (root === null) {
@@ -11,6 +12,6 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <RouterProvider router={router} />
   </StrictMode>
 )

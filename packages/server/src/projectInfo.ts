@@ -1,0 +1,28 @@
+import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { realpathSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
+import type { ProjectDto } from '@monorepo/server/src/messages'
+
+// Identifies the repo at `projectPath` (any worktree or subfolder of it) by
+// its git common dir, which all of its worktrees share. The id is the start
+// of a hash of that dir's real path: URL-safe, and the same across restarts.
+export function describeProject(projectPath: string): ProjectDto {
+  const gitCommonDir = realpathSync(
+    execSync('git rev-parse --path-format=absolute --git-common-dir', {
+      cwd: projectPath,
+    })
+      .toString()
+      .trim()
+  )
+  const id = createHash('sha256')
+    .update(gitCommonDir)
+    .digest('hex')
+    .slice(0, 12)
+  // `<repo>/.git` for a normal repo; a bare repo is the folder itself
+  const name =
+    basename(gitCommonDir) === '.git'
+      ? basename(dirname(gitCommonDir))
+      : basename(gitCommonDir).replace(/\.git$/, '')
+  return { id, name }
+}

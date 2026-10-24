@@ -46,12 +46,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   `Task` watches its file. All three are typed `EventEmitter`s; `Project`
   re-emits `worktree.*` and `task.*` events. Call `unwatch()` to stop.
 - **`server`**: Express + `ws` on one HTTP server. `startServer(options)`
-  returns `{ port, close }`. `port: 0` picks a free
-  port, and the returned `port` is the real one. `webRoot` is a built
-  `web/dist/<target>` folder served statically at `/` (`undefined`: API only). Data
-  flows over the websocket at `/ws`: a `snapshot` on connect, then one message
-  per event. Besides the web files, HTTP has only `/api/health`. Add REST
-  endpoints only for commands (writes), not reads.
+  returns `{ port, close }`. `port: 0` picks a free port, and the returned
+  `port` is the real one. `webRoot` is a built `web/dist/<target>` folder
+  served statically at `/` (`undefined`: API only). Data
+  flows over the websocket at `/ws`: a `snapshot` (the project and its
+  worktrees) on connect, then one message per event. Besides the web files,
+  HTTP has only `/api/health`; any other page path (no file extension, not
+  under `/api` or `/ws`) gets `index.html`, the SPA fallback in `app.ts`. Add
+  REST endpoints only for commands (writes), not reads.
 - **The server's host interface:** `ServerOptions` (`server/src/server.ts`)
   is everything a host provides: `port`, `projectPath`, `webRoot` and
   `dataDir` (a folder for the server's own files; unused so far, and never
@@ -64,11 +66,25 @@ filesystem ──▶ server ──(websocket)──▶ web
     `process.parentPort`. The messages are typed in `app/src/serverProcess.ts`.
 
   The `server` package never depends on Electron.
-- **`server/src/messages.ts`**: the wire types (`ServerMessage`, `TaskDto`,
-  `WorktreeDto`). They're shared with `web`, so this file must not import
-  anything Node-specific.
-- **`web`**: React + Tailwind. `useProject` keeps a live copy of the state from
-  the websocket and reconnects every second. The page is always served by the
+- **Project id:** `server/src/projectInfo.ts` derives the project's `id` (the
+  first 12 hex chars of a SHA-256 of the git common dir's real path) and
+  `name` (the repo folder's name) from `projectPath`. The id is the same
+  across restarts and for every worktree and subfolder of the repo.
+- **`server/src/messages.ts`**: the wire types (`ServerMessage`,
+  `ProjectDto`, `TaskDto`, `WorktreeDto`). They're shared with `web`, so
+  this file must not import anything Node-specific.
+- **`web`**: React + Tailwind + TanStack Router (code-based routes in
+  `web/src/router.ts`, browser history; pages in `web/src/pages/`, kept apart
+  so React hot reload works). Routes: `/` (welcome, links to the server's
+  project) and `/projects/$projectId` (dashboard; its loader awaits the
+  store's `ready` and throws `notFound()` for another id). The websocket lives
+  outside React in `web/src/projectStore.ts`: one store per page from
+  `getProjectStore()`, which closes the previous copy on hot reload through
+  `import.meta.hot.data`. It keeps a live copy of the project and worktrees
+  and reconnects every second. The router gets the store once, as router
+  context; loaders only use that store (never a new connection), and
+  components read live state with `useProject` (`useSyncExternalStore` on the
+  context's store). The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never
   give the web its server address any other way. The web is built per host:
