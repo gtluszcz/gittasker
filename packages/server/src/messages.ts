@@ -10,7 +10,12 @@ export type TaskContentDto = {
 }
 
 // Where a task stands, from not planned yet to done.
-export type TaskStatusDto = 'backlog' | 'to_do' | 'in_progress' | 'finished'
+export type TaskStatusDto =
+  | 'backlog'
+  | 'to_do'
+  | 'in_progress'
+  | 'finished'
+  | 'cancelled'
 
 export type TaskDto = {
   id: string

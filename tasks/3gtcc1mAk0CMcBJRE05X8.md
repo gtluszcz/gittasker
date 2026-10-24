@@ -1,7 +1,7 @@
 ---
 title: Add the cancelled task status
 version: 2
-status: backlog
+status: finished
 ---
 
 Add a fifth task status, `cancelled`, for tasks that won't be done: replaced
@@ -42,3 +42,43 @@ status; the orchestrator will switch it to `cancelled` after this is merged.
 Done when a version 2 task with `status: cancelled` parses and shows as
 cancelled on the dashboard, the skill explains it, and `yarn lint` and
 `yarn test` pass.
+
+## Report
+
+### Summary
+
+Version 2 task files now accept `status: cancelled`. The dashboard shows it
+as a muted grey "Cancelled" badge with the title struck through. The
+`task-files` skill explains the status and who may set it.
+
+### What was done
+
+- `packages/filesystem/src/content.ts`: added `cancelled` to `STATUSES`. The
+  comments on `STATUSES` and `Versions` say that widening version 2's list was
+  a one-off user decision, not a general rule.
+- `packages/server/src/messages.ts`: added `cancelled` to `TaskStatusDto`.
+- `packages/web/src/App.tsx`: `Cancelled` label, `bg-gray-100 text-gray-400`
+  badge, and a grey `line-through` on the title of cancelled tasks.
+- `packages/filesystem/src/content.vi.test.ts`: the "parses each status" test
+  also covers `cancelled`.
+- `.claude/skills/task-files/SKILL.md`: `cancelled` added to the status list,
+  with the rule that a worker never cancels its own task and what whoever
+  cancels a task writes.
+
+### Key findings
+
+- `serialize.ts` passes the parsed content straight through, so the compiler
+  only checks that `Status` is assignable to `TaskStatusDto`. A status added
+  only to the DTO wouldn't be flagged, but one added only to `STATUSES` would.
+
+### Decisions
+
+- Badge is lighter grey than `backlog` (`text-gray-400` vs `text-gray-600`)
+  so the two don't look the same; the strikethrough goes on the title only,
+  not the badge or id.
+- Didn't touch `LwBAaXYC2ZAPK4PhgQOCW`, as instructed.
+
+### Testing
+
+- `yarn lint` and `yarn test` pass (34 filesystem tests). The dashboard
+  wasn't run (no dev servers).

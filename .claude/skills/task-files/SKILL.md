@@ -55,6 +55,14 @@ The task definition: what to do, relevant context, and when it is done.
   - `to_do`: ready to be picked up.
   - `in_progress`: an agent is working on it.
   - `finished`: done.
+  - `cancelled`: won't be done (replaced by another task, rejected, or no
+    longer needed).
+
+  **A worker never cancels its own task.** If you think your task should be
+  cancelled, say so under Open questions and ask your manager. Whoever
+  cancels a task (the user, or the orchestrator on the user's say-so) sets
+  `status: cancelled` and adds a short `## Report` saying why and, if it was
+  replaced, which task replaces it.
 
 **Never upgrade an existing task file's version**, not even your own task's.
 A version 1 task (no `status`) stays version 1 and has no status to update;

@@ -12,6 +12,7 @@ const taskStatusLabel: Record<TaskStatusDto, string> = {
   to_do: 'To do',
   in_progress: 'In progress',
   finished: 'Finished',
+  cancelled: 'Cancelled',
 }
 
 const taskStatusStyle: Record<TaskStatusDto, string> = {
@@ -19,6 +20,7 @@ const taskStatusStyle: Record<TaskStatusDto, string> = {
   to_do: 'bg-blue-100 text-blue-700',
   in_progress: 'bg-amber-100 text-amber-800',
   finished: 'bg-green-100 text-green-700',
+  cancelled: 'bg-gray-100 text-gray-400',
 }
 
 export function App() {
@@ -79,7 +81,14 @@ function TaskItem({ task }: { task: TaskDto }) {
       >
         {taskStatusLabel[status]}
       </span>{' '}
-      {title} {id}
+      {/* Cancelled tasks won't be done: struck through so they don't read as
+          active work */}
+      <span
+        className={status === 'cancelled' ? 'text-gray-400 line-through' : ''}
+      >
+        {title}
+      </span>{' '}
+      {id}
     </li>
   )
 }
