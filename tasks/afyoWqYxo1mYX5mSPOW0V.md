@@ -1,7 +1,7 @@
 ---
 title: Connect to the websocket outside React
 version: 2
-status: backlog
+status: finished
 ---
 
 Move the web's websocket connection out of React components into a store
@@ -53,3 +53,79 @@ Done when:
 - In the browser's DevTools (Network → WS) there is one websocket per page
   load, also after hot reloads.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+The web's websocket now lives in a page-wide store outside React.
+`useProject` reads it with `useSyncExternalStore`, so StrictMode and remounts
+never open or close the socket. In a dev run there were no `ws proxy` errors
+and one socket per page, also after Electron restarts and hot reloads.
+`App.tsx`, `vite.config.ts` and the server are unchanged, and StrictMode is
+still on.
+
+### What was done
+
+- `packages/web/src/projectStore.ts` (new):
+  - `applyMessage`: moved here from `useProject.ts`, unchanged.
+  - `createProjectStore({ url, reconnectDelayMs?, createSocket? })`: connects
+    when created, reconnects 1 s after a close, and tracks `connecting` /
+    `open` / `closed`. It exposes `getState` / `subscribe` / `close`. The state
+    is an immutable `{ worktrees, status }` object that gets a new reference
+    only when something changes.
+  - `getProjectStore()`: the page's single store, created lazily on first
+    use. The URL is `/ws` on the page's own host, as before.
+- `packages/web/src/useProject.ts`: now a thin hook,
+  `useSyncExternalStore(store.subscribe, store.getState)`.
+- `packages/web/src/projectStore.vi.test.ts` (new, 11 tests): `applyMessage`;
+  the state keeping its reference until it changes; subscribing never opening
+  or closing a socket; reconnect timing with fake timers and a fake socket;
+  `close()` stopping reconnects.
+
+### Key findings
+
+- **`import.meta.hot.dispose` never runs for `projectStore.ts`.** Vite's HMR
+  client runs `dispose` only for the module that accepts the update
+  (`node_modules/vite/dist/client/client.mjs`, `fetchUpdate`). React Refresh
+  makes `App.tsx` that module, not the store. With `dispose`, each edit to the
+  store left one more socket open (measured: 1 → 2 → 3). Instead, the store
+  is kept in `import.meta.hot.data`, which Vite keeps per module across
+  updates, and each new copy of the module closes the previous copy's store
+  when it loads.
+- Appending a comment to `packages/app/src/main.ts` doesn't restart Electron:
+  esbuild drops comments, so `dist/main.cjs` stays the same. To trigger a
+  restart you need a real code change, e.g. `console.log(...)`.
+
+### Decisions
+
+- `createSocket` and `reconnectDelayMs` can be injected, for tests. The store
+  is a plain factory, so supporting several projects later means a
+  `Map<projectId, ProjectStore>` behind `getProjectStore(id)`. Nothing for
+  that is built yet.
+- After a hot update of the store module, the new store starts from an empty
+  state and loads a fresh snapshot. The old state isn't carried over, so new
+  code never runs on old state.
+- `ProjectState.worktrees` is typed `readonly WorktreeDto[]`. `App.tsx` works
+  with it as it is.
+
+### Verification
+
+`yarn lint` and `yarn test` pass. Ports 3000 and 5173 were taken by the user,
+so the app dev setup ran by hand on 3100 / 5273 (server in Electron via
+`SERVER_PORT=3100`, Vite `--port 5273`, `electronmon`). Upstream websockets
+from Vite's proxy, counted with `lsof`:
+
+- 1 on start
+- 1 after two Electron restarts
+- 1 after edits to `App.tsx`, `useProject.ts` and two edits to
+  `projectStore.ts`
+
+The log had no `proxy`, `error` or `EPIPE` lines. I didn't open DevTools
+(Network → WS); the socket count above stands in for that check.
+
+### Follow-ups
+
+- `AGENTS.md` says the web takes its server address from `window.server` or
+  `VITE_SERVER_*`. The code connects to the page's own host instead (Vite
+  proxies `/ws`). The doc needs updating; that is outside this task.
