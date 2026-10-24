@@ -108,12 +108,14 @@ to. Either way, once it's merged:
 
 1. Check the PR really is merged (`gh pr view <number>`), and commit and push
    anything pending on `main` the user asked for.
-2. `git pull` on `main`. Delete the PR's remote branch if GitHub didn't
-   (`git push origin --delete <name>`).
+2. `git pull` on `main`. Delete the PR's remote branch; GitHub usually
+   doesn't (`git push origin --delete <name>`).
 3. Run `yarn lint` and `yarn test` on `main`. If something broke, fix it
    or report it; say what you changed.
 4. Remove the worktree (`git worktree remove <path>`) and delete the local
-   branch (`git branch -d <branch>`), so the dashboard no longer lists it.
+   branch with `git branch -D <branch>`, so the dashboard no longer lists it.
+   `-D` because the user squash-merges: the branch's commits never land on
+   `main`, so `-d` refuses. Step 1's check is what makes this safe.
 
 Commit only when the user asks, and keep their approvals specific: approval
 to merge one branch doesn't cover the next.

@@ -1,7 +1,7 @@
 ---
 title: Fix Vite websocket proxy errors in dev
 version: 2
-status: finished
+status: cancelled
 ---
 
 In dev mode (`yarn workspace @monorepo/app dev`), Vite's proxy for `/ws`
