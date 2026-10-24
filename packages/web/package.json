@@ -3,9 +3,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "dev:browser": "WEB_TARGET=browser vite --port 5173 --strictPort",
+    "dev:electron": "WEB_TARGET=electron vite --port 5174 --strictPort",
+    "build:browser": "tsc -b && WEB_TARGET=browser vite build",
+    "build:electron": "tsc -b && WEB_TARGET=electron vite build",
+    "preview": "WEB_TARGET=browser vite preview",
     "test": "vitest run --project @monorepo/web --passWithNoTests",
     "lint": "yarn lint:ts && yarn lint:eslint",
     "lint:ts": "tsc -p tsconfig.json --noEmit",
@@ -26,6 +28,7 @@
     "globals": "^16.5.0",
     "tailwindcss": "^4.1.17",
     "typescript": "~5.9.3",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vite-plugin-ejs": "^1.8.0"
   }
 }

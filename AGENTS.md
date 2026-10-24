@@ -48,7 +48,7 @@ filesystem ──▶ server ──(websocket)──▶ web
 - **`server`**: Express + `ws` on one HTTP server. `startServer({ port,
   projectPath, webRoot })` returns `{ port, close }`. `port: 0` picks a free
   port, and the returned `port` is the real one. `webRoot` is a built
-  `web/dist` folder served statically at `/` (`undefined`: API only). Data
+  `web/dist/<target>` folder served statically at `/` (`undefined`: API only). Data
   flows over the websocket at `/ws`: a `snapshot` on connect, then one message
   per event. Besides the web files, HTTP has only `/api/health`. Add REST
   endpoints only for commands (writes), not reads.
@@ -59,27 +59,45 @@ filesystem ──▶ server ──(websocket)──▶ web
   the websocket and reconnects every second. The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never
-  give the web its server address any other way.
+  give the web its server address any other way. The web is built per host:
+  `WEB_TARGET` (`browser` or `electron`, required by `vite.config.ts`) picks
+  the output folder `dist/<target>` and, through `vite-plugin-ejs` in
+  `index.html`, whether the browser preload is included.
+- **`window.native`**: the web's one interface to features that differ
+  between hosts. The type is `Native` in `web/src/native.ts` (types only, no
+  Electron imports). Each host fills it in before the app runs: in Electron,
+  `app/src/preload.electron.ts` exposes it with `contextBridge`; in a browser,
+  `web/src/preload/browser.ts` assigns it (only the `browser` build loads it).
+  The web never checks which host it runs in; it only uses `window.native`.
+  To add a function, add it to `Native` and implement it in both preloads
+  (Electron-only work goes through IPC from the preload to the main process).
 - **`app`**: Electron, a thin wrapper. The main process runs the server
   **in-process** (port from `SERVER_PORT`, default 3000) with `webRoot`
-  pointing at `web/dist`, and opens a window at `http://localhost:<port>/`. In
-  `dev` the window loads Vite instead (`RENDERER_URL`). There's no preload:
-  everything the web needs goes over the websocket or HTTP.
+  pointing at `web/dist/electron`, and opens a window at
+  `http://localhost:<port>/`. In `dev` the window loads Vite instead
+  (`RENDERER_URL`, port 5174). Every window gets the preload
+  `dist/preload.electron.cjs`, bundled by esbuild next to `main.cjs`, which
+  provides `window.native`. Everything else the web needs goes over the
+  websocket or HTTP.
 
 ## Running
 
 ```bash
-yarn workspace @monorepo/app dev     # Electron + Vite HMR + main rebuild/restart
-yarn workspace @monorepo/app start   # production-like build, then Electron
-yarn workspace @monorepo/server dev  # server alone (tsx watch), serves web/dist
-yarn workspace @monorepo/web dev     # web with HMR in a browser, needs the server
+yarn workspace @monorepo/app dev          # Electron + Vite HMR + main rebuild/restart
+yarn workspace @monorepo/app start        # production-like build, then Electron
+yarn workspace @monorepo/server dev       # server alone (tsx watch), serves web/dist/browser
+yarn workspace @monorepo/web dev:browser  # web with HMR in a browser, needs the server
+yarn workspace @monorepo/web build:browser   # → web/dist/browser
+yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's build does this)
 ```
 
-- Ports: server 3000 (`SERVER_PORT` in app, `PORT` in server), Vite 5173
-  (fixed with `--strictPort` in the app's `dev`). Check that both are free
-  first. Vite's proxy targets `SERVER_PORT` (default 3000).
+- Ports: server 3000 (`SERVER_PORT` in app, `PORT` in server); Vite 5173 for
+  `dev:browser` and 5174 for `dev:electron` (used by the app's `dev`), both
+  with `--strictPort`. Check that the ones you need are free first. Vite's
+  proxy targets `SERVER_PORT` (default 3000).
 - The server alone serves the dashboard from `WEB_ROOT` (default
-  `packages/web/dist`); run `yarn workspace @monorepo/web build` first.
+  `packages/web/dist/browser`); run `yarn workspace @monorepo/web
+  build:browser` first.
 - `PROJECT_PATH` sets the repo to watch (default: cwd; any subfolder of the repo
   works).
 
