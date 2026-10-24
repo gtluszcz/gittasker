@@ -1,7 +1,7 @@
 ---
 title: Fix Vite websocket proxy errors in dev
 version: 2
-status: backlog
+status: finished
 ---
 
 In dev mode (`yarn workspace @monorepo/app dev`), Vite's proxy for `/ws`
@@ -46,3 +46,19 @@ start`, the server serving the web). Don't add dependencies without asking.
 
 Done when the dev session above shows no stack traces, the dashboard still
 reconnects after an Electron restart, and `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Replaced by task `afyoWqYxo1mYX5mSPOW0V` (Connect to the websocket outside
+React). Not merged: the user rejected this task's fix, a custom Vite logger
+(closed PR #1).
+
+### Key findings
+
+- The cause was React StrictMode: `useProject`'s effect runs twice on each
+  dev page load, so the first websocket was closed mid-handshake and Vite's
+  proxy logged `write EPIPE` twice. Each Electron restart repeated it.
+- Neither suggested cause held: the server is listening before the window
+  opens, and Electron restarts or quits printed nothing.
