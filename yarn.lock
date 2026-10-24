@@ -1065,6 +1065,7 @@ __metadata:
     tailwindcss: "npm:^4.1.17"
     typescript: "npm:~5.9.3"
     vite: "npm:^7.2.4"
+    vite-plugin-ejs: "npm:^1.8.0"
   languageName: unknown
   linkType: soft
 
@@ -2461,6 +2462,15 @@ __metadata:
   version: 1.1.1
   resolution: "ee-first@npm:1.1.1"
   checksum: 10c0/b5bb125ee93161bc16bfe6e56c6b04de5ad2aa44234d8f644813cc95d861a6910903132b05093706de2b706599367c4130eb6d170f6b46895686b95f87d017b7
+  languageName: node
+  linkType: hard
+
+"ejs@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "ejs@npm:6.0.1"
+  bin:
+    ejs: bin/cli.js
+  checksum: 10c0/475665efdab9deb01448a0b136129d138483228520138b2fba7991330255e4e1050eae145124c26101ff1ab158bf5f506f19a8dae5996054fc7e76bb94a12ebd
   languageName: node
   linkType: hard
 
@@ -5401,6 +5411,17 @@ __metadata:
   version: 1.1.2
   resolution: "vary@npm:1.1.2"
   checksum: 10c0/f15d588d79f3675135ba783c91a4083dcd290a2a5be9fcb6514220a1634e23df116847b1cc51f66bfb0644cf9353b2abb7815ae499bab06e46dd33c1a6bf1f4f
+  languageName: node
+  linkType: hard
+
+"vite-plugin-ejs@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "vite-plugin-ejs@npm:1.8.0"
+  dependencies:
+    ejs: "npm:^6.0.1"
+  peerDependencies:
+    vite: ">=5.0.0"
+  checksum: 10c0/db2f0f08e8d709e5ecc13557471c1597a6de8da71592ff0eedf193ff3dc7a5d6373798c02d14c34f7ec7c0f98122d2800458fa484548c06d443dac609b184307
   languageName: node
   linkType: hard
 

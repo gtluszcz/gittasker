@@ -1,7 +1,7 @@
 import express from 'express'
 
-// `webRoot`: a built web app (`packages/web/dist`) to serve at `/`; without
-// it, only the API is served.
+// `webRoot`: a built web app (`packages/web/dist/<target>`) to serve at `/`;
+// without it, only the API is served.
 export function createApp(webRoot: string | undefined) {
   const app = express()
 
