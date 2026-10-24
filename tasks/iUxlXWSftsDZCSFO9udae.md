@@ -9,10 +9,15 @@ project picker. It lists the stored projects, lets the user open one, and
 lets the user add a project by choosing its folder. The data comes from the
 server's project API, loaded with TanStack Query.
 
-**Order:** start from a `main` that includes task `QLirb9IupJz6brRLAf6Mk`
-(project CRUD endpoints: `GET`/`POST /api/projects`, plus the shared API types
-it adds). Use its endpoints and types as they are. If something is missing
-there, ask before changing the server.
+**Order:** start from a `main` that includes these two tasks:
+- `QLirb9IupJz6brRLAf6Mk`: the project CRUD endpoints, `GET`/`POST
+  /api/projects`, and the shared API types in `api.ts`.
+- `OUtQETr7TcdRIBzbrsHcl`: watching projects per connection. Every stored
+  project opens a live dashboard. The welcome page is REST only, with a
+  plain-`fetch` list that this task replaces.
+
+Use their endpoints, types and store registry as they are. If something is
+missing, ask before changing the server.
 
 **Listing and opening (user's request):**
 
@@ -22,19 +27,12 @@ there, ask before changing the server.
 - Each project links to `/projects/<id>`.
 - Show a loading state and an error state. An empty list shows a short hint
   to add a project.
-- **The server still watches only one project (user's decision: accept it
-  for now).** Only that project, the one in the websocket snapshot
-  (`useProject().project`), opens a live dashboard. Mark it in the list,
-  e.g. "open".
-  - Opening any other stored project shows a clear message: it is known but
-    not watched yet. It must not show "Project not found".
-  - An id that isn't stored at all still shows "Project not found".
-  - Watching any stored project (a connection per project id) is the next
-    task. Don't build it, but keep the code open to it.
+- **The welcome page stays REST only (user's decision):** it opens no
+  websocket.
 - **Wiring Query into the router:**
   - Create one `QueryClient` at module level, like the router.
-  - Pass it to the router as context next to `projectStore`, and wrap the
-    app in `QueryClientProvider`.
+  - Pass it to the router as context next to the project store registry, and
+    wrap the app in `QueryClientProvider`.
   - Loaders that need the list use `queryClient.ensureQueryData` with the
     same query options as the component, so a fetch is never duplicated.
   - Put the query options (key + fetcher) in one module, e.g.
@@ -65,8 +63,8 @@ there, ask before changing the server.
 - The web still never checks which host it runs in. It only calls
   `window.native.pickFolder()`.
 
-**Out of scope:** removing projects from the UI, watching non-current
-projects, recent-project ordering, and a server-side folder browser. List
+**Out of scope:** removing projects from the UI, recent-project
+ordering, and a server-side folder browser. List
 them under Follow-ups if they matter. No tests (the user said "no tests for
 now"). Keep existing tests passing.
 
@@ -77,13 +75,13 @@ now"). Keep existing tests passing.
 
 Done when:
 
-- The welcome page lists the stored projects, marks the watched one, and its
-  link opens the live dashboard. Another stored project shows the "not
-  watched yet" message, and an unknown id shows "Project not found".
+- The welcome page lists the stored projects through TanStack Query, and each
+  link opens that project's live dashboard. An unknown id shows "Project not
+  found".
 - In Electron, "Add project" opens the native folder picker. Choosing a repo
   adds it to the list, and cancelling does nothing.
 - In the browser (`dev:browser`), "Add project" asks for a path. A valid repo
   is added, and an invalid path shows the server's error.
-- There is still one websocket per page.
+- The welcome page opens no websocket, and a project page opens exactly one.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
