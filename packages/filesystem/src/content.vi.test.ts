@@ -42,7 +42,13 @@ describe('parseContent', () => {
   })
 
   it('parses each status', () => {
-    for (const status of ['backlog', 'to_do', 'in_progress', 'finished']) {
+    for (const status of [
+      'backlog',
+      'to_do',
+      'in_progress',
+      'finished',
+      'cancelled',
+    ]) {
       expect(
         parseContent(`---\ntitle: A\nversion: 2\nstatus: ${status}\n---\n`)
       ).toEqual({ title: 'A', version: 2, status, description: '' })

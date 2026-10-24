@@ -15,8 +15,20 @@ export type ContentV1 = ContentVersion<{
   description: string
 }>
 
-// Where a task stands, from not planned yet to done.
-export const STATUSES = ['backlog', 'to_do', 'in_progress', 'finished'] as const
+// Where a task stands, from not planned yet to done, or `cancelled` if it
+// won't be done.
+//
+// `cancelled` was added to version 2 after the version shipped, without a new
+// version: a one-off decision by the user. It's not a general rule: any other
+// format change, including widening this list again, needs a new version
+// unless the user explicitly decides otherwise (see `Versions`).
+export const STATUSES = [
+  'backlog',
+  'to_do',
+  'in_progress',
+  'finished',
+  'cancelled',
+] as const
 export type Status = (typeof STATUSES)[number]
 
 // Format version 2: adds the task's status.
@@ -31,6 +43,9 @@ export type ContentV2 = ContentVersion<{
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
+// Only the user decides to change the format. Changes go in a new version;
+// the one exception so far is `cancelled`, added to version 2's `STATUSES` by
+// the user's one-off decision.
 export type Versions = [ContentV1, ContentV2]
 
 // A task file in the latest format version, parsed.
