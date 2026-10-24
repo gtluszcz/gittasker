@@ -11,7 +11,7 @@ function NotFound({ message }: { message: string }) {
   )
 }
 
-// A `/projects/<id>` the server doesn't watch
+// A `/projects/<id>` that isn't a stored project
 export function ProjectNotFound() {
   return <NotFound message="Project not found." />
 }

@@ -8,7 +8,7 @@ import { DataFileError } from '@monorepo/server/src/dataStore'
 import { describeProject } from '@monorepo/server/src/projectInfo'
 
 // `/api/projects`: the projects the server remembers, stored in
-// `<dataDir>/data.json`. Nothing watches them yet.
+// `<dataDir>/data.json`. A page watches one through `/ws?project=<id>`.
 export function createProjectsRouter(store: DataStore) {
   const router = express.Router()
   router.use(express.json())

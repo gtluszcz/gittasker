@@ -1,25 +1,47 @@
+import { CloseCode, isFinalCloseCode } from '@monorepo/server/src/messages'
 import type {
+  CloseCodeValue,
   ProjectDto,
   ServerMessage,
   WorktreeDto,
 } from '@monorepo/server/src/messages'
 
-export type ConnectionStatus = 'connecting' | 'open' | 'closed'
+// `failed`: the server closed with a `CloseCode`; the store stays closed.
+export type ConnectionStatus = 'connecting' | 'open' | 'closed' | 'failed'
+
+// Why the server ended the connection for good (`status: 'failed'`), and
+// what `ready` rejects with if that happens before the first snapshot.
+export class ProjectStoreError extends Error {
+  code: CloseCodeValue
+
+  constructor(code: CloseCodeValue, reason: string) {
+    super(reason === '' ? `Connection closed (${String(code)})` : reason)
+    this.code = code
+  }
+
+  get isNotFound() {
+    return this.code === CloseCode.projectNotFound
+  }
+}
 
 // Immutable: every change makes a new object, so the reference changes only
 // when the state does (as `useSyncExternalStore` requires).
 export type ProjectState = {
-  // Which project the server watches; `undefined` until the first snapshot
+  // `undefined` until the first snapshot
   readonly project: ProjectDto | undefined
   readonly worktrees: readonly WorktreeDto[]
   readonly status: ConnectionStatus
+  // Set with `status: 'failed'`
+  readonly error: ProjectStoreError | undefined
 }
 
 export type ProjectStore = {
   getState: () => ProjectState
   subscribe: (listener: () => void) => () => void
   // Resolves with the project once the first snapshot has arrived (and stays
-  // resolved across reconnects), so route loaders can wait for data.
+  // resolved across reconnects), so route loaders can wait for data. Rejects
+  // with a `ProjectStoreError` if the server ends the connection for good
+  // before that.
   ready: Promise<ProjectDto>
   // Closes the socket for good and stops reconnecting
   close: () => void
@@ -69,8 +91,8 @@ export function applyMessage(
   }
 }
 
-// Keeps a live copy of the server's project over one websocket, reconnecting
-// whenever the connection drops. Every (re)connect starts with a fresh
+// Keeps a live copy of one project over one websocket, reconnecting
+// whenever the connection drops (but not after a `CloseCode`). Every (re)connect starts with a fresh
 // snapshot. The socket opens on creation and lives until `close()`;
 // subscribers coming and going never touch it.
 export function createProjectStore({
@@ -82,11 +104,16 @@ export function createProjectStore({
     project: undefined,
     worktrees: [],
     status: 'connecting',
+    error: undefined,
   }
   let resolveReady: (project: ProjectDto) => void = () => undefined
-  const ready = new Promise<ProjectDto>((resolve) => {
+  let rejectReady: (error: ProjectStoreError) => void = () => undefined
+  const ready = new Promise<ProjectDto>((resolve, reject) => {
     resolveReady = resolve
+    rejectReady = reject
   })
+  // Handled: a store nobody awaits mustn't log an unhandled rejection.
+  ready.catch(() => undefined)
   const listeners = new Set<() => void>()
   let socket: WebSocket | undefined
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
@@ -96,7 +123,8 @@ export function createProjectStore({
     if (
       (next.project ?? state.project) === state.project &&
       (next.worktrees ?? state.worktrees) === state.worktrees &&
-      (next.status ?? state.status) === state.status
+      (next.status ?? state.status) === state.status &&
+      (next.error ?? state.error) === state.error
     ) {
       return
     }
@@ -121,8 +149,15 @@ export function createProjectStore({
         setState({ worktrees: applyMessage(state.worktrees, message) })
       }
     }
-    current.onclose = () => {
+    current.onclose = (event: CloseEvent) => {
       if (closed) return
+      if (isFinalCloseCode(event.code)) {
+        closed = true
+        const error = new ProjectStoreError(event.code, event.reason)
+        setState({ status: 'failed', error })
+        rejectReady(error)
+        return
+      }
       setState({ status: 'closed' })
       reconnectTimer = setTimeout(connect, reconnectDelayMs)
     }
@@ -149,28 +184,63 @@ export function createProjectStore({
 
 // The server serves this page (in dev, Vite proxies to it), so it is at the
 // page's own address.
-function serverWsUrl(): string {
+function serverWsUrl(projectId: string): string {
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${protocol}://${location.host}/ws`
+  return `${protocol}://${location.host}/ws?project=${encodeURIComponent(projectId)}`
 }
 
-// When Vite hot-replaces this module, the new copy opens its own socket, so it
-// closes the old copy's, which it finds in `hot.data` (kept per module across
-// updates). `hot.dispose` won't do: Vite runs it only for the module that
-// accepts the update (a component importing this one), not here.
-type HotData = { projectStore?: ProjectStore }
-const hotData = import.meta.hot?.data as HotData | undefined
-hotData?.projectStore?.close()
+// The page's stores, one per project id. Each one's socket makes the server
+// watch that project, so a store lives only while its project's route is
+// shown: the route's loader `get`s it, and its lifecycle hooks release the
+// others (`router.ts`).
+export type ProjectStores = {
+  // The store for `id`, created (and connected) if there's none yet
+  get: (id: string) => ProjectStore
+  // Closes `id`'s store and forgets it; the next `get` makes a new one
+  release: (id: string) => void
+  // `release` for every store but `id`'s
+  releaseAllExcept: (id: string) => void
+  // `release` for every store
+  releaseAll: () => void
+}
 
-let projectStore: ProjectStore | undefined
-
-// The page's one project store, created (and connected) on first use. The
-// router gets it once, as context (`router.tsx`); components and loaders take
-// it from there. Later there may be one store per project id.
-export function getProjectStore(): ProjectStore {
-  if (projectStore === undefined) {
-    projectStore = createProjectStore({ url: serverWsUrl() })
-    if (hotData) hotData.projectStore = projectStore
+export function createProjectStores(
+  createStore: (id: string) => ProjectStore = (id) =>
+    createProjectStore({ url: serverWsUrl(id) })
+): ProjectStores {
+  const stores = new Map<string, ProjectStore>()
+  const release = (id: string) => {
+    stores.get(id)?.close()
+    stores.delete(id)
   }
-  return projectStore
+  return {
+    get: (id) => {
+      let store = stores.get(id)
+      if (store === undefined) {
+        store = createStore(id)
+        stores.set(id, store)
+      }
+      return store
+    },
+    release,
+    releaseAllExcept: (id) => {
+      for (const other of [...stores.keys()]) if (other !== id) release(other)
+    },
+    releaseAll: () => {
+      for (const id of [...stores.keys()]) release(id)
+    },
+  }
 }
+
+// When Vite hot-replaces this module, the new copy makes its own stores, so
+// it closes the old copy's, which it finds in `hot.data` (kept per module
+// across updates). `hot.dispose` won't do: Vite runs it only for the module
+// that accepts the update (a component importing this one), not here.
+type HotData = { projectStores?: ProjectStores }
+const hotData = import.meta.hot?.data as HotData | undefined
+hotData?.projectStores?.releaseAll()
+
+// The page's one registry. The router gets it once, as context
+// (`router.ts`); loaders and `onLeave` take it from there.
+export const projectStores = createProjectStores()
+if (hotData) hotData.projectStores = projectStores

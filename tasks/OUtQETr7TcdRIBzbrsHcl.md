@@ -1,7 +1,7 @@
 ---
 title: Watch projects per connection
 version: 2
-status: backlog
+status: in_progress
 ---
 
 Today the server watches exactly one project, set by `PROJECT_PATH` at
@@ -102,3 +102,81 @@ Done when:
 - `app start` and `app dev` work with no `PROJECT_PATH`.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+In progress. The server starts with no project and watches a stored project
+only while a page is connected to `/ws?project=<id>`, with one watcher per
+project shared by its connections. The web keeps one store per project id
+and opens no websocket on the welcome page. Checked in headless Chrome
+against the server's browser build; Vite dev mode and the Electron app are
+next.
+
+### What was done
+
+- `PROJECT_PATH`/`projectPath` removed from `ServerOptions`
+  (`packages/server/src/server.ts`), `packages/server/src/index.ts` and
+  `packages/app/src/main.ts`.
+- `packages/server/src/messages.ts`: `CloseCode` (`4400` no `project`
+  parameter, `4404` unknown id, `4500` can't watch) and `isFinalCloseCode`,
+  shared with the web.
+- `packages/server/src/projectRegistry.ts` (new): `acquire(id, path,
+  client)` starts the `Project` on first use and returns the snapshot;
+  `release(id, client)` stops it at once when the last client leaves;
+  `closeAll()`. Events go only to that project's clients. Logs `Watching
+  project <id> at <path>` / `Stopped watching project <id>`.
+- `packages/server/src/websocket.ts`: reads `?project=`, looks it up in the
+  data store, closes with a `CloseCode` on failure, otherwise acquires and
+  sends the snapshot; releases on socket close. `server.ts` creates the
+  data store once and passes it to `createApp` and the websocket; `close()`
+  stops every watcher and terminates open sockets.
+- `packages/web/src/projectStore.ts`: `ProjectStoreError`, a `failed`
+  status and `error` in the state; `ready` rejects and the store stops
+  reconnecting after a `CloseCode`. `createProjectStores()` / the page's
+  `projectStores` registry (`get`, `release`, `releaseAllExcept`,
+  `releaseAll`), closed on hot reload through `import.meta.hot.data`.
+- `packages/web/src/router.ts`: context is `{ projectStores }`. The project
+  route's loader gets the store, awaits `ready` (`4404` → `notFound()`,
+  other codes → `pages/ProjectError.tsx`) and returns `{ store }`.
+  `onEnter`/`onStay` → `releaseAllExcept(id)`, `onLeave` → `releaseAll()`,
+  `preload: false`, `gcTime: 0`. `pagehide` releases all stores; a
+  back/forward-cache `pageshow` calls `router.invalidate()`.
+- `useProject` reads the loader's store; `Dashboard` shows not found / the
+  error after a later failure. `Welcome` lists `/api/projects` with `fetch`.
+- `projectStore.vi.test.ts`: the fake socket's `drop()` now passes a close
+  event (code 1006), since `onclose` reads the code.
+- `AGENTS.md`: server (registry, `/ws?project=`, close codes, no
+  `PROJECT_PATH`), web (store registry, loader/lifecycle wiring, REST-only
+  welcome page) and Running (adding a project with `curl`). `README.md` had
+  no mentions.
+
+### Key findings
+
+- **TanStack Router (1.170) runs `onEnter`/`onStay`/`onLeave` per route id,
+  not per match** (`runRouteLifecycle` in `router-core/dist/esm/router.js`).
+  `/projects/a` → `/projects/b` is `onStay` with b's params, so an
+  `onLeave`-only `release(projectId)` (as the task suggested) leaves a's
+  socket open. Seen in headless Chrome before the fix.
+- **Chrome's back/forward cache keeps a page's websockets open**: a
+  full-page navigation away (typing `/` in the address bar) didn't stop the
+  watcher until the tab was closed. Fixed with `pagehide`/`pageshow`.
+- `defaultPreload: 'intent'` would run the project loader on hovering a
+  welcome-page link, opening a socket that no lifecycle hook closes; hence
+  `preload: false` on that route.
+
+### Decisions
+
+- `acquire`/`release` take a `client` callback besides the id, so the
+  registry both counts connections (the client set's size) and broadcasts
+  per project; no per-socket listeners on `Project` (no `MaxListeners`
+  warnings with many tabs).
+- Close codes: `4400`, `4404`, `4500` (a `4xxx` mirror of HTTP 400/404/500).
+  Close reasons are cut to 123 bytes (the websocket limit).
+- `describeProject` runs before `new Project`, so a missing folder fails
+  with git's error before any watcher starts. The snapshot's `ProjectDto`
+  uses the stored id and `describeProject`'s name.
+- The loader returns the store and `useProject` reads it from loader data
+  (not `get(id)` during render, which could recreate a released store).
+- Welcome page links show each project's path (the list has no names).

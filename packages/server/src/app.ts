@@ -1,19 +1,19 @@
 import { extname } from 'node:path'
 import express from 'express'
-import { createDataStore } from '@monorepo/server/src/dataStore'
+import type { DataStore } from '@monorepo/server/src/dataStore'
 import { createProjectsRouter } from '@monorepo/server/src/projectsRouter'
 
 // `webRoot`: a built web app (`packages/web/dist/<target>`) to serve at `/`;
-// without it, only the API is served. `dataDir`: where the API stores its
-// data (see `ServerOptions`).
-export function createApp(webRoot: string | undefined, dataDir: string) {
+// without it, only the API is served. `store`: the server's data
+// (`<dataDir>/data.json`, see `ServerOptions`).
+export function createApp(webRoot: string | undefined, store: DataStore) {
   const app = express()
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true })
   })
 
-  app.use('/api/projects', createProjectsRouter(createDataStore(dataDir)))
+  app.use('/api/projects', createProjectsRouter(store))
 
   if (webRoot !== undefined) {
     app.use(express.static(webRoot))

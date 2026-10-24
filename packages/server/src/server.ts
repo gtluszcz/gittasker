@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { Project } from '@monorepo/filesystem/src/project'
 import { createApp } from '@monorepo/server/src/app'
-import { describeProject } from '@monorepo/server/src/projectInfo'
+import { createDataStore } from '@monorepo/server/src/dataStore'
+import { createProjectRegistry } from '@monorepo/server/src/projectRegistry'
 import { attachWebSocket } from '@monorepo/server/src/websocket'
 
 // Everything the server's host provides. Each host has its own entry file
@@ -12,8 +12,6 @@ import { attachWebSocket } from '@monorepo/server/src/websocket'
 export type ServerOptions = {
   // The port to listen on; `0` picks a free one.
   port: number
-  // Any folder inside the git repo to watch.
-  projectPath: string
   // Folder of the built web app to serve at `/`; `undefined` serves only the
   // API.
   webRoot: string | undefined
@@ -32,19 +30,25 @@ export type RunningServer = {
   close: () => void
 }
 
-// Starts watching the project and serving it; resolves once listening.
+// Starts serving; resolves once listening. Nothing is watched until a page
+// connects to a stored project (`/ws?project=<id>`).
 export function startServer({
   port,
-  projectPath,
   webRoot,
   dataDir,
 }: ServerOptions): Promise<RunningServer> {
-  const project = new Project(projectPath)
-  const server = createServer(createApp(webRoot, dataDir))
-  const wss = attachWebSocket(server, project, describeProject(projectPath))
+  const store = createDataStore(dataDir)
+  const registry = createProjectRegistry()
+  const server = createServer(createApp(webRoot, store))
+  const wss = attachWebSocket(server, store, registry)
 
   const close = () => {
-    project.unwatch()
+    registry.closeAll()
+    // `wss.close()` leaves open sockets alone, and `server.close()` waits
+    // for them.
+    wss.clients.forEach((socket) => {
+      socket.terminate()
+    })
     wss.close()
     server.close()
   }

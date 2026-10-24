@@ -13,7 +13,7 @@ import {
 class FakeSocket {
   onopen: (() => void) | null = null
   onmessage: ((event: MessageEvent<string>) => void) | null = null
-  onclose: (() => void) | null = null
+  onclose: ((event: CloseEvent) => void) | null = null
   closed = false
 
   close() {
@@ -28,8 +28,9 @@ class FakeSocket {
     this.onmessage?.({ data: JSON.stringify(message) } as MessageEvent<string>)
   }
 
-  drop() {
-    this.onclose?.()
+  // 1006: closed without a close frame, as when the server goes away
+  drop(code = 1006) {
+    this.onclose?.({ code, reason: '' } as CloseEvent)
   }
 }
 

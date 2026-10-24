@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { rootRouteId, useRouteContext } from '@tanstack/react-router'
+import { useLoaderData } from '@tanstack/react-router'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
 
-// The live project state, from the store in the router's context. The
-// connection lives in the store, outside React, so mounting and unmounting
-// never opens or closes it.
+// The live state of the shown project, from the store its route's loader
+// returned. The connection lives in the store, outside React, so mounting
+// and unmounting never opens or closes it. Only for `/projects/$projectId`.
 export function useProject(): ProjectState {
-  const { projectStore } = useRouteContext({ from: rootRouteId })
-  return useSyncExternalStore(projectStore.subscribe, projectStore.getState)
+  const { store } = useLoaderData({ from: '/projects/$projectId' })
+  return useSyncExternalStore(store.subscribe, store.getState)
 }

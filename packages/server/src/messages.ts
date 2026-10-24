@@ -30,7 +30,7 @@ export type WorktreeDto = {
   tasks: TaskDto[]
 }
 
-// The project the server watches. `id` is short, URL-safe and stable: the
+// A watched project. `id` is short, URL-safe and stable: the
 // same across restarts and for every worktree and subfolder of the repo.
 export type ProjectDto = {
   id: string
@@ -45,3 +45,22 @@ export type ServerMessage =
   | { type: 'task.added'; worktreePath: string; task: TaskDto }
   | { type: 'task.changed'; worktreePath: string; task: TaskDto }
   | { type: 'task.removed'; worktreePath: string; taskId: string }
+
+// Why the server closed a `/ws?project=<id>` socket. The web doesn't
+// reconnect after any of these (a normal drop has no such code).
+export const CloseCode = {
+  // No `project` query parameter
+  missingProject: 4400,
+  // The id isn't a stored project (`/api/projects`)
+  projectNotFound: 4404,
+  // The project is stored, but it can't be watched (e.g. its folder is gone
+  // or no longer a git repo). The close reason says why.
+  watchFailed: 4500,
+} as const
+
+export type CloseCodeValue = (typeof CloseCode)[keyof typeof CloseCode]
+
+// Whether `code` is one of `CloseCode`'s, which end a connection for good.
+export function isFinalCloseCode(code: number): code is CloseCodeValue {
+  return (Object.values(CloseCode) as number[]).includes(code)
+}
