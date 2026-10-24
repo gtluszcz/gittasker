@@ -4,12 +4,21 @@ import { Project } from '@monorepo/filesystem/src/project'
 import { createApp } from '@monorepo/server/src/app'
 import { attachWebSocket } from '@monorepo/server/src/websocket'
 
+// Everything the server's host provides. Each host has its own entry file
+// that builds these and starts the server: `server/src/index.ts`
+// (standalone, from env vars) and `app/src/server.electron.ts` (Electron,
+// from `main.ts`).
 export type ServerOptions = {
+  // The port to listen on; `0` picks a free one.
   port: number
+  // Any folder inside the git repo to watch.
   projectPath: string
   // Folder of the built web app to serve at `/`; `undefined` serves only the
   // API.
   webRoot: string | undefined
+  // Folder for the server's own files (recent projects and the like). Not
+  // used yet: the server never creates it or writes to it.
+  dataDir: string
 }
 
 export type RunningServer = {
@@ -35,7 +44,9 @@ export function startServer({
   }
 
   return new Promise((resolve, reject) => {
-    server.once('error', (error) => {
+    // `ws` re-emits the HTTP server's errors (e.g. `EADDRINUSE`) on `wss`,
+    // where an unhandled one would crash the process, so listen there.
+    wss.once('error', (error) => {
       close()
       reject(error)
     })

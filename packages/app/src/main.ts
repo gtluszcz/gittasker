@@ -1,12 +1,14 @@
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
-import { startServer } from '@monorepo/server/src/server'
-
-const requestedPort = Number(process.env['SERVER_PORT'] ?? 3000)
-const projectPath = process.env['PROJECT_PATH'] ?? process.cwd()
+import { app, BrowserWindow, utilityProcess } from 'electron'
+import type { ServerOptions } from '@monorepo/server/src/server'
+import type {
+  MainToServerMessage,
+  ServerToMainMessage,
+} from '@monorepo/app/src/serverProcess'
 
 // `__dirname` is `packages/app/dist` once bundled.
-const webRoot = join(__dirname, '../../web/dist/electron')
+// Bundled next to `main.cjs` from `src/server.electron.ts`.
+const serverEntry = join(__dirname, 'server.cjs')
 // Bundled next to `main.cjs` from `src/preload.electron.ts`.
 const preload = join(__dirname, 'preload.electron.cjs')
 // Set by the `dev` script to the web's Vite dev server, for hot reload.
@@ -21,21 +23,62 @@ function createWindow(serverPort: number) {
   void window.loadURL(rendererUrl ?? `http://localhost:${String(serverPort)}/`)
 }
 
-void app.whenReady().then(async () => {
-  const server = await startServer({
-    port: requestedPort,
-    projectPath,
-    webRoot,
+// Starts the server in a utility process; resolves with its actual port once
+// it's listening. Stopped when the app quits.
+function forkServer(options: ServerOptions): Promise<number> {
+  const server = utilityProcess.fork(serverEntry, [], {
+    serviceName: 'gittasker server',
   })
-  app.on('will-quit', () => {
-    server.close()
-  })
+  // Set when we stop the server ourselves, so its exit isn't logged.
+  let stopping = false
+  const stop = () => {
+    stopping = true
+    server.kill()
+  }
+  app.on('will-quit', stop)
 
-  createWindow(server.port)
+  const start: MainToServerMessage = { type: 'start', options }
+  server.postMessage(start)
+
+  return new Promise((resolve, reject) => {
+    server.on('message', (message: ServerToMainMessage) => {
+      if (message.type === 'ready') {
+        resolve(message.port)
+      } else {
+        stop()
+        reject(new Error(`Server failed to start: ${message.message}`))
+      }
+    })
+    server.on('exit', (code) => {
+      if (stopping) return
+      // Before `ready`, this fails the start; after it, it's only logged
+      // (restarting it or showing it in the UI isn't done yet).
+      console.error(`Server process exited (code ${String(code)})`)
+      reject(new Error('Server process exited before it was ready'))
+    })
+  })
+}
+
+void app.whenReady().then(async () => {
+  let serverPort: number
+  try {
+    serverPort = await forkServer({
+      port: Number(process.env['SERVER_PORT'] ?? 3000),
+      projectPath: process.env['PROJECT_PATH'] ?? process.cwd(),
+      webRoot: join(__dirname, '../../web/dist/electron'),
+      dataDir: app.getPath('userData'),
+    })
+  } catch (error) {
+    console.error(error)
+    app.quit()
+    return
+  }
+
+  createWindow(serverPort)
 
   // macOS: re-create the window when the dock icon is clicked.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow(server.port)
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(serverPort)
   })
 })
 

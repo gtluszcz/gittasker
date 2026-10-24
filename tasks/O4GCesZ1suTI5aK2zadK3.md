@@ -1,7 +1,7 @@
 ---
 title: Run the server in a child process of Electron
 version: 2
-status: backlog
+status: finished
 ---
 
 Today Electron's main process runs the server in-process (`startServer` in
@@ -73,3 +73,123 @@ Done when:
 - Quitting the app leaves no server process behind and port 3000 free.
 - `yarn workspace @monorepo/server dev` still serves the browser target.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Electron now runs the server in a `utilityProcess` in both `app dev` and
+`app start`. `main.ts` forks `dist/server.cjs`, sends it the options, waits
+for `ready` with the real port, then opens the window. It kills the server on
+quit and logs it if the server exits on its own. The standalone server works
+as before and now also takes `DATA_DIR`.
+
+### What was done
+
+- `packages/server/src/server.ts`: `ServerOptions` is now the host
+  interface, with comments, plus a new `dataDir` (accepted, not used, never
+  created). `startServer`'s signature is unchanged. In its body only the
+  startup error handler changed: it listens on `wss` instead of `server`
+  (see Key findings).
+- `packages/server/src/index.ts`: the standalone entry builds `ServerOptions`
+  from `PORT`, `PROJECT_PATH`, `WEB_ROOT` and `DATA_DIR` (default
+  `~/.config/gittasker`) and logs the data folder too.
+- `packages/app/src/serverProcess.ts` (new): the typed messages,
+  `MainToServerMessage` (`start` with the options) and
+  `ServerToMainMessage` (`ready` with the port, or `error` with a message).
+- `packages/app/src/server.electron.ts` (new): the Electron entry. It waits
+  for `start` on `process.parentPort`, calls `startServer`, and replies
+  `ready` or `error`.
+- `packages/app/src/main.ts`: `forkServer()` forks with
+  `serviceName: 'gittasker server'` (the name in Activity Monitor), posts
+  `start`, and resolves on `ready`. On `error`, or an exit before `ready`, it
+  kills the server, logs the reason and quits the app. On `will-quit` it
+  kills the server. An exit we didn't cause is logged as
+  `Server process exited (code N)`.
+- `packages/app/package.json`: `build:main` also bundles
+  `server=src/server.electron.ts` to `dist/server.cjs`. `dev:electron` runs
+  `electronmon . dist/server.cjs`.
+- `AGENTS.md`: the `server` and `app` notes, a new "server's host interface"
+  note, `DATA_DIR` under Running, and the Gotchas about the bundles and
+  electronmon.
+
+### Key findings
+
+- **electronmon** counts as main-process files only the ones `main.cjs`
+  `require`s and **every command-line argument that resolves to a file**
+  (`addMainFile` in `node_modules/electronmon/src/hook.js`). Any other change
+  under `packages/app` only reloads the windows. So a forked `server.cjs`
+  would only have reloaded the window, and the server would have kept
+  running old code. Passing it as an extra argument
+  (`electronmon . dist/server.cjs`) makes it a main file. Electron ignores
+  the extra argument. Checked: the log shows
+  `main file change: dist/server.cjs` → `restarting app due to file change`.
+- An existing bug: `ws` re-emits the HTTP server's `error` (e.g.
+  `EADDRINUSE`) on the `WebSocketServer`, which had no listener. So a taken
+  port crashed the process with "Unhandled 'error' event" instead of
+  rejecting `startServer`. Fixed by listening on `wss` instead.
+- If `server.electron.ts` calls `process.exit` right after `postMessage`,
+  the message is lost. So on failure it only reports `error`, and
+  `main.ts` kills the process.
+- The utility process dies with Electron even when the main process is
+  killed with `SIGKILL`, so no orphan is left.
+- esbuild in watch mode doesn't rewrite unchanged output, so a comment-only
+  edit restarts nothing. A code edit restarts the app.
+- `app dev` restarts Electron once at startup, because the first watch build
+  rewrites `dist/`. This happened before this task too (with `main.cjs`).
+
+### Decisions
+
+- **The options go in the first message** (`{ type: 'start', options }`)
+  instead of fork arguments or env vars. They stay typed end to end
+  (`ServerOptions` inside `MainToServerMessage`), so there's no string
+  encoding or parsing, and the entry doesn't read `process.env` itself.
+  `parentPort` queues the message until the handler is registered, so
+  there's no race.
+- The server is stopped with `kill()`, not a `stop` message plus a graceful
+  `close()`. Watchers and sockets die with the process. electronmon's reset
+  calls `app.exit` from its own `will-quit` handler, so `main.ts` couldn't
+  wait for a graceful stop anyway.
+- If the server fails to start, the app logs the error and quits rather than
+  opening a window that can't connect.
+- The bundle is named `server.cjs` with esbuild's `name=entry` syntax, as the
+  task asked. The preload keeps its existing name.
+- `webRoot` is still computed in `main.ts`. Both bundles are in `dist/`, and
+  this keeps the server entry free of path logic.
+
+### How it was tested
+
+The user had ports 3000 and 5174 in use (their own `app dev`), and another
+worker used 3100 later. So I tested on other ports, without changing any
+committed script:
+
+- `SERVER_PORT=3100 yarn workspace @monorepo/app start` (later
+  `SERVER_PORT=3200 electron .`): `lsof` shows the listener is
+  `Electron Helper --type=utility --utility-sub-type=node.mojom.NodeService`,
+  a child of the Electron main process, not the main process itself.
+  `/api/health` and `/` respond. The window's websocket is connected.
+- `SERVER_PORT=3000` (taken): the window never opens, and the app logs
+  `Server failed to start: Error: listen EADDRINUSE …` and quits. This shows
+  the window waits for `ready`.
+- Killing the server process (`kill <pid>`): logged
+  `Server process exited (code 15)`.
+- Quitting the app (`SIGTERM` to the main process): no server process left,
+  the port is free, and nothing is logged.
+- `app dev`, run as its three parts with Vite on 5391 and the server on
+  3291: the server runs in a utility process. Editing `main.ts` restarts
+  Electron. A code edit in `packages/filesystem/src/git.ts` (temporary,
+  reverted) rebuilt `server.cjs`, electronmon restarted, a new server pid
+  took the port, and Vite's websocket proxy reconnected. `SIGKILL` on the
+  Electron main process left no server behind.
+- Standalone `PORT=3291 tsx src/index.ts`: serves `/api/health` and logs
+  `Data folder: ~/.config/gittasker` (the folder isn't created).
+- `yarn lint` and `yarn test` pass.
+
+### Follow-ups
+
+- Restart the server when it exits unexpectedly, and show its state in the
+  UI.
+- Standalone `index.ts` still has no error handler on `startServer`, so a
+  taken port now ends with an unhandled rejection: a clean stack trace
+  instead of a crash inside `ws`. It could log a short message and exit 1.
+- Use `dataDir` (recent projects) once a feature needs it.

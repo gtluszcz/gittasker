@@ -45,13 +45,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   and syncs `Worktree`s; each `Worktree` watches its `tasks/` folder; each
   `Task` watches its file. All three are typed `EventEmitter`s; `Project`
   re-emits `worktree.*` and `task.*` events. Call `unwatch()` to stop.
-- **`server`**: Express + `ws` on one HTTP server. `startServer({ port,
-  projectPath, webRoot })` returns `{ port, close }`. `port: 0` picks a free
+- **`server`**: Express + `ws` on one HTTP server. `startServer(options)`
+  returns `{ port, close }`. `port: 0` picks a free
   port, and the returned `port` is the real one. `webRoot` is a built
   `web/dist/<target>` folder served statically at `/` (`undefined`: API only). Data
   flows over the websocket at `/ws`: a `snapshot` on connect, then one message
   per event. Besides the web files, HTTP has only `/api/health`. Add REST
   endpoints only for commands (writes), not reads.
+- **The server's host interface:** `ServerOptions` (`server/src/server.ts`)
+  is everything a host provides: `port`, `projectPath`, `webRoot` and
+  `dataDir` (a folder for the server's own files; unused so far, and never
+  created). Each host has a thin entry file that builds the options, starts
+  the server and reports on it; the server code is the same for both:
+  - standalone, `server/src/index.ts`: options from env vars, logs to the
+    console, stops on `SIGINT`;
+  - Electron, `app/src/server.electron.ts`: runs in a `utilityProcess`, gets
+    the options from `main.ts` as its first message and replies over
+    `process.parentPort`. The messages are typed in `app/src/serverProcess.ts`.
+
+  The `server` package never depends on Electron.
 - **`server/src/messages.ts`**: the wire types (`ServerMessage`, `TaskDto`,
   `WorktreeDto`). They're shared with `web`, so this file must not import
   anything Node-specific.
@@ -71,10 +83,15 @@ filesystem ──▶ server ──(websocket)──▶ web
   The web never checks which host it runs in; it only uses `window.native`.
   To add a function, add it to `Native` and implement it in both preloads
   (Electron-only work goes through IPC from the preload to the main process).
-- **`app`**: Electron, a thin wrapper. The main process runs the server
-  **in-process** (port from `SERVER_PORT`, default 3000) with `webRoot`
-  pointing at `web/dist/electron`, and opens a window at
-  `http://localhost:<port>/`. In `dev` the window loads Vite instead
+- **`app`**: Electron, a thin wrapper: it starts the server and opens
+  windows. The main process forks the server as a **utility process**
+  (`utilityProcess.fork` of `dist/server.cjs`, in both `dev` and `start`),
+  sends it the options (port from `SERVER_PORT`, default 3000; `webRoot`
+  `web/dist/electron`; `dataDir` `app.getPath('userData')`), waits for its
+  `ready` message, then opens a window at `http://localhost:<port>/`. It
+  kills the server on `will-quit`, and logs it if the server exits on its
+  own (no restart yet). If the server can't start, the app logs why and
+  quits. In `dev` the window loads Vite instead
   (`RENDERER_URL`, port 5174). Every window gets the preload
   `dist/preload.electron.cjs`, bundled by esbuild next to `main.cjs`, which
   provides `window.native`. Everything else the web needs goes over the
@@ -100,6 +117,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   build:browser` first.
 - `PROJECT_PATH` sets the repo to watch (default: cwd; any subfolder of the repo
   works).
+- `DATA_DIR` sets the standalone server's data folder (default
+  `~/.config/gittasker`). In Electron it's `app.getPath('userData')`.
 
 ## Conventions
 
@@ -147,12 +166,20 @@ yarn test
   `export` and `( … )` groups are not supported.
 - **`tsx` runs packages without `"type": "module"` as CommonJS**, so top-level
   `await` fails there. `server/src/index.ts` uses `.then()` for that reason.
-- **Electron main** is bundled by esbuild into
-  `packages/app/dist/main.cjs`. The bundle includes the `server` and `filesystem`
-  sources, which is why Node never has to resolve the extensionless
-  `@monorepo/*/src/...` imports at runtime. Only `electron` is external. Use
-  `--watch=forever` under `concurrently`: plain `--watch` exits when stdin
-  closes.
+- **Electron bundles:** esbuild builds `packages/app/dist/main.cjs`,
+  `preload.electron.cjs` and `server.cjs` (from `src/server.electron.ts`, via
+  the `server=` entry name) in one `build:main`. `server.cjs` includes the
+  `server` and `filesystem` sources, which is why Node never has to resolve
+  the extensionless `@monorepo/*/src/...` imports at runtime. Only `electron`
+  is external. Use `--watch=forever` under `concurrently`: plain `--watch`
+  exits when stdin closes.
+- **electronmon** restarts Electron only for files it counts as main-process
+  files: those `main.cjs` `require`s, plus every command-line argument that
+  resolves to a file. `server.cjs` is forked, not required, so `dev:electron`
+  runs `electronmon . dist/server.cjs` (Electron ignores the extra argument).
+  Any other change under `packages/app` (e.g. the preload) only reloads the
+  windows. esbuild doesn't rewrite unchanged output, so a comment-only edit
+  restarts nothing.
 - **The Electron binary download** may not run during `yarn add`. If
   `node_modules/electron/path.txt` is missing, run
   `node node_modules/electron/install.js`.
