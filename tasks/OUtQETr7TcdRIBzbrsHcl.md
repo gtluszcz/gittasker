@@ -1,7 +1,7 @@
 ---
 title: Watch projects per connection
 version: 2
-status: in_progress
+status: finished
 ---
 
 Today the server watches exactly one project, set by `PROJECT_PATH` at
@@ -107,12 +107,12 @@ Done when:
 
 ### Summary
 
-In progress. The server starts with no project and watches a stored project
-only while a page is connected to `/ws?project=<id>`, with one watcher per
-project shared by its connections. The web keeps one store per project id
-and opens no websocket on the welcome page. Checked in headless Chrome
-against the server's browser build; Vite dev mode and the Electron app are
-next.
+Done. The server starts with no project and watches a stored project only
+while a page is connected to `/ws?project=<id>`, with one watcher per
+project shared by its connections and stopped as soon as the last one
+leaves. The web keeps one store per project id, and the welcome page lists
+`/api/projects` over REST and opens no websocket. Checked in headless Chrome
+(server build and Vite dev) and in the Electron app (`start` and `dev`).
 
 ### What was done
 
@@ -180,3 +180,56 @@ next.
 - The loader returns the store and `useProject` reads it from loader data
   (not `get(id)` during render, which could recreate a released store).
 - Welcome page links show each project's path (the list has no names).
+
+### How it was tested
+
+All with temporary data folders in the scratchpad, never the real
+`~/.config/gittasker` or `userData`; ports 3000 and 5174 were taken, so
+3100/3101 and 5173/5175 were used. Projects: this worktree, a temporary
+`git init` repo, and a third repo deleted after adding it.
+
+- **Headless Chrome over CDP** (a throwaway script counting each tab's
+  websockets, plus the server log), against the server's browser build and
+  against `web dev:browser` (Vite, StrictMode):
+  - welcome page: 0 project sockets, also after hovering every link;
+  - tab A opens project 1 → `Watching project 2a7b…`; tab B opens the same
+    project → one socket each, no second `Watching` line;
+  - A goes project 1 → project 2 → project 1 → `/` in-app: always exactly
+    one socket, each switch closes the old one (`Stopped watching 7285…`
+    when A leaves project 2);
+  - closing B (project 1's last connection) → `Stopped watching 2a7b…` at
+    once; a reload stops and restarts the watcher (accepted);
+  - full-page navigation to `/` stops the watcher (back/forward cache fix),
+    and `history.back()` to the dashboard reconnects and shows live data;
+  - `/projects/nope` → "Project not found.", one socket closed with `4404`,
+    no reconnect after 3 s more;
+  - the deleted repo → "Can't open this project. Can't watch <path>…";
+  - Vite dev: a hot update of `projectStore.ts` triggers a page reload,
+    and the watcher stops and restarts once per update.
+- **Electron**: `app build` then `electron .` (= `app start`), and
+  `web dev:electron`-equivalent Vite on 5175 + `electronmon . dist/server.cjs`
+  with `RENDERER_URL` (= `app dev`; its fixed port 5174 was taken), both
+  with `SERVER_PORT=3101 --user-data-dir=<tmp>` (Electron's `userData`
+  follows that switch; `data.json` landed there). The app starts with no
+  projects; after two `curl` adds, the window (driven over CDP) showed the
+  list, opened both dashboards in-app with one socket at a time, and showed
+  "Project not found" for an unknown id. Server logs came through the
+  utility process as expected.
+- A Node websocket client: no parameter → `4400`, unknown id → `4404`;
+  `SIGINT` with a socket open logs `Stopped watching`, closes the socket and
+  exits.
+- `yarn lint --force` (after deleting the eslint caches), `yarn test`, and
+  `npx tsc -p tsconfig.app.json --noEmit` / `tsconfig.config.json` in
+  `packages/web` pass.
+
+### Follow-ups
+
+- Deleting a project (`DELETE /api/projects/:id`) doesn't disconnect pages
+  watching it; the watcher runs until they leave (out of scope here).
+- If a stored project's folder disappears while it's watched, nothing
+  tells the page; `Project` keeps its (now dead) watchers.
+- A loader whose navigation is superseded while it waits for `ready` keeps
+  awaiting a promise that never settles after its store is released
+  (harmless, but `close()` could reject `ready`).
+- The welcome page shows paths only: `ProjectRecordDto` has no name. Task
+  `iUxlXWSftsDZCSFO9udae` could add one.
