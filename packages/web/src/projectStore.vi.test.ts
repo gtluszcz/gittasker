@@ -45,6 +45,8 @@ function task(id: string, title = id): TaskDto {
   }
 }
 
+const project = { id: 'abc123', name: 'repo' }
+
 function worktree(path: string, tasks: TaskDto[] = []): WorktreeDto {
   return { path, tasks }
 }
@@ -72,7 +74,11 @@ describe('applyMessage', () => {
   it('replaces everything with a snapshot', () => {
     const worktrees = [worktree('/a')]
     expect(
-      applyMessage([worktree('/old')], { type: 'snapshot', worktrees })
+      applyMessage([worktree('/old')], {
+        type: 'snapshot',
+        project,
+        worktrees,
+      })
     ).toBe(worktrees)
   })
 
@@ -135,7 +141,7 @@ describe('createProjectStore', () => {
     store.subscribe(listener)
     lastSocket().open()
     const worktrees = [worktree('/a')]
-    lastSocket().receive({ type: 'snapshot', worktrees })
+    lastSocket().receive({ type: 'snapshot', project, worktrees })
     expect(store.getState().worktrees).toEqual(worktrees)
     expect(listener).toHaveBeenCalledTimes(2)
   })

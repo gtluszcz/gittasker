@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Project } from '@monorepo/filesystem/src/project'
 import { createApp } from '@monorepo/server/src/app'
+import { describeProject } from '@monorepo/server/src/projectInfo'
 import { attachWebSocket } from '@monorepo/server/src/websocket'
 
 // Everything the server's host provides. Each host has its own entry file
@@ -35,7 +36,7 @@ export function startServer({
 }: ServerOptions): Promise<RunningServer> {
   const project = new Project(projectPath)
   const server = createServer(createApp(webRoot))
-  const wss = attachWebSocket(server, project)
+  const wss = attachWebSocket(server, project, describeProject(projectPath))
 
   const close = () => {
     project.unwatch()

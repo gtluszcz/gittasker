@@ -1,4 +1,6 @@
 import type { TaskDto, TaskStatusDto } from '@monorepo/server/src/messages'
+import { useParams } from '@tanstack/react-router'
+import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import { useProject } from '@monorepo/web/src/useProject'
 
 const statusLabel = {
@@ -23,13 +25,19 @@ const taskStatusStyle: Record<TaskStatusDto, string> = {
   cancelled: 'bg-gray-100 text-gray-400',
 }
 
-export function App() {
-  const { worktrees, status } = useProject()
+// `/projects/$projectId`. The route's loader has waited for the first
+// snapshot and checked the id; from here on the store's live state is shown.
+export function Dashboard() {
+  const { projectId } = useParams({ from: '/projects/$projectId' })
+  const { project, worktrees, status } = useProject()
+
+  // The server may come back watching another project after a reconnect
+  if (project?.id !== projectId) return <ProjectNotFound />
 
   return (
     <main className="mx-auto max-w-3xl p-6">
       <header className="mb-6 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">Worktrees</h1>
+        <h1 className="text-2xl font-bold">{project.name}</h1>
         <span className="text-sm text-gray-500">{statusLabel[status]}</span>
       </header>
 

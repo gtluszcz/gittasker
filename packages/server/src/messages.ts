@@ -30,8 +30,16 @@ export type WorktreeDto = {
   tasks: TaskDto[]
 }
 
+// The project the server watches. `id` is short, URL-safe and stable: the
+// same across restarts and for every worktree and subfolder of the repo.
+export type ProjectDto = {
+  id: string
+  // For display: the repo folder's name
+  name: string
+}
+
 export type ServerMessage =
-  | { type: 'snapshot'; worktrees: WorktreeDto[] }
+  | { type: 'snapshot'; project: ProjectDto; worktrees: WorktreeDto[] }
   | { type: 'worktree.added'; worktree: WorktreeDto }
   | { type: 'worktree.removed'; worktreePath: string }
   | { type: 'task.added'; worktreePath: string; task: TaskDto }

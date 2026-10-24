@@ -1,10 +1,16 @@
-import type { ServerMessage, WorktreeDto } from '@monorepo/server/src/messages'
+import type {
+  ProjectDto,
+  ServerMessage,
+  WorktreeDto,
+} from '@monorepo/server/src/messages'
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed'
 
 // Immutable: every change makes a new object, so the reference changes only
 // when the state does (as `useSyncExternalStore` requires).
 export type ProjectState = {
+  // Which project the server watches; `undefined` until the first snapshot
+  readonly project: ProjectDto | undefined
   readonly worktrees: readonly WorktreeDto[]
   readonly status: ConnectionStatus
 }
@@ -12,6 +18,9 @@ export type ProjectState = {
 export type ProjectStore = {
   getState: () => ProjectState
   subscribe: (listener: () => void) => () => void
+  // Resolves with the project once the first snapshot has arrived (and stays
+  // resolved across reconnects), so route loaders can wait for data.
+  ready: Promise<ProjectDto>
   // Closes the socket for good and stops reconnecting
   close: () => void
 }
@@ -60,7 +69,7 @@ export function applyMessage(
   }
 }
 
-// Keeps a live copy of the server's worktrees over one websocket, reconnecting
+// Keeps a live copy of the server's project over one websocket, reconnecting
 // whenever the connection drops. Every (re)connect starts with a fresh
 // snapshot. The socket opens on creation and lives until `close()`;
 // subscribers coming and going never touch it.
@@ -69,7 +78,15 @@ export function createProjectStore({
   reconnectDelayMs = RECONNECT_DELAY_MS,
   createSocket = (socketUrl) => new WebSocket(socketUrl),
 }: ProjectStoreOptions): ProjectStore {
-  let state: ProjectState = { worktrees: [], status: 'connecting' }
+  let state: ProjectState = {
+    project: undefined,
+    worktrees: [],
+    status: 'connecting',
+  }
+  let resolveReady: (project: ProjectDto) => void = () => undefined
+  const ready = new Promise<ProjectDto>((resolve) => {
+    resolveReady = resolve
+  })
   const listeners = new Set<() => void>()
   let socket: WebSocket | undefined
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
@@ -77,6 +94,7 @@ export function createProjectStore({
 
   const setState = (next: Partial<ProjectState>) => {
     if (
+      (next.project ?? state.project) === state.project &&
       (next.worktrees ?? state.worktrees) === state.worktrees &&
       (next.status ?? state.status) === state.status
     ) {
@@ -96,7 +114,12 @@ export function createProjectStore({
     }
     current.onmessage = (event: MessageEvent<string>) => {
       const message = JSON.parse(event.data) as ServerMessage
-      setState({ worktrees: applyMessage(state.worktrees, message) })
+      if (message.type === 'snapshot') {
+        setState({ project: message.project, worktrees: message.worktrees })
+        resolveReady(message.project)
+      } else {
+        setState({ worktrees: applyMessage(state.worktrees, message) })
+      }
     }
     current.onclose = () => {
       if (closed) return
@@ -115,6 +138,7 @@ export function createProjectStore({
         listeners.delete(listener)
       }
     },
+    ready,
     close: () => {
       closed = true
       clearTimeout(reconnectTimer)
@@ -140,7 +164,9 @@ hotData?.projectStore?.close()
 
 let projectStore: ProjectStore | undefined
 
-// The page's one project store, created (and connected) on first use
+// The page's one project store, created (and connected) on first use. The
+// router gets it once, as context (`router.tsx`); components and loaders take
+// it from there. Later there may be one store per project id.
 export function getProjectStore(): ProjectStore {
   if (projectStore === undefined) {
     projectStore = createProjectStore({ url: serverWsUrl() })
