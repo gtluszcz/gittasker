@@ -10,6 +10,10 @@ const native: Native = {
     const path = window.prompt('Path of a folder in a git repository:')?.trim()
     return Promise.resolve(path === undefined || path === '' ? null : path)
   },
+  openExternal: (url) => {
+    window.open(url, '_blank', 'noopener,noreferrer')
+    return Promise.resolve()
+  },
 }
 
 window.native = native

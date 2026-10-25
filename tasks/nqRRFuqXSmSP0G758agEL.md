@@ -1,15 +1,18 @@
 ---
 title: Open links in the system browser with window.native.openExternal
 version: 4
-status: backlog
-updatedAt: 2026-10-25T12:37:50.303Z
+status: finished
+updatedAt: 2026-10-25T14:16:29.326Z
 summary: >-
-  Add `openExternal(url)` to `window.native`: Electron opens the URL in the
-  system's default browser (`shell.openExternal`, over IPC), the browser
-  build in a new tab. Links in task bodies (`web/src/components/Markdown.tsx`)
-  use it, so in Electron they no longer open a new app window.
+  `window.native.openExternal(url)` added: Electron opens `http:`/`https:`/
+  `mailto:` URLs in the system's default browser (`shell.openExternal` over
+  the `native:openExternal` IPC channel, other protocols rejected), the
+  browser build in a new tab. Task-body links in `Markdown.tsx` use it,
+  relative links are plain text, and every Electron window's
+  `setWindowOpenHandler` denies new app windows.
 areas: [web, app]
 related: [Co5BnM6xPicm38k8BWrO0, DjMmzB1LTir1i0YTRgKee]
+pr: 19
 ---
 
 Links in a task body, shown in the task dialog (task
@@ -70,3 +73,57 @@ Done when:
   `mailto:`, and denies new app windows.
 - `yarn lint`, `yarn test` and the web's type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done as defined. `window.native.openExternal(url)` exists in both hosts,
+task-body links open through it, and Electron never opens a new app
+window. Checks pass and the bundles build; the click in the running
+Electron app was not tried by hand, so it's worth a manual check.
+
+### What was done
+
+- `packages/web/src/native.ts`: `openExternal: (url: string) =>
+  Promise<void>` in `Native`.
+- `packages/web/src/preload/browser.ts`: `window.open(url, '_blank',
+  'noopener,noreferrer')`.
+- `packages/app/src/ipc.ts`: `IpcChannel.openExternal`
+  (`native:openExternal`); `packages/app/src/preload.electron.ts` invokes
+  it with the URL.
+- `packages/app/src/main.ts`: `ipcMain.handle(IpcChannel.openExternal, …)`
+  checks the URL (a string, absolute, `http:`/`https:`/`mailto:`, via a
+  small `hasProtocol` helper using `new URL`), throws otherwise, then
+  awaits `shell.openExternal`. `createWindow` sets
+  `webContents.setWindowOpenHandler`: always `{ action: 'deny' }`, and
+  `http:`/`https:` URLs go to `shell.openExternal`.
+- `packages/web/src/components/Markdown.tsx`: the `a` component renders
+  absolute `http:`/`https:`/`mailto:` links as `<a href target="_blank"
+  rel="noreferrer">` whose click calls `preventDefault()` and
+  `window.native.openExternal(href)` (a rejection is logged to the
+  console); every other link is a plain `<span>` with its text.
+- `AGENTS.md`: the `window.native` note describes `openExternal`, the
+  plain-text rule for other links and the window-open safety net (only
+  that bullet changed).
+- Checks: `yarn lint`, `yarn test`, `npx tsc -p tsconfig.app.json
+  --noEmit` in `packages/web`, plus `build:main` and `build:browser`
+  build cleanly.
+
+### Decisions
+
+- Kept `target="_blank"` on external links: clicks (with or without
+  modifiers) go through `openExternal`, but a middle click fires no
+  `click` and gets the default; in Electron that hits the window-open
+  handler, which sends it to the system browser anyway.
+- The protocol list is duplicated in `main.ts` and `Markdown.tsx` rather
+  than shared: `native.ts` is types only, and the main process must check
+  on its own anyway (it can't trust the page).
+- GFM footnote links (`#user-content-fn-…`) become plain text too, by the
+  "`#anchors` are plain text" rule.
+
+### Follow-ups
+
+- Make repo-relative links in task bodies useful (open the file), and link
+  the dialog's PR row to GitHub through `openExternal` (both out of scope
+  here).

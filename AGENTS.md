@@ -298,11 +298,21 @@ filesystem ──▶ server ──(websocket)──▶ web
   It has `target` and `pickFolder()` (an absolute folder path, or `null` if
   cancelled): Electron shows the native folder picker; the browser asks
   with `window.prompt`, because `showDirectoryPicker()` never reveals an
-  absolute path. To add a function, add it to `Native` and implement it in
+  absolute path. It also has `openExternal(url)`: Electron opens the URL
+  in the system's default browser (`shell.openExternal`; the main process
+  rejects anything but `http:`, `https:` and `mailto:`), the browser a new
+  tab (`window.open` with `noopener,noreferrer`). Links in task bodies
+  (`web/src/components/Markdown.tsx`) open through it; links that aren't
+  absolute `http:`/`https:`/`mailto:` URLs (relative paths, `#anchors`)
+  are plain text. As a safety net, every Electron window's
+  `setWindowOpenHandler` denies new app windows and passes
+  `http:`/`https:` URLs to the system browser, so a stray
+  `target="_blank"` or `window.open` never opens an app window. To add a
+  function, add it to `Native` and implement it in
   both preloads. Electron-only work goes over IPC: name the channel in
   `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
   the preload and answer with `ipcMain.handle(channel, …)` in `main.ts`, as
-  `pickFolder` does.
+  `pickFolder` and `openExternal` do.
 - **`app`**: Electron, a thin wrapper: it starts the server and opens
   windows. The main process forks the server as a **utility process**
   (`utilityProcess.fork` of `dist/server.cjs`, in both `dev` and `start`),
