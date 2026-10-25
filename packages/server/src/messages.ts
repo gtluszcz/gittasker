@@ -54,6 +54,10 @@ export type ProjectDto = {
   id: string
   // For display: the repo folder's name
   name: string
+  // The repo's page on GitHub (`https://github.com/owner/repo`), from its
+  // `origin` remote; `null` with no `origin` or one that isn't on
+  // github.com
+  githubUrl: string | null
 }
 
 export type ServerMessage =

@@ -56,7 +56,7 @@ function task(id: string, title = id): TaskDto {
   }
 }
 
-const project = { id: 'abc123', name: 'repo' }
+const project = { id: 'abc123', name: 'repo', githubUrl: null }
 
 function worktree(path: string, tasks: TaskDto[] = []): WorktreeDto {
   return { path, tasks }
