@@ -17,12 +17,13 @@ function expectError(result: GenericContent | Error, message: string | RegExp) {
 }
 
 describe('parseContent', () => {
-  it('parses a version 2 task, keeping the whole body as the description', () => {
+  it('parses a version 3 task, keeping the whole body as the description', () => {
     const text = [
       '---',
       'title: Parse task files',
-      'version: 2',
+      'version: 3',
       'status: in_progress',
+      'updatedAt: 2026-10-25T10:42:07.123Z',
       '---',
       '',
       'Do the thing.',
@@ -35,8 +36,9 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 2,
+      version: 3,
       status: 'in_progress',
+      updatedAt: '2026-10-25T10:42:07.123Z',
       description: 'Do the thing.\n\n## Report\n\nDone.',
     })
   })
@@ -51,15 +53,22 @@ describe('parseContent', () => {
     ]) {
       expect(
         parseContent(`---\ntitle: A\nversion: 2\nstatus: ${status}\n---\n`)
-      ).toEqual({ title: 'A', version: 2, status, description: '' })
+      ).toEqual({
+        title: 'A',
+        version: 3,
+        status,
+        updatedAt: '2026-10-25T09:59:31.862Z',
+        description: '',
+      })
     }
   })
 
-  it('migrates a version 1 task to version 2 as finished', () => {
+  it('migrates a version 1 task to version 3 as finished', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---\nBody\n')).toEqual({
       title: 'A',
-      version: 2,
+      version: 3,
       status: 'finished',
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: 'Body',
     })
   })
@@ -67,14 +76,19 @@ describe('parseContent', () => {
   it('ignores a status in a version 1 task', () => {
     expect(
       parseContent('---\ntitle: A\nversion: 1\nstatus: to_do\n---\n')
-    ).toMatchObject({ version: 2, status: 'finished' })
+    ).toMatchObject({
+      version: 3,
+      status: 'finished',
+      updatedAt: '2026-10-25T09:59:31.862Z',
+    })
   })
 
   it('parses an empty body', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---')).toEqual({
       title: 'A',
-      version: 2,
+      version: 3,
       status: 'finished',
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: '',
     })
   })
@@ -84,8 +98,9 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'A',
-      version: 2,
+      version: 3,
       status: 'finished',
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: 'Body',
     })
   })
@@ -131,8 +146,8 @@ describe('parseContent', () => {
 
   it('fails on an unknown version', () => {
     expectError(
-      parseContent('---\ntitle: A\nversion: 3\n---\n'),
-      'Unknown version: 3'
+      parseContent('---\ntitle: A\nversion: 4\n---\n'),
+      'Unknown version: 4'
     )
     expectError(
       parseContent('---\ntitle: A\nversion: 0\n---\n'),

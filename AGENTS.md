@@ -24,14 +24,25 @@ them):
 - **Task file format versions** (`packages/filesystem/src/content.ts`): a new
   version is needed only when a feature must store something tasks don't hold
   yet. Only the user decides this: never add a version or change the format
-  without the user's explicit permission.
+  without the user's explicit permission. The current version is **3**, which
+  adds `updatedAt` (required; exactly `new Date().toISOString()`), set by
+  whoever edits the file on every edit. v1 and v2 files migrate with the
+  fixed `updatedAt` `VERSION_3_INTRODUCED_AT` (`2026-10-25T09:59:31.862Z`,
+  when v3 was introduced, chosen by the user), so it's never empty. An agent
+  that edits a v2 file upgrades it to v3 in the same edit (the user's
+  decision, for v2 → v3 only); v1 files stay v1.
 - **State-as-logs:** agents write unique files rather than sharing one state
   file, so there are no merge conflicts; history lives in git commits.
 - **Latest snapshot:** if the same task file exists in several worktrees, the
-  dashboard shows the one with the **newest modification time**, always,
-  even when that copy can't be parsed and an older one can. Ties go to the
-  worktree path that sorts first. Implemented in the web
-  (`web/src/projectSelectors.ts`, `selectProjectTasks`).
+  dashboard shows one copy. **A copy that can't be parsed always wins** (the
+  user's decision: it's usually the one being edited); otherwise the newest
+  `updatedAt` wins. Ties (several broken copies, or equal `updatedAt`, e.g.
+  v1/v2 copies, which all share the migration constant) go to the worktree
+  path that sorts first. File modification times aren't read at all: a new
+  worktree's checkout gives every file a fresh one, while `updatedAt`
+  travels through git with the content. Any real v3 edit is later than the
+  constant, so an upgraded copy beats a stale v2 checkout. Implemented in the
+  web (`web/src/projectSelectors.ts`, `selectProjectTasks`).
 - **Relay model:** one agent per task. The next agent creates a worktree from
   the previous agent's branch and continues.
 
@@ -166,14 +177,17 @@ filesystem ──▶ server ──(websocket)──▶ web
   to `useProjectSelector` must be memoized like this, or React loops):
   `selectProjectTasks` (each task once, the Latest snapshot rule, with the
   worktree its copy came from) and `selectBoard` (one column per status in
-  `TASK_STATUSES` order, newest first, plus the unparsable files). The
-  dashboard is **one kanban board for the whole project**, never split by
-  worktree: five status columns (all shown, with counts; the board scrolls
-  sideways when narrow; an empty column collapses to a sideways strip, and its chevron overrides that by hand, kept in the board's React state and never saved), wide rounded cards with the title, the id and the
-  worktree's folder name, and broken task files as error cards in a strip
-  above the board. **Theme:** Apple's system colors as Tailwind v4 tokens in
-  `web/src/index.css` (`@theme`, light values; the dark values override the
-  same variables once, in `:root { @variant dark { … } }`): `grouped`,
+  `TASK_STATUSES` order, newest `updatedAt` first, then by id, plus the
+  unparsable files, by id). The dashboard is **one kanban board for the
+  whole project**, never split by worktree: five status columns (all shown,
+  with counts; the board scrolls sideways when narrow; an empty column
+  collapses to a sideways strip, and its chevron overrides that by hand,
+  kept in the board's React state and never saved), wide rounded cards with
+  the title, the id and the worktree's folder name, and broken task files
+  as error cards in a strip above the board. **Theme:** Apple's system
+  colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light
+  values; the dark values override the same variables once, in
+  `:root { @variant dark { … } }`): `grouped`,
   `grouped-secondary` (cards, list rows), `label`, `label-secondary`,
   `label-tertiary`, `separator`, `fill`, `fill-tertiary`,
   `system-gray|blue|orange|green|red`. Use these names (`bg-grouped`,

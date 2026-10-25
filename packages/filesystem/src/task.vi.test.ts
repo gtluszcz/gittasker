@@ -33,8 +33,9 @@ describe('Task', () => {
     expect(task.id).toBe('abc')
     expect(task.content).toEqual({
       title: 'A',
-      version: 2,
+      version: 3,
       status: 'finished',
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: 'Body',
     })
   })

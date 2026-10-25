@@ -6,6 +6,10 @@ export type TaskContentDto = {
   title: string
   version: number
   status: TaskStatusDto
+  // When the file was last edited (ISO 8601, UTC). Files from format
+  // versions before 3 don't record it and get the fixed time version 3 was
+  // introduced (`VERSION_3_INTRODUCED_AT` in `filesystem/src/content.ts`).
+  updatedAt: string
   description: string
 }
 
@@ -22,7 +26,6 @@ export type TaskDto = {
   path: string
   // Either the parsed task or why its file couldn't be parsed
   content: { ok: true; value: TaskContentDto } | { ok: false; error: string }
-  lastModified: number
 }
 
 export type WorktreeDto = {

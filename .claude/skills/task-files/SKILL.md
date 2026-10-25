@@ -31,13 +31,14 @@ Never make up an id by hand or derive it from the title.
 ## File format
 
 A task file is Markdown with YAML frontmatter. The current format version is
-**2**; always write it for new tasks.
+**3**; always write it for new tasks.
 
 ```markdown
 ---
 title: Short imperative summary of the task
-version: 2
+version: 3
 status: to_do
+updatedAt: 2026-10-25T10:42:07.123Z
 ---
 
 The task definition: what to do, relevant context, and when it is done.
@@ -49,8 +50,8 @@ The task definition: what to do, relevant context, and when it is done.
 
 - `title`: one line, imperative ("Parse task files in filesystem").
 - `version`: the task file format version, not a revision counter. Don't bump
-  it when you edit the task.
-- `status`: where the task stands. Required in version 2; it must be one of:
+  it when you edit the task (the one exception: v2 → v3, below).
+- `status`: where the task stands. Required since version 2; it must be one of:
   - `backlog`: not planned yet.
   - `to_do`: ready to be picked up.
   - `in_progress`: an agent is working on it.
@@ -63,11 +64,27 @@ The task definition: what to do, relevant context, and when it is done.
   cancels a task (the user, or the orchestrator on the user's say-so) sets
   `status: cancelled` and adds a short `## Report` saying why and, if it was
   replaced, which task replaces it.
+- `updatedAt`: when the file was last edited. Required in version 3. **Set
+  it to the current time on every edit** of the file (creation, status,
+  definition or report), whoever makes the edit. Get the value with:
 
-**Never upgrade an existing task file's version**, not even your own task's.
-A version 1 task (no `status`) stays version 1 and has no status to update;
-the dashboard shows it as `finished`. Only tasks created after version 2 was
-added are written as version 2.
+  ```bash
+  node -e "console.log(new Date().toISOString())"
+  ```
+
+  Write it exactly as printed (UTC, milliseconds, `Z`), unquoted. Any other
+  form makes the file unreadable on the dashboard, and an unreadable copy
+  wins over every other copy of the task. Otherwise the dashboard uses
+  `updatedAt` to pick the newest copy of a task across worktrees, so a stale
+  `updatedAt` can make an old copy win.
+
+**Upgrade a version 2 task to version 3 when you edit it** (the user's
+decision). In the same edit, change `version: 2` to `version: 3` and add
+`updatedAt` with the current time. This is the only upgrade allowed:
+otherwise **never upgrade an existing task file's version**. A version 1
+task (no `status`) stays version 1 and has no status or `updatedAt` to
+update; the dashboard shows it as `finished`. Any later version change needs
+the user.
 
 **Never add a new format version on your own.** A new version is needed only
 when a feature has to store something task files don't hold yet, and that is a
@@ -93,9 +110,12 @@ agent that started you) gave you.
   worktrees.
 - **Don't rewrite the definition.** If it's wrong or unclear, note it under
   Open questions and tell your manager.
-- **Keep the status current**, like the report: if your task is version 2,
-  set `status: in_progress` when you start and `status: finished` when the
-  work is done. A version 1 task has no status; leave its frontmatter alone.
+- **Keep the status current**, like the report: set `status: in_progress`
+  when you start and `status: finished` when the work is done. If your task
+  is version 2, upgrade it to version 3 in that first edit (above). A
+  version 1 task has no status; leave its frontmatter alone.
+- **Set `updatedAt` on every edit** of a version 3 task file, report updates
+  included, with the command above.
 - **Keep the report current while you work**, not only at the end. Update it
   after each meaningful step (a finding, a decision, a finished piece of
   work), so the dashboard shows real progress and the next agent can pick up
@@ -146,7 +166,8 @@ report and tell your manager instead.
 When you are allowed:
 
 1. Generate a fresh id with the command above.
-2. Write `tasks/<id>.md` with the version 2 frontmatter and a definition
+2. Write `tasks/<id>.md` with the version 3 frontmatter (`updatedAt` set to
+   the current time) and a definition
    clear enough for an agent with no context. Set `status` to `backlog` or
    `to_do`, as your manager told you. Leave out `## Report`; the agent who takes
    the task writes it.

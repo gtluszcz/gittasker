@@ -1,11 +1,5 @@
 import { EventEmitter } from 'node:events'
-import {
-  existsSync,
-  type FSWatcher,
-  readFileSync,
-  statSync,
-  watch,
-} from 'node:fs'
+import { existsSync, type FSWatcher, readFileSync, watch } from 'node:fs'
 import { basename, extname } from 'node:path'
 import { type Content, parseContent } from '@monorepo/filesystem/src/content'
 
@@ -18,7 +12,6 @@ export class Task extends EventEmitter<{ changed: [Task] }> {
   id: string
   // The parsed task, or why the file couldn't be parsed or migrated
   content: Content | Error = new Error('File not read yet')
-  lastModified = 0
   private text: string | undefined
   private watcher: FSWatcher | undefined
 
@@ -53,12 +46,12 @@ export class Task extends EventEmitter<{ changed: [Task] }> {
   private sync() {
     try {
       const text = readFileSync(this.path, 'utf8')
-      const lastModified = statSync(this.path).mtimeMs
-      const changed = text !== this.text || lastModified !== this.lastModified
+      // Only the text counts: the modification time isn't used (a fresh
+      // checkout changes it without changing the task)
+      if (text === this.text) return
       this.content = parseContent(text)
       this.text = text
-      this.lastModified = lastModified
-      if (changed) this.emit('changed', this)
+      this.emit('changed', this)
     } catch {
       // file is gone; the Worktree watcher will remove this task
     }
