@@ -2,16 +2,19 @@
 title: Add the task type in format version 5
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-10-25T14:17:50.313Z
+status: finished
+updatedAt: 2026-10-25T14:18:43.008Z
 summary: >-
-  Add task file format version 5 with a required `type` (`feature`, `chore`
-  or `fix`) in `packages/filesystem/src/content.ts`; v1–v4 files migrate as
-  `feature`. Carry it through `TaskContentDto`, show it as a Type row in the
-  task dialog, and update the gittasker plugin's skills and `AGENTS.md`
-  (v5 frontmatter, upgrade v2–v4 files on edit).
+  Added task file format version 5 with a required `type` (`feature`,
+  `chore` or `fix`; `TYPES`, `parseV5`, `migrateV4` in
+  `packages/filesystem/src/content.ts`); v1–v4 files migrate as `feature`.
+  `TaskContentDto.type` carries it to a plain-text Type row after Status in
+  the task dialog. The `task-files`, `managing-tasks` and `working-on-tasks`
+  skills and `AGENTS.md` describe v5 and the v2–v4 → v5 upgrade on edit;
+  no other task file was upgraded.
 areas: [filesystem, server, web, repo]
 related: [Co5BnM6xPicm38k8BWrO0, WAYokfVCn1rvnUELEGKS9]
+pr: 20
 ---
 
 ## Definition
@@ -127,9 +130,9 @@ Files from older versions are read as features.
 
 ### Summary
 
-Format version 5 with a required `type` is in, wired through to the task
-dialog, and the skills and `AGENTS.md` describe it. All checks pass; the
-PR is next.
+Finished. Format version 5 with a required `type` is in, wired through to
+the task dialog, and the skills and `AGENTS.md` describe it. All checks
+pass; PR #20.
 
 ### What was done
 
@@ -153,7 +156,10 @@ PR is next.
 - `AGENTS.md`: version 5 in "Task file format versions" (not upgraded in
   this repo, upgrade on edit), the dialog's Type row and `typeLabel`.
 - This file was upgraded to v5 (`type: feature`); no other task file was
-  changed.
+  changed. Every file in `tasks/` parses with the new parser.
+- Checks: `yarn lint`, `yarn test`, `npx tsc -p tsconfig.app.json
+  --noEmit` in `packages/web`, `claude plugin validate .` (only the
+  expected `version` warning).
 
 ### Decisions
 
