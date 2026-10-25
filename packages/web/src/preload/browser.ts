@@ -14,6 +14,8 @@ const native: Native = {
     window.open(url, '_blank', 'noopener,noreferrer')
     return Promise.resolve()
   },
+  // A browser can't open local files
+  openPath: null,
 }
 
 window.native = native

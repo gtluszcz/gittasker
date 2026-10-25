@@ -12,6 +12,13 @@ export type Native = {
   // Electron in the system's default browser (other protocols are
   // rejected), the browser build in a new tab
   openExternal: (url: string) => Promise<void>
+  // Opens a file of a project's worktree (an absolute path) in the system's
+  // default app for it. Electron only; `null` in the browser build, which
+  // can't open local files, so the web shows plain text instead. Electron's
+  // main process opens only a regular, non-executable file inside a
+  // worktree of a stored project, never a folder, app or script, and
+  // rejects anything else
+  openPath: ((path: string) => Promise<void>) | null
 }
 
 declare global {

@@ -241,8 +241,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`showModal()`) over almost the whole window; broken-file cards open
   nothing. The wide column has the title, the `summary` (left out when
   empty) and the body as Markdown (`web/src/components/Markdown.tsx`:
-  `react-markdown` + `remark-gfm`, raw HTML not rendered, links open in a
-  new window, styled by the `.markdown` block in `index.css`); the narrow
+  `react-markdown` + `remark-gfm`, raw HTML not rendered, web links open
+  outside the app and, in Electron, repo-relative links open the file from
+  the task's worktree (`root={task.worktreePath}`; see `window.native`),
+  styled by the `.markdown` block in `index.css`); the narrow
   one has status, type (plain text), id, worktree, file path, updated
   time, areas, related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`; a link
@@ -316,10 +318,27 @@ filesystem ──▶ server ──(websocket)──▶ web
   absolute path. It also has `openExternal(url)`: Electron opens the URL
   in the system's default browser (`shell.openExternal`; the main process
   rejects anything but `http:`, `https:` and `mailto:`), the browser a new
-  tab (`window.open` with `noopener,noreferrer`). Links in task bodies
-  (`web/src/components/Markdown.tsx`) open through it; links that aren't
-  absolute `http:`/`https:`/`mailto:` URLs (relative paths, `#anchors`)
-  are plain text. As a safety net, every Electron window's
+  tab (`window.open` with `noopener,noreferrer`). And `openPath(path)`,
+  or `null` where the host can't open local files (the browser build):
+  Electron opens a file of a project's worktree in the system's default
+  app (`shell.openPath`, rejecting with its error). The page isn't
+  trusted, so the main process first checks the path
+  (`app/src/openPath.ts`, `checkOpenPath`, tested): after resolving
+  symlinks it must be an existing regular file (no folders, so no `.app`
+  bundles), with no executable bit, not of a type macOS would run,
+  install, mount or follow when opened (a deny list: `.command`, `.sh`,
+  `.py`, `.jar`, `.pkg`, `.dmg`, `.webloc`, archives…), inside a git
+  worktree's working tree (`git rev-parse --show-toplevel` in its folder;
+  not in `.git`) whose repo is a project stored in `data.json` (its
+  `describeProject` id). Links in task bodies
+  (`web/src/components/Markdown.tsx`) open through these: absolute
+  `http:`/`https:`/`mailto:` URLs through `openExternal`; repo-relative
+  paths (`web/src/repoLink.ts`, `resolveRepoLink`: no scheme, not
+  starting with `/`, `#` or `?`, never leaving the folder through `../`;
+  `#fragment` and `?query` dropped) resolve against the task's worktree
+  root and open through `openPath` when it isn't `null`. Everything else
+  (`#anchors`, `../` paths, repo paths in the browser) is plain text. As
+  a safety net, every Electron window's
   `setWindowOpenHandler` denies new app windows and passes
   `http:`/`https:` URLs to the system browser, so a stray
   `target="_blank"` or `window.open` never opens an app window. To add a
@@ -327,7 +346,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   both preloads. Electron-only work goes over IPC: name the channel in
   `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
   the preload and answer with `ipcMain.handle(channel, …)` in `main.ts`, as
-  `pickFolder` and `openExternal` do.
+  `pickFolder`, `openExternal` and `openPath` do.
 - **`app`**: Electron, a thin wrapper: it starts the server and opens
   windows. The main process forks the server as a **utility process**
   (`utilityProcess.fork` of `dist/server.cjs`, in both `dev` and `start`),

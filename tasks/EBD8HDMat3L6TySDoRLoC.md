@@ -2,17 +2,20 @@
 title: Make repo-relative links in task bodies open the file
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-10-25T16:23:18.638Z
+status: finished
+updatedAt: 2026-10-25T16:29:25.359Z
 summary: >-
-  In the Electron app, a repo-relative link in a task body (e.g.
-  `packages/web/src/native.ts`) opens that file, from the worktree the
-  task's copy came from, in the system's default app, through a new
-  `window.native.openPath`. The browser build keeps these links as plain
-  text. The main process opens only regular files inside a known worktree
-  and never runs anything.
+  In Electron, repo-relative links in task bodies (`resolveRepoLink` in
+  `packages/web/src/repoLink.ts`, `Markdown`'s `root` = the task's
+  worktree) open the file in the default app through the new
+  `window.native.openPath` (`null`, so plain text, in the browser). The
+  main process (`packages/app/src/openPath.ts`, `checkOpenPath`) opens
+  only existing regular, non-executable files outside a deny list of
+  runnable types, inside a git worktree of a project stored in
+  `data.json`. PR #23.
 areas: [web, app]
 related: [nqRRFuqXSmSP0G758agEL, ReocIPu3XYnBBNTCOlF5g]
+pr: 23
 ---
 
 ## Definition
@@ -103,3 +106,77 @@ agent's report can be followed straight to the code.
   worktree and missing files, and never opens a new app window.
 - `yarn lint`, `yarn test` and the web's type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Implemented: in Electron, repo-relative links in task bodies open the file
+from the task's worktree in the default app through a new
+`window.native.openPath`; in the browser build they stay plain text. The
+main process checks every path (`packages/app/src/openPath.ts`). Merged
+`origin/main` (PR #22, no conflicts); checks pass after the merge. PR #23.
+
+### What was done
+
+- `packages/web/src/repoLink.ts`: `resolveRepoLink(root, href)`, the
+  absolute path for a repo-relative `href`, or `null` (scheme, `/`, `//`,
+  `#`, `?`, empty, `../` escaping, the root itself, backslash, NUL,
+  malformed `%` escape). Drops `#fragment`/`?query`, decodes `%` escapes,
+  normalizes `.`/`..`/`//`. Tests in `repoLink.vi.test.ts`.
+- `packages/web/src/components/Markdown.tsx`: new optional `root` prop;
+  `linkTarget` picks `openExternal` (web URLs), `openPath` (repo paths, when
+  `window.native.openPath` isn't `null` and a root is given) or plain text.
+  Components are memoized per root.
+- `packages/web/src/components/TaskDialog.tsx`: only
+  `<Markdown root={task.worktreePath}>`.
+- `window.native.openPath: ((path) => Promise<void>) | null`
+  (`packages/web/src/native.ts`); `null` in
+  `packages/web/src/preload/browser.ts`; the Electron preload invokes the
+  new `IpcChannel.openPath` (`packages/app/src/ipc.ts`);
+  `packages/app/src/main.ts` handles it with `checkOpenPath`, then
+  `shell.openPath`, throwing on its error string.
+- `packages/app/src/openPath.ts`: `checkOpenPath(path, dataDir)`, tested in
+  `openPath.vi.test.ts` against real temp repos (a stored repo with a second
+  worktree, an unstored repo, a nested repo, symlinks in and out, a folder,
+  an executable, `.command` files, `.git/config`, no data file).
+- `AGENTS.md`: the `window.native` bullet and the task dialog's note on
+  links.
+
+### Key findings
+
+- `shell.openPath` resolves with an error message instead of rejecting.
+- `path.extname('.command')` is `''`, hence `extensionOf` in `openPath.ts`.
+
+### Decisions
+
+- **Which files the main process opens** (stricter than the suggested
+  "root is a git worktree root"): the page passes only the absolute path.
+  The main process resolves symlinks (`realpath`; missing → refused),
+  requires a regular file (`stat().isFile()`, so no folders or `.app`
+  bundles), no executable bit (`mode & 0o111`), and an extension not in a
+  deny list (scripts and their launchers incl. `.py`/`.jar`/`.scpt`,
+  Terminal files, installers, disk images, profiles, bundles/plugins, link
+  files such as `.webloc`/`.fileloc`, archives, other systems'
+  executables; a dotfile like `.command` counts). Then `git rev-parse
+  --show-toplevel` (`execFile`, cwd = the file's folder) must give a
+  worktree that contains the real path, not inside `.git`, and the repo's
+  `describeProject` id must be a project stored in `<userData>/data.json`
+  (read with the server's `createDataStore`, read-only). So only files of
+  stored projects' worktrees open.
+- The file needn't be tracked by git: untracked and ignored files inside
+  a worktree open too.
+- Archives are refused (Archive Utility unpacks them on open), although
+  that runs nothing; easy to relax.
+- A repo link stays `<a href="relative/path">` with `target="_blank"`, like
+  web links; the click is prevented. A middle-click only reaches
+  `setWindowOpenHandler` (an `http://localhost/...` URL to the system
+  browser, which the server answers with the SPA page, not the file).
+- Known limit: a check-then-open race (the file swapped between the check
+  and `shell.openPath`) isn't covered; the page can't cause it by itself.
+
+### Follow-ups
+
+- Not tried by clicking in the running Electron app (it would open files
+  in the user's editor); the IPC path is covered by types and the bundle
+  build, the checks by tests.

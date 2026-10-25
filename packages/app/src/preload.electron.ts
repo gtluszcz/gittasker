@@ -11,6 +11,8 @@ const native: Native = {
     ipcRenderer.invoke(IpcChannel.pickFolder) as Promise<string | null>,
   openExternal: (url) =>
     ipcRenderer.invoke(IpcChannel.openExternal, url) as Promise<void>,
+  openPath: (path) =>
+    ipcRenderer.invoke(IpcChannel.openPath, path) as Promise<void>,
 }
 
 contextBridge.exposeInMainWorld('native', native)

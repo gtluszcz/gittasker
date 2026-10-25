@@ -133,7 +133,7 @@ function TaskMain({
       )}
       {content.description.trim() !== '' && (
         <div className="mt-6 border-t border-separator pt-6">
-          <Markdown>{content.description}</Markdown>
+          <Markdown root={task.worktreePath}>{content.description}</Markdown>
         </div>
       )}
     </>

@@ -10,6 +10,7 @@ import {
 import type { OpenDialogOptions } from 'electron'
 import type { ServerOptions } from '@monorepo/server/src/server'
 import { IpcChannel } from '@monorepo/app/src/ipc'
+import { checkOpenPath } from '@monorepo/app/src/openPath'
 import type {
   MainToServerMessage,
   ServerToMainMessage,
@@ -105,6 +106,17 @@ ipcMain.handle(IpcChannel.openExternal, async (_event, url: unknown) => {
     throw new Error(`Not an http, https or mailto URL: ${String(url)}`)
   }
   await shell.openExternal(url)
+})
+
+// `window.native.openPath(path)`: a file of a stored project's worktree, in
+// the system's default app for it. `checkOpenPath` refuses anything else
+// (folders, apps, executables, scripts, files outside the projects), so a
+// page can't run a program through this.
+ipcMain.handle(IpcChannel.openPath, async (_event, path: unknown) => {
+  const file = await checkOpenPath(path, app.getPath('userData'))
+  // `shell.openPath` resolves with an error message instead of rejecting
+  const error = await shell.openPath(file)
+  if (error !== '') throw new Error(`Couldn't open ${file}: ${error}`)
 })
 
 void app.whenReady().then(async () => {
