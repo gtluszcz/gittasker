@@ -2,8 +2,8 @@
 title: Show one task per row in the vertical board layout
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-10-25T16:24:00.865Z
+status: in_progress
+updatedAt: 2026-10-25T16:30:22.609Z
 summary: >-
   In the vertical board layout, each status column lists its cards one per
   row, full width, instead of the responsive grid of cards
@@ -65,3 +65,37 @@ list.
 - The horizontal layout looks as before.
 - `yarn lint`, `yarn test` and the web's type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+The vertical layout's status columns list their cards one per row, full
+width, instead of a responsive grid. One class change in `VerticalColumn`
+and the matching line in `AGENTS.md`.
+
+### What was done
+
+- `packages/web/src/pages/Dashboard.tsx`, `VerticalColumn`: the cards'
+  `<ul>` is `space-y-2` instead of
+  `grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2`. Each
+  `TaskCard` `<li>` is a block, so it takes the column's full width at any
+  window width; the gap stays 0.5rem.
+- `AGENTS.md`, "Two layouts": "cards in a responsive grid" is now "one
+  full-width card per row".
+
+### Decisions
+
+- `space-y-2` rather than `grid gap-2`: it's what the horizontal column's
+  list already uses, so both layouts list cards the same way.
+- `TaskCard` unchanged (orchestrator's default). The broken-files strip
+  above the board keeps its grid: it's shared by both layouts and out of
+  scope.
+
+### Follow-ups
+
+- If full-width cards look sparse on wide screens, put the meta line
+  (id, worktree) on the title's row there (the task's own follow-up idea).
+- The broken-files strip still uses the multi-column grid in the vertical
+  layout; making it one per row too would be a separate decision.
+

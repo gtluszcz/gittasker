@@ -263,8 +263,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/SegmentedControl.tsx`, shared with the theme
   picker) with icon segments. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
-  stacked top to bottom, full width, cards in a responsive grid, the page
-  scrolls down). In vertical, an empty column collapses to a short
+  stacked top to bottom, full width, one full-width card per row, the
+  page scrolls down). In vertical, an empty column collapses to a short
   full-width strip with its title horizontal, animated by the grid row
   (`1fr` → `0fr`, the `.board-column` block in `index.css`). Hand
   collapse settings are shared by both layouts; a switch remounts the
