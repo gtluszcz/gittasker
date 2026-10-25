@@ -1,9 +1,23 @@
 @import "tailwindcss";
 
+/* Dark mode, for `dark:` utilities and for the dark tokens below: the theme
+   chosen in the root component (`data-theme` on `<html>`, set by
+   `pages/Root.tsx`), or the system's when there's none (Auto). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
 /* Apple's system colors (iOS UIKit), as theme tokens: components use
    `bg-grouped`, `text-label`, `bg-system-blue` and so on, never raw values.
    Light values here; the dark ones below override the same variables, so
-   every utility follows `prefers-color-scheme`. */
+   every utility follows the theme. */
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto,
@@ -32,8 +46,10 @@
   --color-system-red: #ff3b30;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Written once, under the `dark` variant above: on a dark system unless
+   Light was chosen, and always when Dark was */
+:root {
+  @variant dark {
     --color-grouped: #000000;
     --color-grouped-secondary: #1c1c1e;
     --color-grouped-tertiary: #2c2c2e;
@@ -53,8 +69,15 @@
 }
 
 @layer base {
+  /* Scrollbars, form controls and native dialogs follow the theme too */
   :root {
     color-scheme: light dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
   }
 
   body {
