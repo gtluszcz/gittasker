@@ -103,8 +103,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   served statically at `/` (`undefined`: API only). The server watches
   nothing at startup (there's no `PROJECT_PATH`): live data flows over
   the websocket at `/ws?project=<id>`, for a stored project's id. Each
-  connection gets that project's `snapshot` (the project and its worktrees)
-  first, then one message per event of that project only. Besides the web files,
+  connection gets that project's `snapshot` (the project, a `ProjectDto`
+  `{ id, name, githubUrl }`, and its worktrees) first, then one message per event of that project only. Besides the web files,
   HTTP has `/api/health` and `/api/projects` (below); any other page path
   (no file extension, not under `/api` or `/ws`) gets `index.html`, the SPA
   fallback in `app.ts`. **REST rule:** the live state of the watched project
@@ -161,6 +161,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   first 12 hex chars of a SHA-256 of the git common dir's real path) and
   `name` (the repo folder's name) from a project's path. The id is the same
   across restarts and for every worktree and subfolder of the repo.
+  `projectGithubUrl` reads the `origin` remote (`git remote get-url
+  origin`) for `ProjectDto.githubUrl`: `https://github.com/owner/repo`, or
+  `null` with no `origin` or one not on github.com. The conversion is
+  `githubUrl(remote)` in `server/src/githubUrl.ts` (no Node imports, so the
+  web can use it too; tested in `githubUrl.vi.test.ts`). Only `origin` and
+  only github.com for now. The registry reads it when it starts watching,
+  so a changed `origin` shows after the next watch (e.g. a page reload).
 - **`server/src/messages.ts`**: the wire types (`ServerMessage`,
   `ProjectDto`, `TaskDto`, `WorktreeDto`) and the websocket's `CloseCode`s.
   They're shared with `web`, so this file must not import anything
@@ -238,7 +245,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   new window, styled by the `.markdown` block in `index.css`); the narrow
   one has status, type (plain text), id, worktree, file path, updated
   time, areas, related tasks (a click shows that task in the same dialog; an id not on the
-  board is plain text), PR (`#16`, no link) and format version, leaving
+  board is plain text), PR (`#16`; a link
+  to `<githubUrl>/pull/<pr>` when the project's `githubUrl` isn't `null`,
+  opened with `window.native.openExternal` like the body's links, otherwise
+  plain text) and format version, leaving
   out empty rows. Under `md` the columns stack and the whole dialog
   scrolls. The X, a click on the backdrop and Escape close it, and the
   focus goes back to the card. The dashboard keeps only the open task's

@@ -1,13 +1,16 @@
-import { execSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
+import { githubUrl } from '@monorepo/server/src/githubUrl'
 import type { ProjectDto } from '@monorepo/server/src/messages'
 
 // Identifies the repo at `projectPath` (any worktree or subfolder of it) by
 // its git common dir, which all of its worktrees share. The id is the start
 // of a hash of that dir's real path: URL-safe, and the same across restarts.
-export function describeProject(projectPath: string): ProjectDto {
+export function describeProject(
+  projectPath: string
+): Pick<ProjectDto, 'id' | 'name'> {
   const gitCommonDir = realpathSync(
     execSync('git rev-parse --path-format=absolute --git-common-dir', {
       cwd: projectPath,
@@ -28,4 +31,21 @@ export function describeProject(projectPath: string): ProjectDto {
       ? basename(dirname(gitCommonDir))
       : basename(gitCommonDir).replace(/\.git$/, '')
   return { id, name }
+}
+
+// The repo's page on GitHub, from the `origin` remote of the repo at
+// `projectPath`, or `null` with no `origin` or one that isn't on github.com
+// (`githubUrl`).
+export function projectGithubUrl(projectPath: string): string | null {
+  let remote: string
+  try {
+    remote = execFileSync('git', ['remote', 'get-url', 'origin'], {
+      cwd: projectPath,
+      // "No such remote" isn't worth printing to the server's console
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).toString()
+  } catch {
+    return null
+  }
+  return githubUrl(remote)
 }

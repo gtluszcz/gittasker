@@ -1,6 +1,9 @@
 import { Project } from '@monorepo/filesystem/src/project'
 import type { ProjectDto, ServerMessage } from '@monorepo/server/src/messages'
-import { describeProject } from '@monorepo/server/src/projectInfo'
+import {
+  describeProject,
+  projectGithubUrl,
+} from '@monorepo/server/src/projectInfo'
 import {
   serializeTask,
   serializeWorktree,
@@ -34,9 +37,12 @@ export function createProjectRegistry(): ProjectRegistry {
     // First, so a missing folder or a non-repo fails with git's own message
     // before `Project` starts any watchers.
     const { name } = describeProject(path)
+    // Read once per watch: a changed `origin` shows after the project is
+    // watched again (e.g. a page reload)
+    const dto: ProjectDto = { id, name, githubUrl: projectGithubUrl(path) }
     const project = new Project(path)
     const clients = new Set<Client>()
-    const entry: Entry = { project, dto: { id, name }, clients }
+    const entry: Entry = { project, dto, clients }
 
     const broadcast = (message: ServerMessage) => {
       for (const client of clients) client(message)
