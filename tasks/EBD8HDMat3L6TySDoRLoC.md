@@ -2,17 +2,20 @@
 title: Make repo-relative links in task bodies open the file
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-10-25T16:28:05.679Z
+status: finished
+updatedAt: 2026-10-25T16:29:25.359Z
 summary: >-
-  In the Electron app, a repo-relative link in a task body (e.g.
-  `packages/web/src/native.ts`) opens that file, from the worktree the
-  task's copy came from, in the system's default app, through a new
-  `window.native.openPath`. The browser build keeps these links as plain
-  text. The main process opens only regular files inside a known worktree
-  and never runs anything.
+  In Electron, repo-relative links in task bodies (`resolveRepoLink` in
+  `packages/web/src/repoLink.ts`, `Markdown`'s `root` = the task's
+  worktree) open the file in the default app through the new
+  `window.native.openPath` (`null`, so plain text, in the browser). The
+  main process (`packages/app/src/openPath.ts`, `checkOpenPath`) opens
+  only existing regular, non-executable files outside a deny list of
+  runnable types, inside a git worktree of a project stored in
+  `data.json`. PR #23.
 areas: [web, app]
 related: [nqRRFuqXSmSP0G758agEL, ReocIPu3XYnBBNTCOlF5g]
+pr: 23
 ---
 
 ## Definition
@@ -111,8 +114,8 @@ agent's report can be followed straight to the code.
 Implemented: in Electron, repo-relative links in task bodies open the file
 from the task's worktree in the default app through a new
 `window.native.openPath`; in the browser build they stay plain text. The
-main process checks every path (`packages/app/src/openPath.ts`). Checks
-pass; merging `origin/main` (PR #22) and opening the PR next.
+main process checks every path (`packages/app/src/openPath.ts`). Merged
+`origin/main` (PR #22, no conflicts); checks pass after the merge. PR #23.
 
 ### What was done
 
