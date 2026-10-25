@@ -1,17 +1,16 @@
 ---
 title: Show cancelled tasks' titles like any other
 version: 4
-status: in_progress
-updatedAt: 2026-10-25T14:15:25.616Z
+status: finished
+updatedAt: 2026-10-25T14:15:52.613Z
 summary: >-
-  Drop the muted, struck-through title of cancelled tasks
-  (`text-label-tertiary line-through`) from the board's `TaskCard` in
-  `web/src/pages/Dashboard.tsx`, and from the task dialog's title and
-  related tasks in `web/src/components/TaskDialog.tsx`, so cancelled tasks
-  look like every other task; the Cancelled column already says what they
-  are.
+  Cancelled tasks' titles are no longer muted and struck through: `TaskCard`
+  in `web/src/pages/Dashboard.tsx` and the dialog's title and related tasks
+  in `web/src/components/TaskDialog.tsx` draw them like any other task (PR
+  #18).
 areas: [web]
 related: [3gtcc1mAk0CMcBJRE05X8, Co5BnM6xPicm38k8BWrO0]
+pr: 18
 ---
 
 Cancelled tasks are drawn differently from the others: their title is muted
@@ -57,8 +56,8 @@ Done when:
 ### Summary
 
 Cancelled tasks' titles are no longer muted or struck through: the board's
-cards and the task dialog draw them like any other task. Checks pass; a PR
-is next.
+cards and the task dialog draw them like any other task. Finished; PR #18
+(branch `plain-cancelled-titles`).
 
 ### What was done
 
