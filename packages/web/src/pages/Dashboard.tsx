@@ -440,7 +440,8 @@ function VerticalColumn({
             {tasks.length}
           </span>
         </h2>
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2">
+        {/* One card per row, full width, like a list */}
+        <ul className="space-y-2">
           {tasks.map((task) => (
             <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
           ))}
