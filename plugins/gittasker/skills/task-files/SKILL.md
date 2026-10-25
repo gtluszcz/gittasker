@@ -40,6 +40,57 @@ details: you're working on it, writing a task that builds on it, or the
 summary doesn't answer the question. That's why the summary and the other
 fields must stay accurate.
 
+### Example queries
+
+To answer a narrower question, filter on the frontmatter. **Never `grep`
+whole task files** for a field: bodies quote frontmatter (in reports,
+examples, definitions), so `grep '^status:' tasks/*.md` counts lines that
+aren't any task's status. Each query below defines `fm`, which prints one
+file's frontmatter; a shell function doesn't outlive its command, so keep
+the definition in the same command.
+
+Tasks matching some conditions, as id and title (here: chores in the
+backlog):
+
+```bash
+fm() { awk 'NR==1{next} /^---/{exit} {print}' "$1"; }
+for f in tasks/*.md; do has() { fm "$f" | grep -Eq "$1"; }
+  has '^type: chore$' && has '^status: backlog$' && echo "${f#tasks/} $(fm "$f" | sed -n 's/^title: //p')"
+done
+```
+
+`has PATTERN` is true when a line of the task's frontmatter matches the
+pattern. Combine conditions with `&&`, `||` and `!`, one field per `has`:
+the fields are on separate lines, so one pattern can't match two of them.
+Replace `echo …` with `{ echo "# ${f#tasks/}"; fm "$f"; }` to print the
+tasks' whole frontmatter. Patterns:
+
+- open tasks: `^status: (backlog|to_do|in_progress)$`
+- one status: `^status: to_do$`
+- one type: `^type: fix$`; files from before version 5 have no `type`
+  and are features, so for features use
+  `{ has '^type: feature$' || ! has '^type:'; }`
+- tasks that changed an area: `^areas: \[(.*, )?web(,|\])`
+- tasks that list a task in `related`: `^related: .*<id>` (that task's
+  own `related` has the other direction)
+- the task of a PR: `^pr: 16$`
+- a word anywhere in the frontmatter, such as the title or summary,
+  ignoring case: `fm "$f" | grep -qi 'websocket'` in place of a `has`
+
+How many tasks have each status:
+
+```bash
+fm() { awk 'NR==1{next} /^---/{exit} {print}' "$1"; }
+for f in tasks/*.md; do fm "$f" | grep '^status:'; done | sort | uniq -c
+```
+
+The most recently edited tasks, newest first:
+
+```bash
+fm() { awk 'NR==1{next} /^---/{exit} {print}' "$1"; }
+for f in tasks/*.md; do echo "$(fm "$f" | sed -n 's/^updatedAt: //p') ${f#tasks/} $(fm "$f" | sed -n 's/^title: //p')"; done | sort -r | head -10
+```
+
 ## Ids and filenames
 
 A task lives at `tasks/<id>.md`, and its id is the filename without `.md`.

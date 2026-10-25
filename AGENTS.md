@@ -423,6 +423,10 @@ yarn test
 
 ## Gotchas
 
+- **A new worktree has no `node_modules`:** run `yarn install` in it
+  before `yarn lint` or `yarn test`. Without it, tools resolve packages
+  from the main checkout, and `npx vitest` quietly tests the main
+  checkout's code.
 - **Yarn 4 script shell:** `A=1 cmd1 && cmd2` sets `A` only for `cmd1`.
   `export` and `( … )` groups are not supported.
 - **`tsx` runs packages without `"type": "module"` as CommonJS**, so top-level
