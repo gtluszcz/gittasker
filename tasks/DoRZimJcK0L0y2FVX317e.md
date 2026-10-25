@@ -1,7 +1,7 @@
 ---
 title: Show tasks as one kanban board, and restyle the welcome page
 version: 2
-status: backlog
+status: finished
 ---
 
 The first real UI task. The project page (`/projects/$projectId`,
@@ -123,3 +123,91 @@ Done when:
   and leaves the repo untouched, and doesn't open the project.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. The project page is one kanban board for the whole project (each task
+once, from its newest copy), and every page, including the welcome page with
+its new remove button, uses Apple's system colors in light and dark mode.
+
+### What was done
+
+- `reselect` added to `packages/web`.
+- `packages/web/src/projectSelectors.ts`: `selectProjectTasks` (dedup across
+  worktrees: newest `lastModified` wins even if broken; ties go to the
+  worktree path that sorts first; keeps `worktreePath`) and `selectBoard`
+  (five columns in `TASK_STATUSES` order, newest first, then by id; broken
+  files apart). Both memoized on `state.worktrees`.
+- `packages/web/src/useProject.ts`: `useProjectSelector(selector)`;
+  `useProject` is now that with the identity selector.
+- `packages/web/src/pages/Dashboard.tsx`: the board. Header (back link,
+  project name, connection dot + label), error line, "Unreadable task files"
+  strip, five columns (dot accent, uppercase label, count) that scroll
+  sideways below ~1400px, wide rounded cards (title, monospace id, worktree
+  folder name with the full path on hover; cancelled cards struck through in
+  `label-tertiary`).
+- `packages/web/src/index.css`: theme tokens (`@theme` + a dark override of
+  the same variables), system font stack, `color-scheme: light dark`, body
+  background.
+- `packages/web/src/pages/Welcome.tsx`: centered (`max-w-md`) inset grouped
+  list; rows open the project; trailing "Remove" button (sibling of the
+  link) with `window.confirm`; "Add project…" as the last row; add/remove
+  errors as red footers; loading/error/empty states as rows.
+- `packages/web/src/projectsQuery.ts`: `removeProject(id)` (`DELETE`),
+  a `send` helper that `request` now uses (204 has no JSON body), and
+  `folderName` (shared with the board).
+- `packages/web/src/pages/MessagePage.tsx` (new) + `NotFound.tsx`,
+  `Pending.tsx`, `ProjectError.tsx`: same tokens, a small centered card.
+- `AGENTS.md`: Latest snapshot bullet (implemented), `web` note (selectors,
+  `useProjectSelector`, the board, theme tokens, remove).
+
+### Key findings
+
+- Checked in a throwaway repo with two worktrees sharing a task file
+  (standalone server on 3100, temp `DATA_DIR`, headless Chrome over CDP with
+  emulated `prefers-color-scheme`): the newest copy shows once; touching the
+  older copy moved its card from In progress to To do live within ~1.5s
+  without a navigation; a newest copy with a bad status went to the broken
+  strip although the older copy parses. Remove asked, removed the row, stayed
+  on `/`, and left the repo's `.git` intact. Add with a bad path showed the
+  server's error; with a good one the row appeared. Electron (`SERVER_PORT=3101`,
+  `--user-data-dir` in a temp folder) renders the same in both schemes.
+- Tailwind v4 utilities read `var(--color-…)`, so overriding the variables
+  under `@media (prefers-color-scheme: dark) { :root { … } }` is enough; no
+  `dark:` variants are needed anywhere.
+
+### Decisions
+
+- Colors (Apple's published iOS values, light / dark):
+  `systemGroupedBackground` #F2F2F7 / #000000 (`grouped`),
+  `secondarySystemGroupedBackground` #FFFFFF / #1C1C1E (`grouped-secondary`),
+  `tertiarySystemGroupedBackground` #F2F2F7 / #2C2C2E, `label` #000 / #FFF,
+  `secondaryLabel` rgba(60,60,67,.6) / rgba(235,235,245,.6),
+  `tertiaryLabel` rgba(60,60,67,.3) / rgba(235,235,245,.3),
+  `separator` rgba(60,60,67,.29) / rgba(84,84,88,.6),
+  `systemFill` / `tertiarySystemFill` for hover.
+- Column accents: Backlog `systemGray` #8E8E93, To do `systemBlue`
+  #007AFF / #0A84FF, In progress `systemOrange` #FF9500 / #FF9F0A, Finished
+  `systemGreen` #34C759 / #30D158, Cancelled `systemRed` #FF3B30 / #FF453A.
+  Connection dot: green open, orange connecting/retrying, red failed.
+- Statuses are listed again in the web (`TASK_STATUSES`) since
+  `filesystem/src/content.ts` is Node code; `TaskStatusDto` keeps them in
+  sync at the type level.
+- Added a small "‹ Projects" back link on the board (iOS-style), since the
+  welcome page is now where projects are chosen.
+- Dedup tie-break and string sorts use code-unit order, not
+  `localeCompare`, so the winner doesn't depend on the locale.
+- Columns are `w-64` minimum and grow to fill; below that the board scrolls
+  sideways (no wrapping).
+- Remove's error is shown under the list; on settle (success or failure) the
+  list is refetched.
+
+### Follow-ups
+
+- Pages open on a project that gets removed stay connected (known, out of
+  scope).
+- `index.html`'s `<title>` is still "web".
+- No tests cover the selectors (user: no tests for now); they are pure and
+  easy to test later.

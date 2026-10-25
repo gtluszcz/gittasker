@@ -1,13 +1,12 @@
 import { Link } from '@tanstack/react-router'
+import { MessagePage } from '@monorepo/web/src/pages/MessagePage'
 
 function NotFound({ message }: { message: string }) {
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <p className="text-gray-700">{message}</p>
-      <Link to="/" className="mt-4 inline-block text-blue-700 underline">
-        Back to the start page
-      </Link>
-    </main>
+    <MessagePage>
+      <p className="text-[17px] text-label">{message}</p>
+      <BackLink />
+    </MessagePage>
   )
 }
 
@@ -19,4 +18,15 @@ export function ProjectNotFound() {
 // Any path no route matches
 export function PageNotFound() {
   return <NotFound message="Page not found." />
+}
+
+export function BackLink() {
+  return (
+    <Link
+      to="/"
+      className="mt-4 inline-block text-[15px] text-system-blue hover:opacity-70"
+    >
+      Back to the start page
+    </Link>
+  )
 }
