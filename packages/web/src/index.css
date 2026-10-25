@@ -65,3 +65,38 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/* Collapsing board columns (`Column` in `pages/Dashboard.tsx`). The width
+   animates; the full column fades out before it narrows and back in after
+   it widens, and the sideways strip fades in only once the column is
+   narrow, so neither layout is seen squeezed. */
+.board-column {
+  transition-property: width, min-width, flex-grow;
+  transition-duration: 250ms;
+  transition-timing-function: ease-in-out;
+}
+.board-column[data-collapsed] {
+  transition-delay: 100ms;
+}
+.board-column-body {
+  transition: opacity 150ms ease-out 250ms;
+}
+.board-column[data-collapsed] .board-column-body {
+  opacity: 0;
+  transition: opacity 100ms ease-in;
+}
+.board-column-strip {
+  opacity: 0;
+  transition: opacity 100ms ease-in;
+}
+.board-column[data-collapsed] .board-column-strip {
+  opacity: 1;
+  transition: opacity 150ms ease-out 300ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-column,
+  .board-column-body,
+  .board-column-strip {
+    transition: none !important;
+  }
+}
