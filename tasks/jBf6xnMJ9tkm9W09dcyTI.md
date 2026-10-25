@@ -1,8 +1,8 @@
 ---
 title: Show a lock on hand-collapsed columns, and an icons folder
 version: 3
-status: to_do
-updatedAt: 2026-10-25T10:25:40.501Z
+status: finished
+updatedAt: 2026-10-25T10:44:24.192Z
 ---
 
 Builds on the column collapsing of task `Amww5eRdmL8Md36r6kiVW` and the
@@ -88,3 +88,91 @@ Done when:
   under `packages/web/src` has inline `<svg>` icons.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. A column set by hand shows a lock next to its chevron, in both
+layouts and both states. Clicking the lock makes the column automatic
+again and moves the focus to its chevron. The lock's space slides open and
+shut (the user's later request), pushing what follows right or down. All
+icons now live in `packages/web/src/components/icons/`. The horizontal
+columns no longer cut off their header buttons' focus rings (the user's
+later request).
+
+### What was done
+
+- New `packages/web/src/components/icons/`: `Chevron.tsx` (`chevron.right`,
+  `direction` prop, moved from `Dashboard.tsx`), `LockFill.tsx`
+  (`lock.fill`, new), and `RectangleSplit3x1.tsx` / `RectangleSplit1x3.tsx`
+  (the layout switcher's `ColumnsIcon` / `RowsIcon`, moved unchanged from
+  `components/BoardToolbar.tsx`). They're inline SVG, hand-drawn, with
+  `currentColor`, `aria-hidden`, and `className` passed through. No other
+  inline `<svg>` is left under `packages/web/src`.
+- `packages/web/src/pages/Dashboard.tsx`: `Board` passes `byHand` and
+  `onUnlock` (which sets the column's override back to `undefined`) to
+  both column components. The new `UnlockButton` sits right after each
+  chevron (in the header rows and the vertical strip; in the horizontal
+  strip it's stacked under the chevron). Its `aria-label` and `title` are
+  "Unlock To do (back to automatic)".
+- Focus: `Board`'s `toggled` became `focus` with a `request` counter, and
+  `useChevronFocus` focuses once per request. This was needed for a lock
+  click that changes nothing visible (a column set by hand to what
+  automatic would be anyway): `collapsed` doesn't change, so the old
+  effect wouldn't rerun. It also stops a remount (switching layouts back)
+  from taking the focus with an old request.
+- Focus rings: in the horizontal layout, the column's `overflow-hidden`
+  (needed for the width animation) cut off the top of the header chevron's
+  ring. That was there before this task, and it hit the lock too. Now the
+  column starts 4px higher (`-mt-1`, with `pt-1` on the body and `top-1`
+  on the strip, and `-mt-1 pt-1` on the scrolling board so the extra 4px
+  isn't clipped there). Measured positions of the chevron, title, count
+  and strip contents are identical to before. The lock's clipping wrapper
+  has `p-0.5 -m-0.5`, so its ring is drawn outside the button, the same
+  as the chevron's.
+- `AGENTS.md`: the lock in the board note, and a new **Icons** note (where
+  icons go; they're drawn in the SF Symbols style, not copied).
+
+### Key findings
+
+- Checked live with the standalone server (port 3500) in headless Chromium
+  and in Electron (`SERVER_PORT=3501`, temp `--user-data-dir`), in light
+  and dark, in both layouts. An automatic column shows no lock, and a
+  chevron click shows it. Unlocking (mouse and keyboard) collapses or
+  expands the column to match its tasks, hides the lock and focuses the
+  right chevron. A hand setting equal to the automatic one still shows the
+  lock. I checked the focus-ring fix in Chromium only (a CSS-only change
+  after the Electron run).
+- Measured the slide: in the sideways strip, the dot moves 26px down over
+  about 200ms when the lock appears, and back up when it goes. With the
+  lock hidden, the chevron, title and count are exactly where they were
+  before any click (the hidden slot takes no space).
+- Playwright's `connectOverCDP` hangs on this Electron. Raw CDP over a
+  WebSocket works for driving the window.
+
+### Decisions
+
+- **Slide animation (the user's request, which replaces "no shift"):**
+  the lock is always rendered inside a grid slot whose track animates
+  `0fr` ↔ `1fr` (columns in rows, rows in the sideways strip) over 200ms
+  ease-in-out. An inner `overflow-hidden` wrapper clips the button, and
+  the icon fades and scales from 50% along with it. In rows, the hidden
+  slot has `-ml-2` to cancel the row's `gap-2`, so it takes no space at
+  all. Shown, it has `-ml-1 -my-1` (like the chevron's `-m-1`), so the
+  icons are as far apart as the chevron is from the title and the header
+  keeps its height. The margin animates too. Hidden, the slot is `inert`
+  (out of the tab order and the accessibility tree). Both the slot and the
+  icon have `motion-reduce:transition-none`.
+- **Lock color:** `text-label-secondary`, like the chevron, so it reads as
+  part of the same control; orange or blue would look like a warning or a
+  link. Its hover is `bg-fill-tertiary`, like the chevron's.
+- **Icon names** follow the SF Symbol each one resembles: `LockFill`,
+  `RectangleSplit3x1`, `RectangleSplit1x3`. `Chevron` keeps a `direction`
+  prop instead of being four components.
+- The chevrons' `aria-label`s are unchanged ("Collapse To do" / "Expand
+  To do").
+
+### Follow-ups
+
+- A "reset all" control in the board toolbar that unlocks every column.

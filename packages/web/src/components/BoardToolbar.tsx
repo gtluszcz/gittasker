@@ -1,5 +1,7 @@
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import { useBoardLayout } from '@monorepo/web/src/boardLayout'
+import { RectangleSplit1x3 } from '@monorepo/web/src/components/icons/RectangleSplit1x3'
+import { RectangleSplit3x1 } from '@monorepo/web/src/components/icons/RectangleSplit3x1'
 import { SegmentedControl } from '@monorepo/web/src/components/SegmentedControl'
 import type { SegmentedOption } from '@monorepo/web/src/components/SegmentedControl'
 
@@ -14,8 +16,8 @@ export function BoardToolbar() {
 }
 
 const layouts: readonly SegmentedOption<BoardLayout>[] = [
-  { value: 'horizontal', label: 'Horizontal', icon: <ColumnsIcon /> },
-  { value: 'vertical', label: 'Vertical', icon: <RowsIcon /> },
+  { value: 'horizontal', label: 'Horizontal', icon: <RectangleSplit3x1 /> },
+  { value: 'vertical', label: 'Vertical', icon: <RectangleSplit1x3 /> },
 ]
 
 function LayoutSwitcher() {
@@ -27,31 +29,5 @@ function LayoutSwitcher() {
       value={layout}
       onChange={setLayout}
     />
-  )
-}
-
-// Three columns side by side
-function ColumnsIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4">
-        <rect x="1.5" y="2.5" width="3.4" height="11" rx="1" />
-        <rect x="6.3" y="2.5" width="3.4" height="11" rx="1" />
-        <rect x="11.1" y="2.5" width="3.4" height="11" rx="1" />
-      </g>
-    </svg>
-  )
-}
-
-// Three rows, one under the other
-function RowsIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4">
-        <rect x="1.5" y="1.5" width="13" height="3.4" rx="1" />
-        <rect x="1.5" y="6.3" width="13" height="3.4" rx="1" />
-        <rect x="1.5" y="11.1" width="13" height="3.4" rx="1" />
-      </g>
-    </svg>
   )
 }

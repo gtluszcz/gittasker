@@ -182,9 +182,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   whole project**, never split by worktree: five status columns (all shown,
   with counts; the board scrolls sideways when narrow; an empty column
   collapses to a sideways strip, and its chevron overrides that by hand,
-  kept in the board's React state and never saved), wide rounded cards with
-  the title, the id and the worktree's folder name, and broken task files
-  as error cards in a strip above the board. **Board toolbar**
+  kept in the board's React state and never saved; a column set by hand
+  shows a lock next to its chevron, whose space slides open and shut,
+  and a click on the lock makes the column automatic again), wide rounded
+  cards with the title, the id and the worktree's folder name, and broken
+  task files as error cards in a strip above the board. **Board toolbar**
   (`web/src/components/BoardToolbar.tsx`): a row right below the project
   page's header, above the broken-files strip and the columns, its
   controls on the right (it scrolls with the page, clear of the theme
@@ -201,7 +203,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   columns, so it jumps without animating. The layout is a `useState` in
   `Root` (start: `horizontal`), passed down through `BoardLayoutContext`
   (`web/src/boardLayout.ts`, `useBoardLayout()`), never stored, like the
-  theme: navigating keeps it, a reload starts horizontal. **Theme:** Apple's system
+  theme: navigating keeps it, a reload starts horizontal. **Icons:** one
+  component per icon in `web/src/components/icons/`, inline SVG in JSX
+  (`currentColor`, `aria-hidden`, `className` passed through), named
+  after the SF Symbol they resemble (`Chevron`, `LockFill`,
+  `RectangleSplit3x1`). They're hand-drawn in the SF Symbols style, never
+  copied: Apple's license doesn't allow SF Symbols in a web app. No inline
+  `<svg>` elsewhere. **Theme:** Apple's system
   colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light
   values; the dark values override the same variables once, in
   `:root { @variant dark { … } }`): `grouped`,

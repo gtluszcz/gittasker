@@ -4,6 +4,8 @@ import type { TaskStatusDto } from '@monorepo/server/src/messages'
 import { useBoardLayout } from '@monorepo/web/src/boardLayout'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
+import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
+import { LockFill } from '@monorepo/web/src/components/icons/LockFill'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import { selectBoard } from '@monorepo/web/src/projectSelectors'
 import type {
@@ -94,45 +96,69 @@ export function Dashboard() {
 // (horizontal) or stacked (vertical). An empty column collapses to a strip
 // on its own (narrow, or short when vertical), and expands again when a
 // task arrives. Its chevron sets it by hand instead, and a hand setting
-// sticks while the page is open, in both layouts. Not saved anywhere (the
-// user's rule): React state, gone on reload or another project.
+// sticks while the page is open, in both layouts, shown by a lock next to
+// the chevron; the lock's click makes the column automatic again. Not saved
+// anywhere (the user's rule): React state, gone on reload or another
+// project.
 function Board({ columns }: { columns: BoardData['columns'] }) {
   const { layout } = useBoardLayout()
   const [collapsedByHand, setCollapsedByHand] = useState<
-    Partial<Record<TaskStatusDto, boolean>>
+    // `undefined`: automatic (never set, or unlocked)
+    Partial<Record<TaskStatusDto, boolean | undefined>>
   >({})
-  // The column whose chevron was just clicked: its other chevron (strip or
-  // header) gets the focus, since the clicked one is hidden now. Only in
-  // the layout it was clicked in: after a switch, the focus stays on the
-  // switcher.
-  const [toggled, setToggled] = useState<
-    { status: TaskStatusDto; layout: BoardLayout } | undefined
+  // The column whose chevron or lock was just clicked: the chevron of its
+  // visible state gets the focus, since the clicked button is hidden now
+  // (or, for a lock that changed nothing, is about to fade out). `request`
+  // counts the clicks, so every click asks again. Only in the layout it was
+  // clicked in: after a switch, the focus stays on the switcher.
+  const [focus, setFocus] = useState<
+    { status: TaskStatusDto; layout: BoardLayout; request: number } | undefined
   >(undefined)
+  const requestFocus = (status: TaskStatusDto) => {
+    setFocus((current) => ({
+      status,
+      layout,
+      request: (current?.request ?? 0) + 1,
+    }))
+  }
 
   return (
     <div
       className={
         layout === 'horizontal'
           ? // Five columns don't fit a narrow window: the board scrolls
-            // sideways instead of squeezing the cards
-            '-mx-6 flex flex-1 gap-4 overflow-x-auto px-6 pb-4'
+            // sideways instead of squeezing the cards. `-mt-1 pt-1`: room
+            // for the columns' `-mt-1` (see `Column`) inside the scroller
+            '-mx-6 -mt-1 flex flex-1 gap-4 overflow-x-auto px-6 pt-1 pb-4'
           : // Full width, one under the other: the page scrolls down
             'flex flex-col gap-4 pb-4'
       }
     >
       {columns.map(({ status, tasks }) => {
-        const collapsed = collapsedByHand[status] ?? tasks.length === 0
+        const byHand = collapsedByHand[status]
+        const collapsed = byHand ?? tasks.length === 0
         const props = {
           status,
           tasks,
           collapsed,
-          focusChevron: toggled?.status === status && toggled.layout === layout,
+          byHand: byHand !== undefined,
+          focusRequest:
+            focus?.status === status && focus.layout === layout
+              ? focus.request
+              : undefined,
           onToggle: () => {
             setCollapsedByHand((current) => ({
               ...current,
               [status]: !collapsed,
             }))
-            setToggled({ status, layout })
+            requestFocus(status)
+          },
+          onUnlock: () => {
+            setCollapsedByHand((current) => ({
+              ...current,
+              [status]: undefined,
+            }))
+            requestFocus(status)
           },
         }
         // Keyed by layout too: a switch mounts new columns, so it jumps
@@ -151,23 +177,85 @@ type ColumnProps = {
   status: TaskStatusDto
   tasks: readonly ParsedProjectTask[]
   collapsed: boolean
-  focusChevron: boolean
+  // Set by hand (the chevron), not automatic: the lock shows
+  byHand: boolean
+  focusRequest: number | undefined
   onToggle: () => void
+  onUnlock: () => void
 }
 
-// Moves the focus to the chevron that's shown after a click, since the
-// clicked one is hidden now
-function useChevronFocus(focusChevron: boolean, collapsed: boolean) {
+// Moves the focus to the chevron that's shown after a chevron or lock
+// click, since the clicked button is hidden now. Once per request: not
+// again when the column changes on its own later, nor for the request a
+// column was mounted with (a layout switch back).
+function useChevronFocus(focusRequest: number | undefined, collapsed: boolean) {
   const collapseButton = useRef<HTMLButtonElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
+  const handled = useRef(focusRequest)
 
   useEffect(() => {
-    if (!focusChevron) return
+    if (focusRequest === undefined || focusRequest === handled.current) return
+    handled.current = focusRequest
     ;(collapsed ? expandButton : collapseButton).current?.focus()
-  }, [focusChevron, collapsed])
+  }, [focusRequest, collapsed])
 
   return { collapseButton, expandButton }
 }
+
+// The lock next to a column's chevron: shown only while the column is set
+// by hand, and a click makes it automatic again. Always rendered: its slot
+// grows from nothing along `axis` (a grid track animating `0fr` to `1fr`),
+// pushing what follows right (`x`, a row) or down (`y`, the sideways
+// strip), while the icon fades and scales in; hiding it reverses that.
+// Hidden, it's `inert`: out of the tab order and the accessibility tree.
+function UnlockButton({
+  label,
+  byHand,
+  onUnlock,
+  axis,
+}: {
+  label: string
+  byHand: boolean
+  onUnlock: () => void
+  axis: 'x' | 'y'
+}) {
+  const name = `Unlock ${label} (back to automatic)`
+  return (
+    <div
+      inert={!byHand}
+      className={`grid transition-[grid-template-columns,grid-template-rows,margin] duration-200 ease-in-out motion-reduce:transition-none ${lockSlot[axis][byHand ? 'shown' : 'hidden']}`}
+    >
+      {/* Clips the button while the track is smaller than it. `p-0.5`
+          leaves room for the focus ring, and `-m-0.5` takes it back, so the
+          hidden slot still takes no space */}
+      <div className="-m-0.5 min-h-0 min-w-0 overflow-hidden p-0.5">
+        <button
+          type="button"
+          aria-label={name}
+          title={name}
+          onClick={onUnlock}
+          className={`flex rounded-md transition-[opacity,scale] duration-200 ease-in-out hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue motion-reduce:transition-none ${axis === 'x' ? 'p-1' : 'p-1.5'} ${byHand ? '' : 'scale-50 opacity-0'}`}
+        >
+          <LockFill />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// The lock's slot, per axis. In a row (`x`), the row's `gap-2` stays
+// between the chevron and the slot even when it's empty, so the hidden
+// slot cancels it (`-ml-2`) and takes no room; shown, `-ml-1` and `-my-1`
+// match the chevron's `-m-1`, so the icons are as far apart as the
+// chevron is from the title, and the row keeps its height. In the strip
+// (`y`), the chevron and the lock share a column with no gap.
+const lockSlot = {
+  x: {
+    shown: '-my-1 -ml-1 grid-cols-[1fr]',
+    hidden: '-my-1 -ml-2 grid-cols-[0fr]',
+  },
+  y: { shown: 'grid-rows-[1fr]', hidden: 'grid-rows-[0fr]' },
+} as const
 
 // One status column of the horizontal layout. Both states are always
 // rendered: the full column and, on top of it, the collapsed strip.
@@ -177,27 +265,33 @@ function Column({
   status,
   tasks,
   collapsed,
-  focusChevron,
+  byHand,
+  focusRequest,
   onToggle,
+  onUnlock,
 }: ColumnProps) {
   const label = columnLabel[status]
   const { collapseButton, expandButton } = useChevronFocus(
-    focusChevron,
+    focusRequest,
     collapsed
   )
 
+  // `-mt-1` with the body's `pt-1` and the strip's `top-1`: the column
+  // clips (`overflow-hidden`, for the width animation), so it reaches 4px
+  // above the header, where the header buttons' focus rings stick out;
+  // everything shown stays where it was
   return (
     <section
       aria-label={label}
       data-collapsed={collapsed ? '' : undefined}
-      className={`board-column relative flex flex-col overflow-hidden ${collapsed ? 'w-11 min-w-11 grow-0' : 'w-64 min-w-64 grow'}`}
+      className={`board-column relative -mt-1 flex flex-col overflow-hidden ${collapsed ? 'w-11 min-w-11 grow-0' : 'w-64 min-w-64 grow'}`}
     >
       {/* The full column. Hidden (and out of the page's height) when
           collapsed; its fixed minimum width keeps the cards from reflowing
           while the column narrows */}
       <div
         inert={collapsed}
-        className={`board-column-body min-w-64 ${collapsed ? 'absolute inset-x-0 top-0' : ''}`}
+        className={`board-column-body min-w-64 pt-1 ${collapsed ? 'absolute inset-x-0 top-0' : ''}`}
       >
         <h2 className="mb-2 flex items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
           <span className={`size-2.5 rounded-full ${columnDot[status]}`} />
@@ -212,6 +306,12 @@ function Column({
           >
             <Chevron direction="left" />
           </button>
+          <UnlockButton
+            label={label}
+            byHand={byHand}
+            onUnlock={onUnlock}
+            axis="x"
+          />
           <span className="ml-auto font-normal tabular-nums">
             {tasks.length}
           </span>
@@ -226,18 +326,27 @@ function Column({
       {/* The collapsed strip: as tall as the board, the title sideways */}
       <div
         inert={!collapsed}
-        className={`board-column-strip absolute inset-0 flex flex-col items-center gap-3 rounded-xl bg-grouped-secondary py-2 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
+        className={`board-column-strip absolute inset-x-0 top-1 bottom-0 flex flex-col items-center gap-3 rounded-xl bg-grouped-secondary py-2 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
-        <button
-          ref={expandButton}
-          type="button"
-          aria-label={`Expand ${label}`}
-          aria-expanded="false"
-          onClick={onToggle}
-          className="rounded-md p-1.5 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
-        >
-          <Chevron direction="right" />
-        </button>
+        {/* The lock under the chevron, close to it */}
+        <div className="flex flex-col items-center">
+          <button
+            ref={expandButton}
+            type="button"
+            aria-label={`Expand ${label}`}
+            aria-expanded="false"
+            onClick={onToggle}
+            className="rounded-md p-1.5 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+          >
+            <Chevron direction="right" />
+          </button>
+          <UnlockButton
+            label={label}
+            byHand={byHand}
+            onUnlock={onUnlock}
+            axis="y"
+          />
+        </div>
         <span
           className={`size-2.5 shrink-0 rounded-full ${columnDot[status]}`}
         />
@@ -260,12 +369,14 @@ function VerticalColumn({
   status,
   tasks,
   collapsed,
-  focusChevron,
+  byHand,
+  focusRequest,
   onToggle,
+  onUnlock,
 }: ColumnProps) {
   const label = columnLabel[status]
   const { collapseButton, expandButton } = useChevronFocus(
-    focusChevron,
+    focusRequest,
     collapsed
   )
 
@@ -294,6 +405,12 @@ function VerticalColumn({
           >
             <Chevron direction="up" />
           </button>
+          <UnlockButton
+            label={label}
+            byHand={byHand}
+            onUnlock={onUnlock}
+            axis="x"
+          />
           <span className="ml-auto font-normal tabular-nums">
             {tasks.length}
           </span>
@@ -325,37 +442,15 @@ function VerticalColumn({
         >
           <Chevron direction="down" />
         </button>
+        <UnlockButton
+          label={label}
+          byHand={byHand}
+          onUnlock={onUnlock}
+          axis="x"
+        />
         <span className="ml-auto font-normal tabular-nums">{tasks.length}</span>
       </div>
     </section>
-  )
-}
-
-const chevronRotation = {
-  right: '',
-  left: 'rotate-180',
-  down: 'rotate-90',
-  up: '-rotate-90',
-} as const
-
-// Points the way the column will go: left (horizontal) or up (vertical) to
-// collapse, right or down to expand
-function Chevron({ direction }: { direction: keyof typeof chevronRotation }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      className={`size-3.5 ${chevronRotation[direction]}`}
-    >
-      <path
-        d="M6 3.5 10.5 8 6 12.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   )
 }
 
