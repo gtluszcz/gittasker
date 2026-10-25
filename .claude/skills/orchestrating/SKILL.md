@@ -15,8 +15,14 @@ read it too, since you write the task definitions they work from.
 
 ## Turning requests into tasks
 
+- **Know the existing tasks from their frontmatter.** Before writing a
+  task, or when the user talks about past or open work, scan every task's
+  frontmatter with the command in the `task-files` skill, and read a task's
+  body only when you need its details.
+
 - Write each piece of work as a task file, following the `task-files` skill:
-  fresh nanoid, frontmatter, and a definition clear enough for an agent with
+  fresh nanoid, frontmatter (a `summary` of the goal, `areas`, and
+  `related` for the tasks it builds on or replaces), and a definition clear enough for an agent with
   no context (goal, relevant files, constraints, when it is done). Leave out
   `## Report`; the worker writes it.
 - New tasks get `status: backlog` unless the user says otherwise.
@@ -59,7 +65,9 @@ The worker's prompt must include:
   `fix-vite-proxy-errors`) and create the PR with `gh pr create --base main`.
   The PR title is the task's title; the body names the task id and covers
   what changed, why, how it was tested and what to check, and ends with the
-  repo's PR attribution. It must not merge the PR.
+  repo's PR attribution. Then it adds the PR's number to its task file as
+  `pr`, with its final `summary`, and pushes that commit too. It must not
+  merge the PR.
 - Finish with a message starting `DONE:` giving the PR URL, the branch,
   commits, a short summary and what you should check.
 
@@ -93,7 +101,9 @@ Resume the worker with the answer via SendMessage.
 
 1. Verify, don't trust the report: check the branch's commits and that the
    worktree is clean, that the PR exists and its branch matches the local
-   one, read the key code, and run `yarn lint` and `yarn test --force` (so
+   one, that the task's frontmatter is accurate (`status`, a `summary` of
+   what came out of it, `areas`, `related`, `pr`), read the key code, and
+   run `yarn lint` and `yarn test --force` (so
    Turbo doesn't reuse the worker's cached results) in the worktree.
 2. Report to the user: the PR link, what was built, decisions the worker
    made, anything that needs the user's judgement, and its follow-ups. Show

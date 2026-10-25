@@ -1,7 +1,14 @@
 ---
 title: Choose the theme (auto, light, dark) in the top right corner
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  An Auto / Light / Dark segmented control sits in the top right corner of every
+  page. The choice is `Root`'s `useState`, never stored.
+areas: [web]
+related: [DoRZimJcK0L0y2FVX317e]
+pr: 12
 ---
 
 Let the user pick the color theme: **Auto / Light / Dark**, with a control in

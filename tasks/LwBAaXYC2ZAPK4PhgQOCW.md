@@ -1,7 +1,15 @@
 ---
 title: Fix Vite websocket proxy errors in dev
-version: 2
+version: 4
 status: cancelled
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Cancelled: the user rejected its fix, a custom Vite logger (PR #1, closed
+  unmerged). Replaced by task afyoWqYxo1mYX5mSPOW0V, which removed the cause of
+  the dev ws proxy errors.
+areas: [web]
+related: [afyoWqYxo1mYX5mSPOW0V]
+pr: 1
 ---
 
 In dev mode (`yarn workspace @monorepo/app dev`), Vite's proxy for `/ws`

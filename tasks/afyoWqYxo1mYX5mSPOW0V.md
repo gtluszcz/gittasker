@@ -1,7 +1,15 @@
 ---
 title: Connect to the websocket outside React
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  The websocket moved into a page-wide store outside React (read with
+  `useSyncExternalStore`), so React never opens or closes it. This ended the dev
+  ws proxy errors.
+areas: [web]
+related: [LwBAaXYC2ZAPK4PhgQOCW]
+pr: 3
 ---
 
 Move the web's websocket connection out of React components into a store

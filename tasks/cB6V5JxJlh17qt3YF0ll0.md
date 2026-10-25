@@ -1,6 +1,13 @@
 ---
 title: Define a skill for writing and editing tasks
-version: 1
+version: 4
+status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Wrote the `task-files` skill (.claude/skills/task-files/SKILL.md), which every
+  agent reads before touching a task file.
+areas: [repo]
+related: [de1uvGTQfn6godimdDGpo]
 ---
 
 Write an agent skill that teaches agents how to create and edit task files, so

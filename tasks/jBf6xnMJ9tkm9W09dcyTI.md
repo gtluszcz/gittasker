@@ -1,8 +1,15 @@
 ---
 title: Show a lock on hand-collapsed columns, and an icons folder
-version: 3
+version: 4
 status: finished
-updatedAt: 2026-10-25T10:44:24.192Z
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  A column set by hand shows a lock next to its chevron, in both layouts;
+  clicking it makes the column automatic again. All icons moved to
+  web/src/components/icons/.
+areas: [web]
+related: [Amww5eRdmL8Md36r6kiVW, wkSsgh5zllCPz63davoV1]
+pr: 16
 ---
 
 Builds on the column collapsing of task `Amww5eRdmL8Md36r6kiVW` and the

@@ -5,6 +5,7 @@ import {
   type GenericContent,
   migrate,
   migrateV1,
+  migrateV3,
   type Migrations,
   parseContent,
   parseRaw,
@@ -16,7 +17,67 @@ function expectError(result: GenericContent | Error, message: string | RegExp) {
   expect((result as Error).message).toMatch(message)
 }
 
+// What a task migrated from before version 4 has in the fields for agents.
+const NO_AGENT_FIELDS = { summary: '', areas: [], related: [], pr: null }
+
 describe('parseContent', () => {
+  it('parses a version 4 task', () => {
+    const text = [
+      '---',
+      'title: Parse task files',
+      'version: 4',
+      'status: finished',
+      'updatedAt: 2026-10-25T10:42:07.123Z',
+      'summary: Task files are parsed in filesystem.',
+      'areas: [filesystem, server]',
+      'related: [abc, def]',
+      'pr: 16',
+      '---',
+      '',
+      'Do the thing.',
+      '',
+    ].join('\n')
+
+    expect(parseContent(text)).toEqual({
+      title: 'Parse task files',
+      version: 4,
+      status: 'finished',
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      summary: 'Task files are parsed in filesystem.',
+      areas: ['filesystem', 'server'],
+      related: ['abc', 'def'],
+      pr: 16,
+      description: 'Do the thing.',
+    })
+  })
+
+  it('defaults the optional version 4 fields', () => {
+    expect(
+      parseContent(
+        '---\ntitle: A\nversion: 4\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\n---\n'
+      )
+    ).toMatchObject({ summary: 'S', areas: [], related: [], pr: null })
+  })
+
+  it('fails on a version 4 task without a summary', () => {
+    const v4 =
+      '---\ntitle: A\nversion: 4\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\n'
+    expectError(parseContent(`${v4}---\n`), 'Missing summary')
+    expectError(parseContent(`${v4}summary: " "\n---\n`), 'Missing summary')
+    expectError(parseContent(`${v4}summary: [a]\n---\n`), 'Invalid summary')
+  })
+
+  it('fails on invalid version 4 lists and pr', () => {
+    const v4 =
+      '---\ntitle: A\nversion: 4\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\n'
+    expectError(parseContent(`${v4}areas: web\n---\n`), 'Invalid areas')
+    expectError(parseContent(`${v4}areas: [web, 1]\n---\n`), 'Invalid areas')
+    expectError(parseContent(`${v4}related: ['']\n---\n`), 'Invalid related')
+    expectError(parseContent(`${v4}pr: '16'\n---\n`), 'Invalid pr')
+    expectError(parseContent(`${v4}pr: 0\n---\n`), 'Invalid pr')
+    expectError(parseContent(`${v4}pr: 1.5\n---\n`), 'Invalid pr')
+  })
+
   it('parses a version 3 task, keeping the whole body as the description', () => {
     const text = [
       '---',
@@ -36,9 +97,10 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 3,
+      version: 4,
       status: 'in_progress',
       updatedAt: '2026-10-25T10:42:07.123Z',
+      ...NO_AGENT_FIELDS,
       description: 'Do the thing.\n\n## Report\n\nDone.',
     })
   })
@@ -55,20 +117,22 @@ describe('parseContent', () => {
         parseContent(`---\ntitle: A\nversion: 2\nstatus: ${status}\n---\n`)
       ).toEqual({
         title: 'A',
-        version: 3,
+        version: 4,
         status,
         updatedAt: '2026-10-25T09:59:31.862Z',
+        ...NO_AGENT_FIELDS,
         description: '',
       })
     }
   })
 
-  it('migrates a version 1 task to version 3 as finished', () => {
+  it('migrates a version 1 task to version 4 as finished', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---\nBody\n')).toEqual({
       title: 'A',
-      version: 3,
+      version: 4,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
+      ...NO_AGENT_FIELDS,
       description: 'Body',
     })
   })
@@ -77,7 +141,7 @@ describe('parseContent', () => {
     expect(
       parseContent('---\ntitle: A\nversion: 1\nstatus: to_do\n---\n')
     ).toMatchObject({
-      version: 3,
+      version: 4,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
     })
@@ -86,9 +150,10 @@ describe('parseContent', () => {
   it('parses an empty body', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---')).toEqual({
       title: 'A',
-      version: 3,
+      version: 4,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
+      ...NO_AGENT_FIELDS,
       description: '',
     })
   })
@@ -98,9 +163,10 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'A',
-      version: 3,
+      version: 4,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
+      ...NO_AGENT_FIELDS,
       description: 'Body',
     })
   })
@@ -146,8 +212,8 @@ describe('parseContent', () => {
 
   it('fails on an unknown version', () => {
     expectError(
-      parseContent('---\ntitle: A\nversion: 4\n---\n'),
-      'Unknown version: 4'
+      parseContent('---\ntitle: A\nversion: 5\n---\n'),
+      'Unknown version: 5'
     )
     expectError(
       parseContent('---\ntitle: A\nversion: 0\n---\n'),
@@ -213,6 +279,30 @@ describe('migrateV1', () => {
       version: 2,
       title: 'Old',
       status: 'finished',
+      description: 'Definition',
+    })
+  })
+})
+
+describe('migrateV3', () => {
+  it('keeps every field and leaves the fields for agents empty', () => {
+    expect(
+      migrateV3({
+        version: 3,
+        title: 'Old',
+        status: 'to_do',
+        updatedAt: '2026-10-25T10:42:07.123Z',
+        description: 'Definition',
+      })
+    ).toEqual({
+      version: 4,
+      title: 'Old',
+      status: 'to_do',
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      summary: '',
+      areas: [],
+      related: [],
+      pr: null,
       description: 'Definition',
     })
   })

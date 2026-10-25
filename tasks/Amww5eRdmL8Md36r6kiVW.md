@@ -1,7 +1,15 @@
 ---
 title: Collapse kanban columns
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Empty status columns collapse to narrow strips and expand when a task arrives;
+  a chevron overrides that by hand (board state, never saved). Animated with CSS
+  only, not under reduced motion.
+areas: [web]
+related: [DoRZimJcK0L0y2FVX317e, zKFFfRdxw3Om5fq2T0Ong]
+pr: 13
 ---
 
 Make the board's status columns collapsible

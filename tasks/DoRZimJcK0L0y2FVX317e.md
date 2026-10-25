@@ -1,7 +1,15 @@
 ---
 title: Show tasks as one kanban board, and restyle the welcome page
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  The project page is one kanban board for the whole project (each task once,
+  its latest copy), and every page uses Apple's system colors as theme tokens,
+  light and dark. The welcome page got a remove button.
+areas: [web]
+related: [iUxlXWSftsDZCSFO9udae]
+pr: 10
 ---
 
 The first real UI task. The project page (`/projects/$projectId`,

@@ -1,8 +1,14 @@
 ---
 title: Simplify the vertical board layout
-version: 3
+version: 4
 status: cancelled
-updatedAt: 2026-10-25T10:35:11.342Z
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Cancelled before any work started; the reason wasn't recorded. It would have
+  shown one card per row in the vertical layout, and collapsed strips without a
+  background that light up on hover.
+areas: [web]
+related: [wkSsgh5zllCPz63davoV1, jBf6xnMJ9tkm9W09dcyTI]
 ---
 
 Polish the vertical board layout from task `wkSsgh5zllCPz63davoV1`

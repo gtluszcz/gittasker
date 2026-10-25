@@ -54,13 +54,40 @@ export type ContentV3 = ContentVersion<{
   description: string
 }>
 
+// Format version 4: adds what an agent needs to know about a task without
+// reading its body: a summary, the packages it touches, connected tasks and
+// its pull request.
+export type ContentV4 = ContentVersion<{
+  version: 4
+  title: string
+  status: Status
+  // As in version 3.
+  updatedAt: string
+  // One or two sentences: the goal while the task is open, what came out of
+  // it (or why it was dropped) once it's closed. Kept current by the agent
+  // working on it. Empty for tasks migrated from older versions.
+  summary: string
+  // The packages the task touches (`web`, `server`, …), by convention; any
+  // text is accepted, so a new package needs no new version. Optional in
+  // the file: `[]` when left out.
+  areas: string[]
+  // Ids of connected tasks (followed up on, replaced, depended on); the
+  // summary says how. Optional in the file: `[]` when left out.
+  related: string[]
+  // The GitHub pull request number, or `null` while there's none (also
+  // when left out of the file).
+  pr: number | null
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
 // Only the user decides to change the format. Changes go in a new version;
 // the one exception so far is `cancelled`, added to version 2's `STATUSES` by
 // the user's one-off decision.
-export type Versions = [ContentV1, ContentV2, ContentV3]
+export type Versions = [ContentV1, ContentV2, ContentV3, ContentV4]
 
 // A task file in the latest format version, parsed.
 export type Content = Latest<Versions>
@@ -130,6 +157,35 @@ export function parseV3(raw: RawContent): ContentV3 | Error {
   return { version: 3, title, status, updatedAt, description: raw.body.trim() }
 }
 
+export function parseV4(raw: RawContent): ContentV4 | Error {
+  const title = parseTitle(raw.frontmatter['title'])
+  if (title instanceof Error) return title
+  const status = parseStatus(raw.frontmatter['status'])
+  if (status instanceof Error) return status
+  const updatedAt = parseUpdatedAt(raw.frontmatter['updatedAt'])
+  if (updatedAt instanceof Error) return updatedAt
+  const summary = parseSummary(raw.frontmatter['summary'])
+  if (summary instanceof Error) return summary
+  const areas = parseTextList('areas', raw.frontmatter['areas'])
+  if (areas instanceof Error) return areas
+  const related = parseTextList('related', raw.frontmatter['related'])
+  if (related instanceof Error) return related
+  const pr = parsePr(raw.frontmatter['pr'])
+  if (pr instanceof Error) return pr
+
+  return {
+    version: 4,
+    title,
+    status,
+    updatedAt,
+    summary,
+    areas,
+    related,
+    pr,
+    description: raw.body.trim(),
+  }
+}
+
 // Version 1 had no status. Tasks written before version 2 are treated as done.
 export function migrateV1(content: ContentV1): ContentV2 {
   return {
@@ -158,8 +214,28 @@ export function migrateV2(content: ContentV2): ContentV3 {
   }
 }
 
-export const PARSERS: Parsers<Versions> = [parseV1, parseV2, parseV3]
-export const MIGRATIONS: Migrations<Versions> = [migrateV1, migrateV2]
+// Version 3 had none of the fields for agents; the task's body still holds
+// the same information.
+export function migrateV3(content: ContentV3): ContentV4 {
+  return {
+    version: 4,
+    title: content.title,
+    status: content.status,
+    updatedAt: content.updatedAt,
+    summary: '',
+    areas: [],
+    related: [],
+    pr: null,
+    description: content.description,
+  }
+}
+
+export const PARSERS: Parsers<Versions> = [parseV1, parseV2, parseV3, parseV4]
+export const MIGRATIONS: Migrations<Versions> = [
+  migrateV1,
+  migrateV2,
+  migrateV3,
+]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
   migrations: MIGRATIONS,
@@ -285,6 +361,40 @@ function parseUpdatedAt(updatedAt: unknown): string | Error {
     )
   }
   return updatedAt
+}
+
+function parseSummary(summary: unknown): string | Error {
+  if (summary === undefined || summary === null) {
+    return new Error('Missing summary')
+  }
+  if (typeof summary !== 'string') return new Error('Invalid summary: not text')
+  if (summary.trim() === '') return new Error('Missing summary')
+  return summary.trim()
+}
+
+// A list of non-empty texts, e.g. `[web, server]`; `[]` when left out.
+function parseTextList(name: string, list: unknown): string[] | Error {
+  if (list === undefined || list === null) return []
+  if (!Array.isArray(list)) return new Error(`Invalid ${name}: not a list`)
+  const items: string[] = []
+  for (const item of list) {
+    if (typeof item !== 'string' || item.trim() === '') {
+      return new Error(
+        `Invalid ${name}: ${JSON.stringify(item)} is not a non-empty text`
+      )
+    }
+    items.push(item.trim())
+  }
+  return items
+}
+
+// A positive whole number, or `null` when left out.
+function parsePr(pr: unknown): number | null | Error {
+  if (pr === undefined || pr === null) return null
+  if (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1) {
+    return new Error(`Invalid pr: ${JSON.stringify(pr)} (expected e.g. 16)`)
+  }
+  return pr
 }
 
 function isIsoTime(text: string): boolean {

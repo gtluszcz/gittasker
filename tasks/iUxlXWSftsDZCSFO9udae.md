@@ -1,7 +1,14 @@
 ---
 title: List and add projects on the welcome page
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  The welcome page lists the stored projects with TanStack Query, opens them,
+  and adds one through `window.native.pickFolder()` and `POST /api/projects`.
+areas: [app, web]
+related: [OUtQETr7TcdRIBzbrsHcl, QLirb9IupJz6brRLAf6Mk]
+pr: 9
 ---
 
 Turn the welcome page (`/`, `packages/web/src/pages/Welcome.tsx`) into a

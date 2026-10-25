@@ -1,7 +1,14 @@
 ---
 title: Add project CRUD endpoints to the server
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Added `/api/projects` (add, list, get, remove), stored in
+  `<dataDir>/data.json` through a queued, atomic data store.
+areas: [server]
+related: [O4GCesZ1suTI5aK2zadK3, uEW5vIpeuQBebKWPxKPpF]
+pr: 7
 ---
 
 Let the server remember projects: a REST API under `/api/projects` that adds,

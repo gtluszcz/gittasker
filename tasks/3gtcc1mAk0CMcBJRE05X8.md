@@ -1,7 +1,15 @@
 ---
 title: Add the cancelled task status
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Version 2 task files accept `status: cancelled` (added without a new version,
+  the user's one-off decision), and the board shows it muted. The `task-files`
+  skill says who may cancel a task.
+areas: [filesystem, server, web, repo]
+related: [GwojYEj1eh9IY4RGjQl3x, LwBAaXYC2ZAPK4PhgQOCW]
+pr: 2
 ---
 
 Add a fifth task status, `cancelled`, for tasks that won't be done: replaced

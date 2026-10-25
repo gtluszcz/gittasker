@@ -1,6 +1,14 @@
 ---
 title: Parse task files in filesystem
-version: 1
+version: 4
+status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  `Task` parses its file into content or an error (YAML frontmatter, then
+  migrations up to the latest version). The dashboard shows a task's title, or
+  its error.
+areas: [filesystem, server, web]
+related: [cB6V5JxJlh17qt3YF0ll0]
 ---
 
 Make `Task` in `packages/filesystem/src/task.ts` parse its file instead of

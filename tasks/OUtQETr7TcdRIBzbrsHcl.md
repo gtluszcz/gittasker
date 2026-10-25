@@ -1,7 +1,16 @@
 ---
 title: Watch projects per connection
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  The server watches a stored project only while a page is connected to
+  `/ws?project=<id>` (one shared watcher per project, stopped when the last page
+  leaves). The web keeps one store per project, and the welcome page is REST
+  only.
+areas: [app, server, web]
+related: [QLirb9IupJz6brRLAf6Mk, iUxlXWSftsDZCSFO9udae]
+pr: 8
 ---
 
 Today the server watches exactly one project, set by `PROJECT_PATH` at

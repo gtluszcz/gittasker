@@ -1,7 +1,13 @@
 ---
 title: Serve the web from the server
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  The server serves the built web, and the web connects to `/ws` on its own
+  host. Electron became a window pointed at the server; `window.server` and
+  `VITE_SERVER_*` are gone.
+areas: [app, server, web]
 ---
 
 Make the server serve the built web app, so the web always talks to the

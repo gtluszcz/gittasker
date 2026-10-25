@@ -1,7 +1,12 @@
 ---
 title: Set up a private GitHub repo as origin
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  `origin` is the private GitHub repo gtluszcz/gittasker, and the default branch
+  was renamed from `master` to `main`. Done directly on `main`, without a PR.
+areas: [repo]
 ---
 
 The repo has no remote yet. Create a **private** GitHub repository named

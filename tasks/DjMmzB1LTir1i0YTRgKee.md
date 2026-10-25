@@ -1,7 +1,15 @@
 ---
 title: Add window.native for host-specific features
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Added `window.native` (type `Native` in web/src/native.ts), filled in by the
+  Electron preload or by the browser build's preload. The web is built per host
+  with `WEB_TARGET`.
+areas: [app, server, web]
+related: [T9GzSXjqxRWufgq9N4jYI]
+pr: 4
 ---
 
 Give the web one interface to features that differ between Electron and a

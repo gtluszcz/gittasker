@@ -1,8 +1,15 @@
 ---
 title: Add updatedAt to task files and use it for the latest copy
-version: 3
+version: 4
 status: finished
-updatedAt: 2026-10-25T10:04:32.101Z
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Format version 3 adds the required `updatedAt` (v1 and v2 files migrate with
+  `VERSION_3_INTRODUCED_AT`). The board picks a task's latest copy by it instead
+  of file modification times; a broken copy always wins.
+areas: [filesystem, server, web, repo]
+related: [GwojYEj1eh9IY4RGjQl3x, DoRZimJcK0L0y2FVX317e]
+pr: 14
 ---
 
 Add a new frontmatter field, `updatedAt`, that whoever edits a task file

@@ -1,7 +1,15 @@
 ---
 title: Route the web with TanStack Router
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  The web is routed with TanStack Router: `/` (welcome) and
+  `/projects/$projectId` (dashboard). The server sends a project DTO and answers
+  page paths with index.html.
+areas: [server, web]
+related: [afyoWqYxo1mYX5mSPOW0V, DjMmzB1LTir1i0YTRgKee]
+pr: 5
 ---
 
 Restructure the web around TanStack Router with two routes:

@@ -1,7 +1,15 @@
 ---
 title: Run the server in a child process of Electron
-version: 2
+version: 4
 status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Electron runs the server in a `utilityProcess` (`dist/server.cjs`) in both dev
+  and start, sending it the options and waiting for `ready`. The standalone
+  server gained `DATA_DIR`.
+areas: [app, server]
+related: [DjMmzB1LTir1i0YTRgKee]
+pr: 6
 ---
 
 Today Electron's main process runs the server in-process (`startServer` in

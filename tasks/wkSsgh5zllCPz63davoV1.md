@@ -1,8 +1,15 @@
 ---
 title: Switch the board between horizontal and vertical layouts
-version: 3
+version: 4
 status: finished
-updatedAt: 2026-10-25T10:23:45.691Z
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  A board toolbar with a layout switcher toggles the board between horizontal
+  columns and a vertical stack. The layout is `Root` state, never stored; hand
+  collapse settings are shared by both layouts.
+areas: [web]
+related: [Amww5eRdmL8Md36r6kiVW]
+pr: 15
 ---
 
 The kanban board (`packages/web/src/pages/Dashboard.tsx`) shows its five

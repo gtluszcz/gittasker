@@ -1,6 +1,14 @@
 ---
 title: Add task status in format version 2
-version: 1
+version: 4
+status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Format version 2 adds the required `status` (version 1 files migrate as
+  `finished`), with the wire DTO, a status badge on the dashboard and the
+  `task-files` skill updated.
+areas: [filesystem, server, web, repo]
+related: [wwpCeO5O8T1S8DA5dLKqp, cB6V5JxJlh17qt3YF0ll0]
 ---
 
 Add task file format version 2, which adds a `status` field to the

@@ -1,6 +1,13 @@
 ---
 title: Type task content per format version
-version: 1
+version: 4
+status: finished
+updatedAt: 2026-10-25T11:16:24.960Z
+summary: >-
+  Each task file format version has its own type and parser, and typed one-step
+  migrations run in memory up to the latest version.
+areas: [filesystem]
+related: [de1uvGTQfn6godimdDGpo]
 ---
 
 Rework the task parser in `packages/filesystem/src/content.ts` (added by task

@@ -24,13 +24,23 @@ them):
 - **Task file format versions** (`packages/filesystem/src/content.ts`): a new
   version is needed only when a feature must store something tasks don't hold
   yet. Only the user decides this: never add a version or change the format
-  without the user's explicit permission. The current version is **3**, which
-  adds `updatedAt` (required; exactly `new Date().toISOString()`), set by
-  whoever edits the file on every edit. v1 and v2 files migrate with the
-  fixed `updatedAt` `VERSION_3_INTRODUCED_AT` (`2026-10-25T09:59:31.862Z`,
-  when v3 was introduced, chosen by the user), so it's never empty. An agent
-  that edits a v2 file upgrades it to v3 in the same edit (the user's
-  decision, for v2 → v3 only); v1 files stay v1.
+  without the user's explicit permission. v3 added `updatedAt` (required;
+  exactly `new Date().toISOString()`), set by whoever edits the file on
+  every edit. v1 and v2 files migrate with the fixed `updatedAt`
+  `VERSION_3_INTRODUCED_AT` (`2026-10-25T09:59:31.862Z`, when v3 was
+  introduced, chosen by the user), so it's never empty. The current version
+  is **4**, which adds fields for agents, so they can work from the
+  frontmatter without reading task bodies (the user's request): `summary`
+  (required; the goal, then what came out of it), and the optional `areas`
+  (packages touched), `related` (connected task ids) and `pr` (PR number).
+  Older files migrate with an empty summary, empty lists and no PR. Every
+  task in this repo was upgraded to v4 when it was introduced (the user's
+  one-off decision, v1 files included); an agent that edits a v2 or v3 file
+  upgrades it to v4 in the same edit, and v1 files otherwise stay v1.
+- **Scan task frontmatter first:** for an overview of the tasks, agents
+  print every task's frontmatter (the command is in the `task-files` skill)
+  and read a task's body only when they need its details. The dashboard
+  doesn't show the v4 fields yet.
 - **State-as-logs:** agents write unique files rather than sharing one state
   file, so there are no merge conflicts; history lives in git commits.
 - **Latest snapshot:** if the same task file exists in several worktrees, the
@@ -40,7 +50,7 @@ them):
   v1/v2 copies, which all share the migration constant) go to the worktree
   path that sorts first. File modification times aren't read at all: a new
   worktree's checkout gives every file a fresh one, while `updatedAt`
-  travels through git with the content. Any real v3 edit is later than the
+  travels through git with the content. Any real v3+ edit is later than the
   constant, so an upgraded copy beats a stale v2 checkout. Implemented in the
   web (`web/src/projectSelectors.ts`, `selectProjectTasks`).
 - **Relay model:** one agent per task. The next agent creates a worktree from

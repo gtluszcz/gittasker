@@ -10,6 +10,13 @@ export type TaskContentDto = {
   // versions before 3 don't record it and get the fixed time version 3 was
   // introduced (`VERSION_3_INTRODUCED_AT` in `filesystem/src/content.ts`).
   updatedAt: string
+  // For agents: what came out of the task, the packages it touches,
+  // connected task ids and its PR number. Files from format versions before
+  // 4 have an empty summary, empty lists and no PR.
+  summary: string
+  areas: string[]
+  related: string[]
+  pr: number | null
   description: string
 }
 

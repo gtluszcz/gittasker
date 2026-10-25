@@ -15,6 +15,23 @@ live. Follow these rules exactly so every agent's tasks look the same.
 tasks, branches and git history refer to it. Ids are never reused either. If
 an id looks wrong, tell your manager; don't fix it yourself.
 
+## Scanning tasks: frontmatter first
+
+The frontmatter is written so that an agent can work from it alone: it says
+what each task is, where it stands, what came out of it, which packages it
+touched, which tasks it's connected to and its PR. **When you need an
+overview of the tasks** (what exists, what's open, what touched a package,
+what a task led to), print every task's frontmatter and work from that:
+
+```bash
+for f in tasks/*.md; do echo "# ${f#tasks/}"; awk 'NR==1{next} /^---/{exit} {print}' "$f"; done
+```
+
+Read a task's body (its definition and report) only when you need its
+details: you're working on it, writing a task that builds on it, or the
+summary doesn't answer the question. That's why the summary and the other
+fields must stay accurate.
+
 ## Ids and filenames
 
 A task lives at `tasks/<id>.md`, and its id is the filename without `.md`.
@@ -31,14 +48,20 @@ Never make up an id by hand or derive it from the title.
 ## File format
 
 A task file is Markdown with YAML frontmatter. The current format version is
-**3**; always write it for new tasks.
+**4**; always write it for new tasks.
 
 ```markdown
 ---
 title: Short imperative summary of the task
-version: 3
+version: 4
 status: to_do
 updatedAt: 2026-10-25T10:42:07.123Z
+summary: >-
+  One or two sentences: what the task is for while it's open, what came out
+  of it once it's finished.
+areas: [web, server]
+related: [jBf6xnMJ9tkm9W09dcyTI]
+pr: 16
 ---
 
 The task definition: what to do, relevant context, and when it is done.
@@ -50,7 +73,8 @@ The task definition: what to do, relevant context, and when it is done.
 
 - `title`: one line, imperative ("Parse task files in filesystem").
 - `version`: the task file format version, not a revision counter. Don't bump
-  it when you edit the task (the one exception: v2 → v3, below).
+  it when you edit the task (the one exception: upgrading v2 or v3 to v4,
+  below).
 - `status`: where the task stands. Required since version 2; it must be one of:
   - `backlog`: not planned yet.
   - `to_do`: ready to be picked up.
@@ -63,7 +87,8 @@ The task definition: what to do, relevant context, and when it is done.
   cancelled, say so under Open questions and ask your manager. Whoever
   cancels a task (the user, or the orchestrator on the user's say-so) sets
   `status: cancelled` and adds a short `## Report` saying why and, if it was
-  replaced, which task replaces it.
+  replaced, which task replaces it; the `summary` says why too, and the
+  replacement goes in `related`.
 - `updatedAt`: when the file was last edited. Required in version 3. **Set
   it to the current time on every edit** of the file (creation, status,
   definition or report), whoever makes the edit. Get the value with:
@@ -78,13 +103,35 @@ The task definition: what to do, relevant context, and when it is done.
   `updatedAt` to pick the newest copy of a task across worktrees, so a stale
   `updatedAt` can make an old copy win.
 
-**Upgrade a version 2 task to version 3 when you edit it** (the user's
-decision). In the same edit, change `version: 2` to `version: 3` and add
-`updatedAt` with the current time. This is the only upgrade allowed:
-otherwise **never upgrade an existing task file's version**. A version 1
-task (no `status`) stays version 1 and has no status or `updatedAt` to
-update; the dashboard shows it as `finished`. Any later version change needs
-the user.
+- `summary`: required since version 4. One or two sentences for an agent
+  scanning the tasks (above), specific enough to act on: name files,
+  commands and decisions, not "improved the UI". While the task is open it
+  states the goal; once it's `finished` it states what came out of it, and
+  once it's `cancelled`, why. **Keep it current**, like the report: rewrite
+  it when the work changes direction and when you finish. Always write it as
+  a folded block (`summary: >-`, then the text on the next lines, indented
+  two spaces), so colons, quotes and backticks in it can't break the YAML.
+- `areas`: optional (version 4); the packages the task changes, as a list:
+  `filesystem`, `server`, `web`, `app`, and `repo` for work outside the
+  packages (skills, root config, GitHub). Keeping `AGENTS.md` up to date
+  alone doesn't count as `repo`. Update it if the work turns out to touch
+  other packages.
+- `related`: optional (version 4); ids of connected tasks, as a list: the
+  task this one follows up on, replaces or is replaced by, or depends on.
+  The summary or the definition says how they're connected. List only
+  existing ids.
+- `pr`: optional (version 4); the number of the task's GitHub pull request,
+  e.g. `pr: 16`. Leave it out until a PR exists.
+
+**Upgrade a version 2 or 3 task to version 4 when you edit it.** In the same
+edit, set `version: 4`, add `updatedAt` with the current time (a v2 file has
+none), and add `summary`, `areas`, `related` and `pr` from the task's
+definition and report. This is the only upgrade allowed: otherwise **never
+upgrade an existing task file's version**. A version 1 task (no `status`)
+stays version 1 and has no status or `updatedAt` to update; the dashboard
+shows it as `finished`. Any other version change needs the user. (All tasks
+in this repo were upgraded to version 4 when it was introduced, so old
+versions only turn up in old branches.)
 
 **Never add a new format version on your own.** A new version is needed only
 when a feature has to store something task files don't hold yet, and that is a
@@ -112,10 +159,13 @@ agent that started you) gave you.
   Open questions and tell your manager.
 - **Keep the status current**, like the report: set `status: in_progress`
   when you start and `status: finished` when the work is done. If your task
-  is version 2, upgrade it to version 3 in that first edit (above). A
+  is version 2 or 3, upgrade it to version 4 in that first edit (above). A
   version 1 task has no status; leave its frontmatter alone.
-- **Set `updatedAt` on every edit** of a version 3 task file, report updates
-  included, with the command above.
+- **Keep the frontmatter accurate**: when you finish, rewrite `summary` to
+  say what came out of the task, and check `areas` and `related`. When you
+  open a PR, add its number as `pr` and push that commit too.
+- **Set `updatedAt` on every edit** of a version 3 or 4 task file, report
+  updates included, with the command above.
 - **Keep the report current while you work**, not only at the end. Update it
   after each meaningful step (a finding, a decision, a finished piece of
   work), so the dashboard shows real progress and the next agent can pick up
@@ -166,8 +216,9 @@ report and tell your manager instead.
 When you are allowed:
 
 1. Generate a fresh id with the command above.
-2. Write `tasks/<id>.md` with the version 3 frontmatter (`updatedAt` set to
-   the current time) and a definition
+2. Write `tasks/<id>.md` with the version 4 frontmatter (`updatedAt` set to
+   the current time, `summary` stating the goal, and `areas` and `related`
+   as far as you know them) and a definition
    clear enough for an agent with no context. Set `status` to `backlog` or
    `to_do`, as your manager told you. Leave out `## Report`; the agent who takes
    the task writes it.
