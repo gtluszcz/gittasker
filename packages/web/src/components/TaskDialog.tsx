@@ -12,6 +12,9 @@ type TaskDialogProps = {
   task: ParsedProjectTask | undefined
   // The board's tasks by id, for the related tasks' titles
   tasksById: ReadonlyMap<string, ParsedProjectTask>
+  // The project's page on GitHub, for the PR link (`null`: the PR number is
+  // plain text)
+  githubUrl: string | null
   // A related task was clicked: show it instead
   onShow: (taskId: string) => void
   // The dialog closed (the X, a click outside, Escape, or no task)
@@ -26,6 +29,7 @@ type TaskDialogProps = {
 export function TaskDialog({
   task,
   tasksById,
+  githubUrl,
   onShow,
   onClose,
 }: TaskDialogProps) {
@@ -79,7 +83,12 @@ export function TaskDialog({
             <TaskMain task={task} titleRef={title} />
           </div>
           <aside className="shrink-0 border-t border-separator bg-grouped px-6 pt-7 pb-8 md:w-80 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l">
-            <TaskFields task={task} tasksById={tasksById} onShow={onShow} />
+            <TaskFields
+              task={task}
+              tasksById={tasksById}
+              githubUrl={githubUrl}
+              onShow={onShow}
+            />
           </aside>
         </div>
       )}
@@ -136,10 +145,12 @@ function TaskMain({
 function TaskFields({
   task,
   tasksById,
+  githubUrl,
   onShow,
 }: {
   task: ParsedProjectTask
   tasksById: ReadonlyMap<string, ParsedProjectTask>
+  githubUrl: string | null
   onShow: (taskId: string) => void
 }) {
   const { content } = task
@@ -200,7 +211,11 @@ function TaskFields({
           </ul>
         </Field>
       )}
-      {content.pr !== null && <Field label="PR">#{content.pr}</Field>}
+      {content.pr !== null && (
+        <Field label="PR">
+          <PullRequest number={content.pr} githubUrl={githubUrl} />
+        </Field>
+      )}
       <Field label="Format version">{content.version}</Field>
     </dl>
   )
@@ -249,6 +264,38 @@ function RelatedTask({
       </span>
       {idLine}
     </button>
+  )
+}
+
+// A PR number, `#16`: a link to the pull request when the project is on
+// GitHub, otherwise plain text. Like the links in task bodies (`Markdown`),
+// it opens through `window.native.openExternal` (the system browser in
+// Electron, a new tab in a browser); the `href` stays, so hover shows the
+// URL and the link works with the keyboard and screen readers.
+function PullRequest({
+  number,
+  githubUrl,
+}: {
+  number: number
+  githubUrl: string | null
+}) {
+  if (githubUrl === null) return <>#{number}</>
+  const href = `${githubUrl}/pull/${String(number)}`
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(event) => {
+        event.preventDefault()
+        window.native.openExternal(href).catch((error: unknown) => {
+          console.error(error)
+        })
+      }}
+      className="rounded text-system-blue hover:underline focus-visible:outline-2 focus-visible:outline-system-blue"
+    >
+      #{number}
+    </a>
   )
 }
 

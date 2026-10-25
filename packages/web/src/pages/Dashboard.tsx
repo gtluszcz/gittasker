@@ -91,6 +91,7 @@ export function Dashboard() {
       <TaskDialog
         task={openTask && tasksById.get(openTask.id)}
         tasksById={tasksById}
+        githubUrl={project.githubUrl}
         onShow={(id) => {
           setOpenTask((current) => current && { ...current, id })
         }}
