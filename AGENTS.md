@@ -169,7 +169,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   `TASK_STATUSES` order, newest first, plus the unparsable files). The
   dashboard is **one kanban board for the whole project**, never split by
   worktree: five status columns (all shown, with counts; the board scrolls
-  sideways when narrow), wide rounded cards with the title, the id and the
+  sideways when narrow; an empty column collapses to a sideways strip, and its chevron overrides that by hand, kept in the board's React state and never saved), wide rounded cards with the title, the id and the
   worktree's folder name, and broken task files as error cards in a strip
   above the board. **Theme:** Apple's system colors as Tailwind v4 tokens in
   `web/src/index.css` (`@theme`, light values; the dark values override the

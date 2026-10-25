@@ -1,7 +1,7 @@
 ---
 title: Collapse kanban columns
 version: 2
-status: backlog
+status: finished
 ---
 
 Make the board's status columns collapsible
@@ -83,3 +83,86 @@ Done when:
 - It looks right in light and dark, in the browser and in Electron.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. Empty status columns collapse to narrow strips with sideways titles
+and expand again live when a task arrives. A chevron next to each column's
+name overrides that by hand until the page is reloaded. Collapsing and
+expanding animate with plain CSS transitions, and nothing animates under
+`prefers-reduced-motion`.
+
+### What was done
+
+- `packages/web/src/pages/Dashboard.tsx`: the columns moved into a `Board`
+  component, keyed by `project.id` so another project starts automatic. It
+  keeps `collapsedByHand: Partial<Record<TaskStatusDto, boolean>>` in
+  `useState`; a column is `collapsedByHand[status] ?? tasks.length === 0`.
+  A new `Column` renders both layouts: the full column (header with dot,
+  name, chevron `<button aria-label="Collapse X" aria-expanded="true">`,
+  count; cards) and, on top of it, the strip (chevron `<button
+  aria-label="Expand X" aria-expanded="false">`, dot, title in
+  `writing-mode: vertical-rl`, count). The hidden layer is `inert`, and the
+  strip also gets `pointer-events-none` while hidden. After a chevron click,
+  focus moves to the other layer's chevron, so keyboard users keep their
+  place.
+- `packages/web/src/index.css`: a separate commented block at the end
+  (`.board-column`, `-body`, `-strip`, plus the reduced-motion override).
+- `AGENTS.md`: one line in the `web` note.
+- I didn't touch the board header or `router.ts`.
+
+### Key findings
+
+- I checked this in headless Chrome over CDP (standalone server on 3200,
+  temporary `DATA_DIR`, throwaway repo), in light and dark:
+  - Backlog and Cancelled (empty) start as 44px strips.
+  - Moving a task's `status` to `cancelled` expanded Cancelled live, and
+    moving it back collapsed it.
+  - Hand-expanded empty Backlog stayed expanded after it got a task and
+    emptied again. Hand-collapsed Finished stayed collapsed when a task
+    arrived, and its strip count went to 4.
+  - Everything was automatic again after a reload.
+  - Focus moved to the other chevron after each click.
+  - With emulated `prefers-reduced-motion: reduce`, the transition durations
+    are `0s` and the column is 44px wide 30ms after the click.
+- Electron (`SERVER_PORT=3201`, temporary `--user-data-dir`) behaves and
+  looks the same.
+
+### Decisions
+
+- **The override rules are as given:** auto, or set by hand to the opposite
+  of what is shown. A hand setting sticks until reload or until you leave
+  the project. If you click a column back to what the automatic state would
+  be, it's still marked as set by hand. This is simpler, and you can't see
+  the difference until tasks arrive or leave.
+- **The transition** (`index.css`) works like this:
+  - The section animates `width`, `min-width` and `flex-grow` over 250ms
+    `ease-in-out`, between `w-11 min-w-11 grow-0` (44px) and
+    `w-64 min-w-64 grow`.
+  - Collapsing: the full column fades out in 100ms, then the width shrinks
+    (100ms delay), then the strip fades in (300ms delay).
+  - Expanding: the strip fades out in 100ms while the width grows, then the
+    full column fades in (250ms delay).
+  - So the title never turns while it's visible: the two layouts
+    cross-fade, and each is only visible at its own width.
+  - The full column's content has `min-w-64` inside an `overflow-hidden`
+    section, so its cards are clipped rather than reflowed, and they're
+    transparent during the width change anyway.
+  - When collapsed, the hidden full column is `absolute`, so a
+    hand-collapsed full column doesn't keep the board tall.
+- **The freed space goes to the other columns** (they keep `flex-grow`), so
+  their cards widen or narrow with the animation. The task allowed either
+  option; the animating column's own cards never reflow visibly.
+- The strip is 44px, a `rounded-xl bg-grouped-secondary` card as tall as the
+  board. The title reads top to bottom (`vertical-rl`, not rotated).
+- The chevron sits right after the column's name and points left on the
+  expanded header and right on the strip.
+- The CSS block is unlayered, so it beats Tailwind utilities. It only sets
+  `transition`/`opacity`, which no utility on these elements sets.
+
+### Follow-ups
+
+- The `AGENTS.md` line is one long line, to keep conflicts with the theme
+  task small. It could be rewrapped to 80 columns after both merge.
