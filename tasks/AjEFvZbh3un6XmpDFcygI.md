@@ -1,8 +1,8 @@
 ---
 title: Show cancelled tasks' titles like any other
 version: 4
-status: backlog
-updatedAt: 2026-10-25T13:04:41.948Z
+status: in_progress
+updatedAt: 2026-10-25T14:15:25.616Z
 summary: >-
   Drop the muted, struck-through title of cancelled tasks
   (`text-label-tertiary line-through`) from the board's `TaskCard` in
@@ -51,3 +51,35 @@ Done when:
 - No `line-through` is left for cancelled tasks in `packages/web/src`.
 - `yarn lint`, `yarn test` and the web's type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Cancelled tasks' titles are no longer muted or struck through: the board's
+cards and the task dialog draw them like any other task. Checks pass; a PR
+is next.
+
+### What was done
+
+- `packages/web/src/pages/Dashboard.tsx`, `TaskCard`: the title is always
+  `text-label` (both layouts share `TaskCard`); removed the `cancelled`
+  variable and its comment.
+- `packages/web/src/components/TaskDialog.tsx`: `TaskMain`'s title is
+  always `text-label`, and `RelatedTask`'s title always `text-system-blue`;
+  removed both `cancelled` variables and the comment.
+- `AGENTS.md`: no mention of muted or struck-through cancelled tasks, so
+  unchanged.
+
+### Key findings
+
+- No `line-through` is left anywhere in `packages/web/src`.
+- A fresh worktree needs `yarn install` before `yarn lint` / `yarn test`
+  (Yarn's node_modules state file is per checkout).
+
+### Decisions
+
+- Followed the definition's default for the dialog (match the card).
+- Checks run: `yarn lint`, `yarn test --force`, and
+  `npx tsc -p tsconfig.app.json --noEmit` in `packages/web`, all passing.
+  No dev server was started.

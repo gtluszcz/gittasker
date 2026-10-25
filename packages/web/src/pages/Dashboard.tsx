@@ -490,9 +490,6 @@ function TaskCard({
   task: ParsedProjectTask
   onOpen: (taskId: string) => void
 }) {
-  // Cancelled tasks won't be done: muted and struck through so they don't
-  // read as active work
-  const cancelled = task.content.status === 'cancelled'
   return (
     <li>
       <button
@@ -503,9 +500,7 @@ function TaskCard({
         }}
         className="relative block w-full rounded-xl bg-grouped-secondary px-4 py-3 text-left before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:before:bg-fill-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue active:before:bg-fill"
       >
-        <span
-          className={`block text-[15px] leading-snug ${cancelled ? 'text-label-tertiary line-through' : 'text-label'}`}
-        >
+        <span className="block text-[15px] leading-snug text-label">
           {task.content.title}
         </span>
         <TaskMeta task={task} />
