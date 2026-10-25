@@ -77,7 +77,10 @@ void app.whenReady().then(async () => {
   try {
     serverPort = await forkServer({
       port: Number(process.env['SERVER_PORT'] ?? 3000),
-      webRoot: join(__dirname, '../../web/dist/electron'),
+      // Packaged, electron-builder copies the web build to `Resources/web`.
+      webRoot: app.isPackaged
+        ? join(process.resourcesPath, 'web')
+        : join(__dirname, '../../web/dist/electron'),
       dataDir: app.getPath('userData'),
     })
   } catch (error) {

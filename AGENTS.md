@@ -263,12 +263,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   `dist/preload.electron.cjs`, bundled by esbuild next to `main.cjs`, which
   provides `window.native`. Everything else the web needs goes over the
   websocket or HTTP.
+- **Packaging (`package` script):** electron-builder, configured in the
+  `build` field of `packages/app/package.json`. Minimal: macOS `dmg` only,
+  ad-hoc signed (`identity: "-"`, hardened runtime off, no notarization).
+  The app contains only the three `dist/*.cjs` bundles (no
+  `node_modules`, so the workspace packages are `devDependencies`); the web
+  build is copied to `Resources/web`, which `main.ts` uses as `webRoot` when
+  `app.isPackaged`. The icon is `build/icon.png` (electron-builder's default
+  path), rendered from `build/icon.svg`: re-render it after editing the SVG
+  (ImageMagick's SVG renderer drops the gradient; a browser render keeps
+  the transparent corners). `electron` is pinned to an exact version because
+  electron-builder can't read a range. The packaged app also uses port 3000
+  (`SERVER_PORT`), so it can't run alongside a dev server on that port.
 
 ## Running
 
 ```bash
 yarn workspace @monorepo/app dev          # Electron + Vite HMR + main rebuild/restart
 yarn workspace @monorepo/app start        # production-like build, then Electron
+yarn workspace @monorepo/app package      # build, then a macOS .dmg in packages/app/release
 yarn workspace @monorepo/server dev       # server alone (tsx watch), serves web/dist/browser
 yarn workspace @monorepo/web dev:browser  # web with HMR in a browser, needs the server
 yarn workspace @monorepo/web build:browser   # → web/dist/browser

@@ -7,5 +7,5 @@
       "@monorepo/app/*": ["./*"]
     }
   },
-  "exclude": ["coverage", "dist"]
+  "exclude": ["coverage", "dist", "release"]
 }

@@ -9,6 +9,7 @@ export default defineConfig(
   globalIgnores(['**/coverage/'], 'Ignore vitest coverage directory'),
   globalIgnores(['**/dist/'], 'Ignore built distribution files'),
   globalIgnores(['.claude/worktrees/'], 'Ignore agent worktrees'),
+  globalIgnores(['packages/app/release/'], 'Ignore packaged Electron app'),
 
   {
     files: ['**/*.ts', '**/*.tsx'],
