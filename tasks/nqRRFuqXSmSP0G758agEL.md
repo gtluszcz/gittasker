@@ -1,8 +1,8 @@
 ---
 title: Open links in the system browser with window.native.openExternal
 version: 4
-status: in_progress
-updatedAt: 2026-10-25T14:15:50.852Z
+status: finished
+updatedAt: 2026-10-25T14:16:29.326Z
 summary: >-
   `window.native.openExternal(url)` added: Electron opens `http:`/`https:`/
   `mailto:` URLs in the system's default browser (`shell.openExternal` over
@@ -12,6 +12,7 @@ summary: >-
   `setWindowOpenHandler` denies new app windows.
 areas: [web, app]
 related: [Co5BnM6xPicm38k8BWrO0, DjMmzB1LTir1i0YTRgKee]
+pr: 19
 ---
 
 Links in a task body, shown in the task dialog (task
