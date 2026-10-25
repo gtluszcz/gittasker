@@ -1,7 +1,8 @@
 ---
 title: Add updatedAt to task files and use it for the latest copy
-version: 2
-status: backlog
+version: 3
+status: finished
+updatedAt: 2026-10-25T09:55:38.803Z
 ---
 
 Add a new frontmatter field, `updatedAt`, that whoever edits a task file
@@ -92,3 +93,64 @@ Done when:
   every edit, and to upgrade a v2 task to v3 when they edit it.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. Task file format version 3 adds a required `updatedAt` (exactly
+`new Date().toISOString()`), and the board picks the latest copy of a task
+by `updatedAt`, falling back to the file's mtime. The `task-files` skill
+tells agents to write v3, to set `updatedAt` on every edit, and to upgrade
+v2 tasks to v3 when they edit them. This file was upgraded to v3 that way.
+
+### What was done
+
+- `packages/filesystem/src/content.ts`: `ContentV3` (v2 + `updatedAt:
+  string | null`), `parseV3` (a missing value fails with "Missing
+  updatedAt"; anything that isn't a string whose `new Date(s).toISOString()`
+  gives back the same string fails with "Invalid updatedAt: … (expected e.g.
+  2026-10-25T10:42:07.123Z)"), `migrateV2` (`updatedAt: null`), added to
+  `Versions`, `PARSERS` and `MIGRATIONS`.
+- `packages/filesystem/src/content.vi.test.ts`, `task.vi.test.ts` and
+  `packages/web/src/projectStore.vi.test.ts`: existing tests updated for v3
+  as the latest version (the first parse test now uses a v3 file; v1/v2
+  expect `updatedAt: null`; "unknown version" uses 4). No new test cases.
+- `packages/server/src/messages.ts`: `TaskContentDto.updatedAt: string |
+  null`. No server code changes (`serializeTask` passes the content through).
+- `packages/web/src/projectSelectors.ts`: `taskUpdatedAt(task)` (the
+  `updatedAt` in ms if the copy parsed and has one, otherwise
+  `lastModified`), used both to pick the winning copy and to sort the tasks.
+- `AGENTS.md`: format versions bullet (v3, `updatedAt`, the v2 → v3 upgrade
+  rule) and the Latest snapshot bullet.
+- `.claude/skills/task-files/SKILL.md`: v3 example, `updatedAt` field with
+  the `node -e` command, "set it on every edit", the v2 → v3 upgrade on edit
+  (the only allowed upgrade; v1 stays v1), new tasks written as v3.
+
+### Key findings
+
+- `yaml` (YAML 1.2 core schema) parses an unquoted
+  `2026-10-25T09:51:07.325Z` as a string, so no quoting is needed.
+- Live check (throwaway repo with two worktrees in
+  `scratchpad/updatedat/`, standalone server on port 3300, temp
+  `DATA_DIR`, headless Chrome): `shared.md` with `updatedAt` 08:00 /
+  `to_do` in the main checkout (touched last, so the newest mtime) and
+  09:00 / `in_progress` in `wt2`. The board showed the `wt2` copy under
+  In progress. A v2 task showed in Backlog; v3 files without `updatedAt`,
+  or with `2026-10-25 10:00`, showed as unreadable with the errors above.
+- The worktree had no `node_modules`, so Vitest resolved `@monorepo/*`
+  through the main checkout's packages until `yarn install` ran here.
+
+### Decisions
+
+- The sort within columns also uses `taskUpdatedAt`, so "newest first"
+  matches the copy choice.
+- `taskUpdatedAt` guards against an unparsable `updatedAt` even though the
+  parser already rejects one, since the DTO is just a string.
+
+### Follow-ups
+
+- Enforce `updatedAt` on task-file edits (hook or lint): out of scope.
+- Show the time on the board cards: out of scope.
+- Content tests for v3 errors (missing/invalid `updatedAt`) and selector
+  tests: skipped per "no new tests".

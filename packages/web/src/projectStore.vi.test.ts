@@ -40,7 +40,13 @@ function task(id: string, title = id): TaskDto {
     path: `tasks/${id}.md`,
     content: {
       ok: true,
-      value: { title, version: 2, status: 'to_do', description: '' },
+      value: {
+        title,
+        version: 3,
+        status: 'to_do',
+        updatedAt: null,
+        description: '',
+      },
     },
     lastModified: 0,
   }

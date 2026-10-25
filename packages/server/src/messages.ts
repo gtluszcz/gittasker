@@ -6,6 +6,9 @@ export type TaskContentDto = {
   title: string
   version: number
   status: TaskStatusDto
+  // When the file was last edited (ISO 8601, UTC); `null` for files from
+  // format versions before 3, which don't record it
+  updatedAt: string | null
   description: string
 }
 

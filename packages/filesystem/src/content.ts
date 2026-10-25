@@ -40,13 +40,27 @@ export type ContentV2 = ContentVersion<{
   description: string
 }>
 
+// Format version 3: adds when the file was last edited, so the latest copy
+// of a task can be told apart from a fresh checkout of an old one.
+export type ContentV3 = ContentVersion<{
+  version: 3
+  title: string
+  status: Status
+  // When the file was last edited, as `new Date().toISOString()` gives it
+  // (UTC, milliseconds, `Z`). Written by whoever edits the file. `null` for
+  // tasks migrated from older versions, which didn't record it.
+  updatedAt: string | null
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
 // Only the user decides to change the format. Changes go in a new version;
 // the one exception so far is `cancelled`, added to version 2's `STATUSES` by
 // the user's one-off decision.
-export type Versions = [ContentV1, ContentV2]
+export type Versions = [ContentV1, ContentV2, ContentV3]
 
 // A task file in the latest format version, parsed.
 export type Content = Latest<Versions>
@@ -105,6 +119,17 @@ export function parseV2(raw: RawContent): ContentV2 | Error {
   return { version: 2, title, status, description: raw.body.trim() }
 }
 
+export function parseV3(raw: RawContent): ContentV3 | Error {
+  const title = parseTitle(raw.frontmatter['title'])
+  if (title instanceof Error) return title
+  const status = parseStatus(raw.frontmatter['status'])
+  if (status instanceof Error) return status
+  const updatedAt = parseUpdatedAt(raw.frontmatter['updatedAt'])
+  if (updatedAt instanceof Error) return updatedAt
+
+  return { version: 3, title, status, updatedAt, description: raw.body.trim() }
+}
+
 // Version 1 had no status. Tasks written before version 2 are treated as done.
 export function migrateV1(content: ContentV1): ContentV2 {
   return {
@@ -115,8 +140,20 @@ export function migrateV1(content: ContentV1): ContentV2 {
   }
 }
 
-export const PARSERS: Parsers<Versions> = [parseV1, parseV2]
-export const MIGRATIONS: Migrations<Versions> = [migrateV1]
+// Version 2 didn't record when the file was edited. No time is made up, so
+// the migration stays pure.
+export function migrateV2(content: ContentV2): ContentV3 {
+  return {
+    version: 3,
+    title: content.title,
+    status: content.status,
+    updatedAt: null,
+    description: content.description,
+  }
+}
+
+export const PARSERS: Parsers<Versions> = [parseV1, parseV2, parseV3]
+export const MIGRATIONS: Migrations<Versions> = [migrateV1, migrateV2]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
   migrations: MIGRATIONS,
@@ -228,6 +265,25 @@ function parseStatus(status: unknown): Status | Error {
     return new Error(`Invalid status: ${JSON.stringify(status)}`)
   }
   return status
+}
+
+// Required in version 3: exactly what `new Date().toISOString()` gives, so
+// the text and the time it stands for can't disagree.
+function parseUpdatedAt(updatedAt: unknown): string | Error {
+  if (updatedAt === undefined || updatedAt === null) {
+    return new Error('Missing updatedAt')
+  }
+  if (typeof updatedAt !== 'string' || !isIsoTime(updatedAt)) {
+    return new Error(
+      `Invalid updatedAt: ${JSON.stringify(updatedAt)} (expected e.g. 2026-10-25T10:42:07.123Z)`
+    )
+  }
+  return updatedAt
+}
+
+function isIsoTime(text: string): boolean {
+  const time = new Date(text)
+  return !Number.isNaN(time.getTime()) && time.toISOString() === text
 }
 
 function isStatus(value: unknown): value is Status {
