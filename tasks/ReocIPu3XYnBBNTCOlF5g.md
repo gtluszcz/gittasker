@@ -2,15 +2,18 @@
 title: Link the task dialog's PR row to the pull request on GitHub
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-10-25T16:24:49.555Z
+status: finished
+updatedAt: 2026-10-25T16:25:35.478Z
 summary: >-
-  Make the task dialog's PR row (`#16`) a link to the pull request on
-  GitHub, opened with `window.native.openExternal`. The web doesn't know
-  the repo's GitHub URL yet, so the server has to send it, derived from
-  the `origin` remote.
+  The task dialog's PR row links to `<githubUrl>/pull/<pr>` through
+  `window.native.openExternal` (plain text without a GitHub `origin`).
+  The snapshot's `ProjectDto` has a new `githubUrl: string | null`, from
+  `projectGithubUrl` (`server/src/projectInfo.ts`, the `origin` remote)
+  and the reusable, tested `githubUrl(remote)` in `server/src/githubUrl.ts`
+  (no Node imports; github.com only).
 areas: [server, web]
 related: [nqRRFuqXSmSP0G758agEL, Co5BnM6xPicm38k8BWrO0]
+pr: 22
 ---
 
 A follow-up of task `nqRRFuqXSmSP0G758agEL`, which added
