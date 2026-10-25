@@ -32,12 +32,9 @@ task's body only when you need its details. Don't guess what exists.
 - **Status of a new task:** `backlog` unless the user says otherwise. When
   the user asks you to do the work now and you'll do it yourself, create it
   as `to_do` and take it at once (`working-on-tasks`).
-- **The definition** is for an agent with no context: the goal, why, the
-  relevant files, the constraints, what's out of scope, and a "Done when"
-  list that can be checked. Write down the user's decisions, in their words
-  where it matters, so nobody has to guess, and mark choices you made
-  yourself as yours. The `summary` states the goal; `areas` and `related`
-  as far as you know them.
+- **The definition** is for an agent with no context. Write every new
+  task's definition with the template below. The `summary` states the
+  goal; `areas` and `related` as far as you know them.
 - **The type** (`task-files`): `feature` when the task adds or changes what
   the product does, `fix` when it corrects something that's wrong, `chore`
   when it changes only tooling, docs, dependencies, agent skills or the
@@ -45,6 +42,56 @@ task's body only when you need its details. Don't guess what exists.
   one, pick the kind of its main change.
 - **Check it with the user** when you've made choices they may want to
   change: list them briefly after writing the task.
+
+## The definition
+
+Definition template (leave out sections that would be empty, except Goal
+and Done when):
+
+```markdown
+## Definition
+
+### Goal
+
+What the task achieves and why, in a few sentences.
+
+### Context
+
+- What an agent with no context needs: the relevant files, earlier tasks
+  (by id), how things work today, constraints.
+
+### User's decisions
+
+- What the user decided, in their words where it matters, so nobody has
+  to guess.
+
+### What to do
+
+1. The steps or parts of the work, with file paths. Mark choices you made
+   yourself as yours ("my default"), so the user can change them.
+
+### Out of scope
+
+- What not to do, and follow-ups this task leaves for later.
+
+### Docs
+
+- Which docs to update.
+
+### Done when
+
+- Conditions that can be checked, including the project's checks.
+```
+
+Done when is a plain list, not checkboxes: nobody ticks them, since the
+definition isn't edited once work starts. Sections are `###` headings
+under `## Definition`; never use `## Report` in the definition, since
+everything after it belongs to the report.
+
+The template is a convention of these skills, not part of the file format:
+gittasker's parser reads the body as free text and doesn't check its
+headings, so older tasks with definitions laid out differently stay valid
+and are left as they are.
 
 ## Keeping the list accurate
 

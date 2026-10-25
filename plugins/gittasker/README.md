@@ -8,7 +8,7 @@ gittasker dashboard.
 | :- | :- |
 | `gittasker:task-files` | The format: ids, frontmatter fields, reading (frontmatter first) and editing task files |
 | `gittasker:working-on-tasks` | The agent that owns a task: status, report, frontmatter, questions, committing |
-| `gittasker:managing-tasks` | Turning the user's requests into tasks, the backlog, follow-ups, cancelling |
+| `gittasker:managing-tasks` | Turning the user's requests into tasks, the definition template, the backlog, follow-ups, cancelling |
 | `gittasker:orchestrating-tasks` | Handing tasks to worker agents in worktrees, review and merge |
 
 A project where one agent works at a time needs the first three; the agent
