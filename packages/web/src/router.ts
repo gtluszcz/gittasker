@@ -15,11 +15,17 @@ import {
   projectStores,
 } from '@monorepo/web/src/projectStore'
 import type { ProjectStores } from '@monorepo/web/src/projectStore'
+import { projectsQuery, queryClient } from '@monorepo/web/src/projectsQuery'
+import type { QueryClient } from '@tanstack/react-query'
 
 // What every route gets from the router. The stores live outside React (and
 // outside the router) in one registry; `get` returns an id's existing store,
 // so loaders, which can run many times, open one connection per project.
-export type RouterContext = { projectStores: ProjectStores }
+// REST data (the stored projects) goes through TanStack Query's client.
+export type RouterContext = {
+  projectStores: ProjectStores
+  queryClient: QueryClient
+}
 
 // Pages live in `pages/`, not here: a file that exports only components keeps
 // React's hot reload, and this one doesn't.
@@ -31,6 +37,17 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 const welcomeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  // Starts loading the list (also on a hover preload, which is safe: it's
+  // REST only) without waiting, so the page shows its own loading and error
+  // states. `useQuery(projectsQuery)` in the page picks up the same fetch,
+  // and shows its error, so it's ignored here. `staleTime: 'static'` is what
+  // the deprecated `ensureQueryData` did: fetch only if there's no data yet
+  // (the page's `useQuery` refreshes stale data itself).
+  loader: ({ context }) => {
+    context.queryClient
+      .query({ ...projectsQuery, staleTime: 'static' })
+      .catch(() => undefined)
+  },
   component: Welcome,
 })
 
@@ -87,7 +104,7 @@ const routeTree = rootRoute.addChildren([welcomeRoute, projectRoute])
 // Created once per page, with real paths (browser history, the default)
 export const router = createRouter({
   routeTree,
-  context: { projectStores },
+  context: { projectStores, queryClient },
   defaultPreload: 'intent',
 })
 

@@ -116,8 +116,23 @@ filesystem ──▶ server ──(websocket)──▶ web
 - **`web`**: React + Tailwind + TanStack Router (code-based routes in
   `web/src/router.ts`, browser history; pages in `web/src/pages/`, kept apart
   so React hot reload works). Routes: `/` (welcome) and
-  `/projects/$projectId` (dashboard). **The welcome page is REST only:** it
-  lists `/api/projects` with `fetch` and opens no websocket. The websockets
+  `/projects/$projectId` (dashboard). **REST data goes through TanStack
+  Query:** `web/src/projectsQuery.ts` holds the page's one `QueryClient`
+  (module level, like the router), the shared query options
+  (`projectsQuery`: key + fetcher) and the `fetch` helpers, whose errors are
+  `ApiError` with the server's `ApiErrorDto.error` as the message.
+  `index.tsx` wraps the app in `QueryClientProvider`, and the router context
+  is `{ projectStores, queryClient }`. Loaders and components use the same
+  query options, so a fetch is never duplicated (`ensureQueryData` is
+  deprecated: use `queryClient.query({ ...options, staleTime: 'static' })`).
+  **The welcome page is REST only:** it opens no websocket, so hover
+  preloads of `/` are safe. Its loader starts the project list without
+  awaiting it, the page shows loading, error and empty states with
+  `useQuery(projectsQuery)`, and "Add project" calls
+  `window.native.pickFolder()`, then a mutation that `POST`s the path,
+  invalidates the list on success and shows the server's error next to the
+  button. A stored project has no name, so the list shows the path's last
+  segment (`projectName`). The websockets
   live outside React in `web/src/projectStore.ts`: one store per project id,
   each with its own socket to `/ws?project=<id>`, keeping a live copy of the
   project and worktrees and reconnecting every second, except after a
@@ -150,8 +165,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   `app/src/preload.electron.ts` exposes it with `contextBridge`; in a browser,
   `web/src/preload/browser.ts` assigns it (only the `browser` build loads it).
   The web never checks which host it runs in; it only uses `window.native`.
-  To add a function, add it to `Native` and implement it in both preloads
-  (Electron-only work goes through IPC from the preload to the main process).
+  It has `target` and `pickFolder()` (an absolute folder path, or `null` if
+  cancelled): Electron shows the native folder picker; the browser asks
+  with `window.prompt`, because `showDirectoryPicker()` never reveals an
+  absolute path. To add a function, add it to `Native` and implement it in
+  both preloads. Electron-only work goes over IPC: name the channel in
+  `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
+  the preload and answer with `ipcMain.handle(channel, …)` in `main.ts`, as
+  `pickFolder` does.
 - **`app`**: Electron, a thin wrapper: it starts the server and opens
   windows. The main process forks the server as a **utility process**
   (`utilityProcess.fork` of `dist/server.cjs`, in both `dev` and `start`),
