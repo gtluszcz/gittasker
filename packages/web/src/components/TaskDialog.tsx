@@ -107,15 +107,13 @@ function TaskMain({
   titleRef: RefObject<HTMLHeadingElement | null>
 }) {
   const { content } = task
-  // Muted and struck through when cancelled, like the card
-  const cancelled = content.status === 'cancelled'
   return (
     <>
       <h2
         ref={titleRef}
         id="task-dialog-title"
         tabIndex={-1}
-        className={`pr-10 text-2xl leading-tight font-bold tracking-tight outline-none ${cancelled ? 'text-label-tertiary line-through' : 'text-label'}`}
+        className="pr-10 text-2xl leading-tight font-bold tracking-tight text-label outline-none"
       >
         {content.title}
       </h2>
@@ -237,7 +235,6 @@ function RelatedTask({
   )
   if (task === undefined)
     return <span className="block px-2 py-1">{idLine}</span>
-  const cancelled = task.content.status === 'cancelled'
   return (
     <button
       type="button"
@@ -246,9 +243,7 @@ function RelatedTask({
       }}
       className="block w-full rounded-lg px-2 py-1 text-left hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
     >
-      <span
-        className={`block leading-snug ${cancelled ? 'text-label-tertiary line-through' : 'text-system-blue'}`}
-      >
+      <span className="block leading-snug text-system-blue">
         {task.content.title}
       </span>
       {idLine}

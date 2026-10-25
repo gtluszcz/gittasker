@@ -1,17 +1,16 @@
 ---
 title: Show cancelled tasks' titles like any other
 version: 4
-status: backlog
-updatedAt: 2026-10-25T13:04:41.948Z
+status: finished
+updatedAt: 2026-10-25T14:15:52.613Z
 summary: >-
-  Drop the muted, struck-through title of cancelled tasks
-  (`text-label-tertiary line-through`) from the board's `TaskCard` in
-  `web/src/pages/Dashboard.tsx`, and from the task dialog's title and
-  related tasks in `web/src/components/TaskDialog.tsx`, so cancelled tasks
-  look like every other task; the Cancelled column already says what they
-  are.
+  Cancelled tasks' titles are no longer muted and struck through: `TaskCard`
+  in `web/src/pages/Dashboard.tsx` and the dialog's title and related tasks
+  in `web/src/components/TaskDialog.tsx` draw them like any other task (PR
+  #18).
 areas: [web]
 related: [3gtcc1mAk0CMcBJRE05X8, Co5BnM6xPicm38k8BWrO0]
+pr: 18
 ---
 
 Cancelled tasks are drawn differently from the others: their title is muted
@@ -51,3 +50,35 @@ Done when:
 - No `line-through` is left for cancelled tasks in `packages/web/src`.
 - `yarn lint`, `yarn test` and the web's type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Cancelled tasks' titles are no longer muted or struck through: the board's
+cards and the task dialog draw them like any other task. Finished; PR #18
+(branch `plain-cancelled-titles`).
+
+### What was done
+
+- `packages/web/src/pages/Dashboard.tsx`, `TaskCard`: the title is always
+  `text-label` (both layouts share `TaskCard`); removed the `cancelled`
+  variable and its comment.
+- `packages/web/src/components/TaskDialog.tsx`: `TaskMain`'s title is
+  always `text-label`, and `RelatedTask`'s title always `text-system-blue`;
+  removed both `cancelled` variables and the comment.
+- `AGENTS.md`: no mention of muted or struck-through cancelled tasks, so
+  unchanged.
+
+### Key findings
+
+- No `line-through` is left anywhere in `packages/web/src`.
+- A fresh worktree needs `yarn install` before `yarn lint` / `yarn test`
+  (Yarn's node_modules state file is per checkout).
+
+### Decisions
+
+- Followed the definition's default for the dialog (match the card).
+- Checks run: `yarn lint`, `yarn test --force`, and
+  `npx tsc -p tsconfig.app.json --noEmit` in `packages/web`, all passing.
+  No dev server was started.
