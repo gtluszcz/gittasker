@@ -2,7 +2,7 @@
 title: Add updatedAt to task files and use it for the latest copy
 version: 3
 status: finished
-updatedAt: 2026-10-25T09:55:38.803Z
+updatedAt: 2026-10-25T09:56:19.983Z
 ---
 
 Add a new frontmatter field, `updatedAt`, that whoever edits a task file
@@ -122,7 +122,9 @@ v2 tasks to v3 when they edit them. This file was upgraded to v3 that way.
   `updatedAt` in ms if the copy parsed and has one, otherwise
   `lastModified`), used both to pick the winning copy and to sort the tasks.
 - `AGENTS.md`: format versions bullet (v3, `updatedAt`, the v2 → v3 upgrade
-  rule) and the Latest snapshot bullet.
+  rule) and the Latest snapshot bullet. After rebasing onto main (PR #13),
+  also rewrapped the collapse-columns sentence in the `web` note to 80
+  columns (the user's request; wording unchanged).
 - `.claude/skills/task-files/SKILL.md`: v3 example, `updatedAt` field with
   the `node -e` command, "set it on every edit", the v2 → v3 upgrade on edit
   (the only allowed upgrade; v1 stays v1), new tasks written as v3.
