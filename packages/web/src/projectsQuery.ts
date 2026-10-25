@@ -40,11 +40,28 @@ export function addProject(path: string): Promise<ProjectRecordDto> {
 // What to show for a project: the API has no name, so the path's last
 // segment.
 export function projectName(project: ProjectRecordDto): string {
-  const segments = project.path.split(/[\\/]/).filter((s) => s !== '')
-  return segments[segments.length - 1] ?? project.path
+  return folderName(project.path)
+}
+
+// A path's last segment (the path itself if it has none)
+export function folderName(path: string): string {
+  const segments = path.split(/[\\/]/).filter((s) => s !== '')
+  return segments[segments.length - 1] ?? path
+}
+
+// `DELETE /api/projects/:id`: removes the project from the stored list
+// only; nothing on disk changes.
+export async function removeProject(id: string): Promise<void> {
+  await send(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await send(url, init)
+  return (await response.json()) as T
+}
+
+// `fetch` that throws an `ApiError` unless the response is a success
+async function send(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init)
   if (!response.ok) {
     let message = `HTTP ${String(response.status)}`
@@ -56,5 +73,5 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, message)
   }
-  return (await response.json()) as T
+  return response
 }

@@ -28,8 +28,10 @@ them):
 - **State-as-logs:** agents write unique files rather than sharing one state
   file, so there are no merge conflicts; history lives in git commits.
 - **Latest snapshot:** if the same task file exists in several worktrees, the
-  dashboard shows the one with the **newest modification time**. (Not
-  implemented yet: the web currently lists tasks per worktree.)
+  dashboard shows the one with the **newest modification time**, always,
+  even when that copy can't be parsed and an older one can. Ties go to the
+  worktree path that sorts first. Implemented in the web
+  (`web/src/projectSelectors.ts`, `selectProjectTasks`).
 - **Relay model:** one agent per task. The next agent creates a worktree from
   the previous agent's branch and continues.
 
@@ -128,11 +130,15 @@ filesystem ──▶ server ──(websocket)──▶ web
   **The welcome page is REST only:** it opens no websocket, so hover
   preloads of `/` are safe. Its loader starts the project list without
   awaiting it, the page shows loading, error and empty states with
-  `useQuery(projectsQuery)`, and "Add project" calls
-  `window.native.pickFolder()`, then a mutation that `POST`s the path,
-  invalidates the list on success and shows the server's error next to the
-  button. A stored project has no name, so the list shows the path's last
-  segment (`projectName`). The websockets
+  `useQuery(projectsQuery)`, as one small centered inset grouped list (one
+  row per project, opening `/projects/<id>`). "Add project…" (the list's
+  last row) calls `window.native.pickFolder()`, then a mutation that
+  `POST`s the path, invalidates the list on success and shows the server's
+  error under the list. Each row's "Remove" button (a sibling of the row's
+  link, so it never opens the project) asks with `window.confirm`, then
+  `DELETE`s it (`removeProject`); that only changes the stored list,
+  nothing on disk. A stored project has no name, so the list shows the
+  path's last segment (`projectName`). The websockets
   live outside React in `web/src/projectStore.ts`: one store per project id,
   each with its own socket to `/ws?project=<id>`, keeping a live copy of the
   project and worktrees and reconnecting every second, except after a
@@ -151,8 +157,27 @@ filesystem ──▶ server ──(websocket)──▶ web
   open, so `pagehide` releases every store and a `pageshow` from that cache
   reruns the loaders (`router.invalidate()`). The route has
   `preload: false` (a hover preload would connect without entering the
-  route) and `gcTime: 0` (no cached loader data holding a released store). Components read live state with `useProject`
-  (`useSyncExternalStore` on the loader's store). The page is always served by the
+  route) and `gcTime: 0` (no cached loader data holding a released store).
+  Components read live state with `useProject` (`useSyncExternalStore` on
+  the loader's store) or derived state with `useProjectSelector(selector)`.
+  **Selectors** live in `web/src/projectSelectors.ts`, built with
+  `reselect`'s `createSelector` on `state.worktrees` (immutable, so the
+  result keeps its reference until the worktrees change; a selector passed
+  to `useProjectSelector` must be memoized like this, or React loops):
+  `selectProjectTasks` (each task once, the Latest snapshot rule, with the
+  worktree its copy came from) and `selectBoard` (one column per status in
+  `TASK_STATUSES` order, newest first, plus the unparsable files). The
+  dashboard is **one kanban board for the whole project**, never split by
+  worktree: five status columns (all shown, with counts; the board scrolls
+  sideways when narrow), wide rounded cards with the title, the id and the
+  worktree's folder name, and broken task files as error cards in a strip
+  above the board. **Theme:** Apple's system colors as Tailwind v4 tokens in
+  `web/src/index.css` (`@theme`, light values; a `prefers-color-scheme:
+  dark` block overrides the same variables): `grouped`,
+  `grouped-secondary` (cards, list rows), `label`, `label-secondary`,
+  `label-tertiary`, `separator`, `fill-tertiary`, `system-gray|blue|orange|
+  green|red`. Use these names (`bg-grouped`, `text-label-secondary`), never
+  raw colors; every page does. The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never
   give the web its server address any other way. The web is built per host:
