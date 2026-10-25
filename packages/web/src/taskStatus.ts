@@ -1,4 +1,4 @@
-import type { TaskStatusDto } from '@monorepo/server/src/messages'
+import type { TaskStatusDto, TaskTypeDto } from '@monorepo/server/src/messages'
 
 // How each status is shown, on the board's columns and in the task dialog
 export const statusLabel: Record<TaskStatusDto, string> = {
@@ -7,6 +7,13 @@ export const statusLabel: Record<TaskStatusDto, string> = {
   in_progress: 'In progress',
   finished: 'Finished',
   cancelled: 'Cancelled',
+}
+
+// How each task type is shown, in the task dialog
+export const typeLabel: Record<TaskTypeDto, string> = {
+  feature: 'Feature',
+  chore: 'Chore',
+  fix: 'Fix',
 }
 
 // Each status's accent, one of Apple's system colors

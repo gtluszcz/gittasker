@@ -25,8 +25,8 @@ Read the `task-files` skill first: it has the format, and the rules for
 - **Don't rewrite the definition.** If it's wrong or unclear, note it under
   Open questions and tell your manager.
 - **Keep the status current**: set `status: in_progress` when you start and
-  `status: finished` when the work is done. If your task is version 2 or 3,
-  upgrade it to version 4 in that first edit (`task-files`). A version 1
+  `status: finished` when the work is done. If your task is version 2, 3 or 4,
+  upgrade it to version 5 in that first edit (`task-files`). A version 1
   task has no status; leave its frontmatter alone.
 - **Keep the report current while you work**, not only at the end. Update
   it after each meaningful step (a finding, a decision, a finished piece of
@@ -34,7 +34,7 @@ Read the `task-files` skill first: it has the format, and the rules for
   up if you stop.
 - **Keep the frontmatter accurate**: rewrite `summary` when the work changes
   direction, and when you finish, so it says what came out of the task.
-  Check `areas` and `related` too. When you open a PR, add its number as
+  Check `type`, `areas` and `related` too. When you open a PR, add its number as
   `pr` and commit (and push) that too.
 - **Set `updatedAt` on every edit** of the file, report updates included.
 - **Continuing a relay:** if you took over from a previous agent, the report

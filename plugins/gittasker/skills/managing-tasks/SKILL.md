@@ -38,6 +38,11 @@ task's body only when you need its details. Don't guess what exists.
   where it matters, so nobody has to guess, and mark choices you made
   yourself as yours. The `summary` states the goal; `areas` and `related`
   as far as you know them.
+- **The type** (`task-files`): `feature` when the task adds or changes what
+  the product does, `fix` when it corrects something that's wrong, `chore`
+  when it changes only tooling, docs, dependencies, agent skills or the
+  repo. A request that mixes kinds is usually several tasks; if it stays
+  one, pick the kind of its main change.
 - **Check it with the user** when you've made choices they may want to
   change: list them briefly after writing the task.
 

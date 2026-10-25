@@ -17,6 +17,9 @@ export type TaskContentDto = {
   areas: string[]
   related: string[]
   pr: number | null
+  // What kind of work the task is. Files from format versions before 5 are
+  // features.
+  type: TaskTypeDto
   description: string
 }
 
@@ -27,6 +30,11 @@ export type TaskStatusDto =
   | 'in_progress'
   | 'finished'
   | 'cancelled'
+
+// What kind of work a task is: a `feature` adds or changes what the product
+// does, a `fix` corrects something that's wrong, a `chore` doesn't change
+// what the product does (tooling, docs, dependencies, the repo).
+export type TaskTypeDto = 'feature' | 'chore' | 'fix'
 
 export type TaskDto = {
   id: string

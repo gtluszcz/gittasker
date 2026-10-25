@@ -81,13 +81,39 @@ export type ContentV4 = ContentVersion<{
   description: string
 }>
 
+// What kind of work a task is:
+// - `feature`: adds or changes what the product does;
+// - `fix`: corrects something that's wrong;
+// - `chore`: work on tooling, docs, dependencies, agent skills or the repo
+//   that doesn't change what the product does.
+export const TYPES = ['feature', 'chore', 'fix'] as const
+export type Type = (typeof TYPES)[number]
+
+// Format version 5: adds what kind of work the task is.
+export type ContentV5 = ContentVersion<{
+  version: 5
+  title: string
+  status: Status
+  // As in version 3.
+  updatedAt: string
+  // As in version 4.
+  summary: string
+  areas: string[]
+  related: string[]
+  pr: number | null
+  // Required. Tasks migrated from older versions are features.
+  type: Type
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
 // Only the user decides to change the format. Changes go in a new version;
 // the one exception so far is `cancelled`, added to version 2's `STATUSES` by
 // the user's one-off decision.
-export type Versions = [ContentV1, ContentV2, ContentV3, ContentV4]
+export type Versions = [ContentV1, ContentV2, ContentV3, ContentV4, ContentV5]
 
 // A task file in the latest format version, parsed.
 export type Content = Latest<Versions>
@@ -186,6 +212,38 @@ export function parseV4(raw: RawContent): ContentV4 | Error {
   }
 }
 
+export function parseV5(raw: RawContent): ContentV5 | Error {
+  const title = parseTitle(raw.frontmatter['title'])
+  if (title instanceof Error) return title
+  const status = parseStatus(raw.frontmatter['status'])
+  if (status instanceof Error) return status
+  const updatedAt = parseUpdatedAt(raw.frontmatter['updatedAt'])
+  if (updatedAt instanceof Error) return updatedAt
+  const summary = parseSummary(raw.frontmatter['summary'])
+  if (summary instanceof Error) return summary
+  const areas = parseTextList('areas', raw.frontmatter['areas'])
+  if (areas instanceof Error) return areas
+  const related = parseTextList('related', raw.frontmatter['related'])
+  if (related instanceof Error) return related
+  const pr = parsePr(raw.frontmatter['pr'])
+  if (pr instanceof Error) return pr
+  const type = parseType(raw.frontmatter['type'])
+  if (type instanceof Error) return type
+
+  return {
+    version: 5,
+    title,
+    status,
+    updatedAt,
+    summary,
+    areas,
+    related,
+    pr,
+    type,
+    description: raw.body.trim(),
+  }
+}
+
 // Version 1 had no status. Tasks written before version 2 are treated as done.
 export function migrateV1(content: ContentV1): ContentV2 {
   return {
@@ -230,11 +288,34 @@ export function migrateV3(content: ContentV3): ContentV4 {
   }
 }
 
-export const PARSERS: Parsers<Versions> = [parseV1, parseV2, parseV3, parseV4]
+// Version 4 had no type: every task written before version 5 is a feature.
+export function migrateV4(content: ContentV4): ContentV5 {
+  return {
+    version: 5,
+    title: content.title,
+    status: content.status,
+    updatedAt: content.updatedAt,
+    summary: content.summary,
+    areas: content.areas,
+    related: content.related,
+    pr: content.pr,
+    type: 'feature',
+    description: content.description,
+  }
+}
+
+export const PARSERS: Parsers<Versions> = [
+  parseV1,
+  parseV2,
+  parseV3,
+  parseV4,
+  parseV5,
+]
 export const MIGRATIONS: Migrations<Versions> = [
   migrateV1,
   migrateV2,
   migrateV3,
+  migrateV4,
 ]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
@@ -349,6 +430,12 @@ function parseStatus(status: unknown): Status | Error {
   return status
 }
 
+function parseType(type: unknown): Type | Error {
+  if (type === undefined || type === null) return new Error('Missing type')
+  if (!isType(type)) return new Error(`Invalid type: ${JSON.stringify(type)}`)
+  return type
+}
+
 // Required in version 3: exactly what `new Date().toISOString()` gives, so
 // the text and the time it stands for can't disagree.
 function parseUpdatedAt(updatedAt: unknown): string | Error {
@@ -404,6 +491,10 @@ function isIsoTime(text: string): boolean {
 
 function isStatus(value: unknown): value is Status {
   return (STATUSES as readonly unknown[]).includes(value)
+}
+
+function isType(value: unknown): value is Type {
+  return (TYPES as readonly unknown[]).includes(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
