@@ -1,7 +1,7 @@
 ---
 title: Choose the theme (auto, light, dark) in the top right corner
 version: 2
-status: backlog
+status: finished
 ---
 
 Let the user pick the color theme: **Auto / Light / Dark**, with a control in
@@ -77,3 +77,79 @@ Done when:
 - It works in the browser and in Electron.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. Every page has an Apple-style Auto / Light / Dark segmented control in
+the top right corner. The choice lives only in the root component's
+`useState`: it switches every page at once, survives navigation, and a
+reload goes back to Auto. Nothing is stored. Checked in the browser
+(Chrome, emulated light and dark systems) and in Electron.
+
+### What was done
+
+- `packages/web/src/pages/Root.tsx` (new): `Root`, the root route's
+  component. It holds `useState<Theme>('auto')`, sets `data-theme` on
+  `<html>` in an effect (removed for Auto and on unmount), and renders
+  `<Outlet />` plus `ThemePicker`: a fixed `top-3 right-4` segmented control
+  (`role="radiogroup"`, `aria-label="Theme"`, with visually hidden native
+  radio inputs).
+- `packages/web/src/router.ts`: the root route's `component` is `Root`
+  instead of `Outlet`. The project route's lifecycle code is unchanged.
+- `packages/web/src/index.css`: a custom `dark` variant (below), the dark
+  tokens moved from the `@media` block to `:root { @variant dark { … } }`,
+  and `color-scheme` set per `data-theme` (`light dark` for Auto).
+- `packages/web/src/pages/Dashboard.tsx`: the connection status now sits
+  right after the project name instead of on the right, so the control
+  doesn't cover it.
+- `AGENTS.md`: the `web` note's Theme part describes the root state, the
+  `dark` variant and `color-scheme`.
+
+### Key findings
+
+- Checked with Playwright (installed in a scratch folder, not a project
+  dependency) on the standalone server (port 3100, temporary `DATA_DIR`):
+  every mode on both emulated systems gives the expected body color and
+  `color-scheme`; Auto switches live when the emulated scheme changes;
+  in-app navigation keeps the choice; a reload returns to Auto;
+  `localStorage`, `sessionStorage` and cookies stay empty; arrow keys change
+  the choice; no page errors. The root `notFoundComponent` renders inside
+  `Root`, so the not-found page has the control too.
+- Electron (`SERVER_PORT=3101`, `--user-data-dir` in scratch): Dark and
+  Light switch the page and `color-scheme` the same way.
+- Pressing Tab on the board focuses its sideways-scrolling container
+  (Chrome makes scroll containers focusable), which scrolls the page a
+  little. That was already the case before this task.
+
+### Decisions
+
+- **Dark values written once:** Tailwind's `@custom-variant dark` with two
+  `@slot`s: `:where([data-theme="dark"], [data-theme="dark"] *)`, and,
+  inside `@media (prefers-color-scheme: dark)`,
+  `:where(:not([data-theme="light"], [data-theme="light"] *))`. The tokens
+  use it as `:root { @variant dark { … } }`; Tailwind writes the two rules.
+  Any future `dark:` utility follows the choice too. Rejected: CSS
+  `light-dark()` driven by `color-scheme`, which would restructure every
+  token, and which Lightning CSS may rewrite for older targets.
+- **Native radio inputs** (`sr-only`) inside labels, not buttons with
+  hand-written arrow-key handling: the browser provides the keyboard
+  behavior and the checked state. The focus ring is `has-focus-visible`.
+- **Look:** a `bg-fill` track; the selected segment is `bg-grouped-secondary`
+  with `shadow-sm` in light mode. In dark mode the card color is darker
+  than the track, so the segment looked sunken; it uses
+  `dark:bg-system-gray/60` instead, close to macOS's dark segmented control.
+  The selected label isn't bold, so segments don't change width. The
+  control sits on an opaque `bg-grouped` backing because `fill` is
+  translucent, and a scrolled board would show through it otherwise.
+- **No context yet:** no page needs the theme, so `Root` keeps it to
+  itself; the comment there says to add a context if one does.
+- The picker comes after `<Outlet />` in the DOM, so it is last in the Tab
+  order.
+
+### Follow-ups
+
+- Optional: keep Tab from stopping on the board's scroll container (e.g.
+  `tabIndex={-1}`, at an accessibility cost), if the scroll jump bothers
+  anyone.

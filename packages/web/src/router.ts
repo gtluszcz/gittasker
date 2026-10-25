@@ -1,5 +1,4 @@
 import {
-  Outlet,
   createRootRouteWithContext,
   createRoute,
   createRouter,
@@ -9,6 +8,7 @@ import { Dashboard } from '@monorepo/web/src/pages/Dashboard'
 import { PageNotFound, ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import { Pending } from '@monorepo/web/src/pages/Pending'
 import { ProjectError } from '@monorepo/web/src/pages/ProjectError'
+import { Root } from '@monorepo/web/src/pages/Root'
 import { Welcome } from '@monorepo/web/src/pages/Welcome'
 import {
   ProjectStoreError,
@@ -28,9 +28,10 @@ export type RouterContext = {
 }
 
 // Pages live in `pages/`, not here: a file that exports only components keeps
-// React's hot reload, and this one doesn't.
+// React's hot reload, and this one doesn't. `Root` holds the theme and
+// shows its picker over every page.
 const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: Outlet,
+  component: Root,
   notFoundComponent: PageNotFound,
 })
 

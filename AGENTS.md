@@ -172,12 +172,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   sideways when narrow), wide rounded cards with the title, the id and the
   worktree's folder name, and broken task files as error cards in a strip
   above the board. **Theme:** Apple's system colors as Tailwind v4 tokens in
-  `web/src/index.css` (`@theme`, light values; a `prefers-color-scheme:
-  dark` block overrides the same variables): `grouped`,
+  `web/src/index.css` (`@theme`, light values; the dark values override the
+  same variables once, in `:root { @variant dark { … } }`): `grouped`,
   `grouped-secondary` (cards, list rows), `label`, `label-secondary`,
-  `label-tertiary`, `separator`, `fill-tertiary`, `system-gray|blue|orange|
-  green|red`. Use these names (`bg-grouped`, `text-label-secondary`), never
-  raw colors; every page does. The page is always served by the
+  `label-tertiary`, `separator`, `fill`, `fill-tertiary`,
+  `system-gray|blue|orange|green|red`. Use these names (`bg-grouped`,
+  `text-label-secondary`), never raw colors; every page does. **Auto /
+  Light / Dark:** the root route's component, `web/src/pages/Root.tsx`,
+  keeps the chosen theme in a `useState` (start: `auto`) and renders the
+  segmented picker, fixed in the top right corner of every page, over the
+  `<Outlet />`. The choice is never stored (user's decision): navigating
+  keeps it, a reload or a new window starts at Auto. An effect sets
+  `data-theme="light|dark"` on `<html>` (none for Auto). `index.css`
+  redefines Tailwind's `dark` variant as "`data-theme="dark"`, or a dark
+  system unless `data-theme="light"`", so the dark tokens and any `dark:`
+  utility follow the choice, and Auto still follows the system live;
+  `color-scheme` is `light`, `dark` or `light dark` to match. Keep the top
+  right corner free (the board's connection status sits after the title
+  for this). If a page needs the theme, share it through a React context
+  from `Root`, not a store outside React. The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never
   give the web its server address any other way. The web is built per host:

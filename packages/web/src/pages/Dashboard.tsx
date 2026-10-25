@@ -60,7 +60,9 @@ export function Dashboard() {
       >
         ‹ Projects
       </Link>
-      <header className="mt-1 mb-5 flex items-baseline justify-between gap-4">
+      {/* The status sits right after the name, not on the right: the theme
+          picker (`Root`) is fixed in the top right corner */}
+      <header className="mt-1 mb-5 flex items-baseline gap-4">
         <h1 className="truncate text-3xl font-bold tracking-tight">
           {project.name}
         </h1>
