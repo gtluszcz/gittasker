@@ -1,6 +1,8 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, utilityProcess } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, utilityProcess } from 'electron'
+import type { OpenDialogOptions } from 'electron'
 import type { ServerOptions } from '@monorepo/server/src/server'
+import { IpcChannel } from '@monorepo/app/src/ipc'
 import type {
   MainToServerMessage,
   ServerToMainMessage,
@@ -58,6 +60,17 @@ function forkServer(options: ServerOptions): Promise<number> {
     })
   })
 }
+
+// `window.native.pickFolder()`: the native folder picker, attached to the
+// window that asked. Resolves with the chosen path, or `null` if cancelled.
+ipcMain.handle(IpcChannel.pickFolder, async (event) => {
+  const options: OpenDialogOptions = { properties: ['openDirectory'] }
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const result = await (window === null
+    ? dialog.showOpenDialog(options)
+    : dialog.showOpenDialog(window, options))
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+})
 
 void app.whenReady().then(async () => {
   let serverPort: number

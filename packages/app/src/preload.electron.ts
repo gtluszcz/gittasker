@@ -1,8 +1,14 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import type { Native } from '@monorepo/web/src/native'
+import { IpcChannel } from '@monorepo/app/src/ipc'
 
 // The Electron side of `window.native` (see `packages/web/src/native.ts`).
-// Runs in every window before the page's scripts.
-const native: Native = { target: 'electron' }
+// Runs in every window before the page's scripts. Anything that needs the
+// main process goes over IPC (channels in `ipc.ts`).
+const native: Native = {
+  target: 'electron',
+  pickFolder: () =>
+    ipcRenderer.invoke(IpcChannel.pickFolder) as Promise<string | null>,
+}
 
 contextBridge.exposeInMainWorld('native', native)

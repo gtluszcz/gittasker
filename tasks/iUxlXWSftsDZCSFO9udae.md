@@ -1,7 +1,7 @@
 ---
 title: List and add projects on the welcome page
 version: 2
-status: backlog
+status: finished
 ---
 
 Turn the welcome page (`/`, `packages/web/src/pages/Welcome.tsx`) into a
@@ -85,3 +85,82 @@ Done when:
 - The welcome page opens no websocket, and a project page opens exactly one.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. The welcome page lists the stored projects with TanStack Query (name
+from the path's last segment, plus the path), links each to its dashboard,
+and has an "Add project" button that goes through the new
+`window.native.pickFolder()` and a `POST /api/projects` mutation. No server
+changes.
+
+### What was done
+
+- Added `@tanstack/react-query` to `packages/web`.
+- `packages/web/src/projectsQuery.ts`: the module-level `queryClient`,
+  `projectsQuery` (key `['projects']` + fetcher), `addProject(path)`,
+  `projectName(project)` and `ApiError` (status + the server's
+  `ApiErrorDto.error` as message).
+- `packages/web/src/index.tsx`: wraps the router in `QueryClientProvider`.
+- `packages/web/src/router.ts`: router context is now
+  `{ projectStores, queryClient }`; the welcome route's loader starts the
+  list query without awaiting it. The project route is unchanged.
+- `packages/web/src/pages/Welcome.tsx`: `useQuery(projectsQuery)` with
+  loading, error and empty ("No projects yet. Add one…") states; the
+  `AddProject` button calls `pickFolder`, does nothing on `null`, otherwise
+  runs a `useMutation` that invalidates the list on success and shows the
+  error message next to the button.
+- `pickFolder: () => Promise<string | null>` in `packages/web/src/native.ts`,
+  implemented in `packages/web/src/preload/browser.ts` (`window.prompt`,
+  trimmed, empty → `null`) and `packages/app/src/preload.electron.ts`
+  (`ipcRenderer.invoke`). `packages/app/src/ipc.ts` names the channel once
+  (`IpcChannel.pickFolder = 'native:pickFolder'`); `packages/app/src/main.ts`
+  handles it with `dialog.showOpenDialog({ properties: ['openDirectory'] })`,
+  attached to the window that asked.
+- `AGENTS.md`: the `web` note (TanStack Query, query client in router
+  context, welcome page behaviour) and the `window.native` note
+  (`pickFolder`, the `IpcChannel` pattern for Electron-only work).
+
+### Key findings
+
+- `ensureQueryData` and `prefetchQuery` are deprecated in the installed
+  version (5.104), and the lint config fails on deprecated APIs. The
+  replacement is `queryClient.query({ ...options, staleTime: 'static' })`
+  (same behaviour as `ensureQueryData`), with `.catch` to swallow errors.
+- Checked with headless Chromium against the standalone server
+  (`PORT=3100`, temp `DATA_DIR`): the empty hint shows, `/nope` shows "Not a
+  folder: /nope", a real repo is added and listed, hovering its link opens
+  no websocket, the welcome page opens none, the dashboard opens exactly
+  one (`/ws?project=<id>`), and `/projects/doesnotexist` shows "Project not
+  found".
+- Checked in Electron (`SERVER_PORT=3100`, `--user-data-dir=<tmp>`) with
+  `dialog.showOpenDialog` stubbed from the main process: cancelling leaves
+  the list empty, and choosing the repo adds it and its dashboard connects.
+  Nobody clicked the real native dialog by hand.
+- The worktree's `node_modules/electron` had no binary; `node
+  node_modules/electron/install.js` fixed it.
+
+### Decisions
+
+- The welcome loader doesn't await the query, so the page renders right
+  away with its own loading and error states instead of a route pending or
+  error component. A hover preload of `/` warms the list; that's safe
+  because it's REST only.
+- Query errors go to the page, not the loader (the loader swallows them),
+  so a failed list doesn't replace the whole page.
+- Any mutation error (not only 400) is shown next to the button, with the
+  server's message when it sent one.
+- The query client lives in `projectsQuery.ts` rather than its own file,
+  next to the only query it serves today; split it out when there are more.
+- Default `staleTime` (0): the list refetches on each visit to `/`, which is
+  cheap and keeps it fresh after projects are added elsewhere.
+
+### Follow-ups
+
+- Removing projects from the UI (`DELETE /api/projects/:id` exists).
+- Recent-project ordering (would need stored timestamps: a server change).
+- A server-side folder browser for the browser target, instead of a typed
+  path.
+- Opening the added project right after "Add project".
