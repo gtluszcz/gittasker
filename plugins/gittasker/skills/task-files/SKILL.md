@@ -124,7 +124,17 @@ related: [jBf6xnMJ9tkm9W09dcyTI]
 pr: 16
 ---
 
-The task definition: what to do, relevant context, and when it is done.
+## Definition
+
+### Goal
+
+What the task achieves and why.
+
+…the other sections of the definition template (`managing-tasks`)…
+
+### Done when
+
+- Conditions that can be checked.
 
 ## Report
 
@@ -191,8 +201,12 @@ The task definition: what to do, relevant context, and when it is done.
 
 The body has two parts:
 
-1. **Definition**, on top: written by whoever creates the task. It states
-   the goal, the context needed, and when the task is done.
+1. **Definition**, on top, under a `## Definition` heading: written by
+   whoever creates the task, with `###` sections from the definition
+   template in `managing-tasks` (Goal, Context, What to do, Done when and
+   others). The template is a convention, not part of the format: the
+   parser reads the body as free text, so definitions written before it,
+   or laid out differently, are still valid.
 2. **Report**, below a `## Report` heading: written by the agent working on
    the task, like a PR description. Everything after `## Report` belongs to
    the report, so don't use that heading in the definition. The template is
@@ -226,5 +240,6 @@ How to decide which tasks to create, and what goes in a definition, is in
    kind of work, `updatedAt` set to the current time, `summary` stating the
    goal, `status` as decided, and `areas` and `related` as far as you know
    them.
-3. Write the definition below it. Leave out `## Report`; the agent who takes
-   the task writes it.
+3. Write the definition below it, with the definition template in
+   `managing-tasks`. Leave out `## Report`; the agent who takes the task
+   writes it.

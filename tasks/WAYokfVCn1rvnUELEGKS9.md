@@ -1,16 +1,18 @@
 ---
 title: Give task definitions a fixed Markdown structure, like the report
-version: 4
-status: backlog
-updatedAt: 2026-10-25T13:10:47.321Z
+version: 5
+type: chore
+status: finished
+updatedAt: 2026-10-25T14:32:38.631Z
 summary: >-
-  Add a definition template to the gittasker plugin's skills (a
-  `## Definition` heading with `###` sections: Goal, Context, User's
-  decisions, What to do, Out of scope, Docs, Done when), written like the
-  report template in `working-on-tasks`, and make `managing-tasks` and
-  `task-files` require it for new tasks.
+  Added a definition template to `managing-tasks` (`## Definition`, then
+  `###` Goal, Context, User's decisions, What to do, Out of scope, Docs,
+  Done when; empty sections left out except Goal and Done when; Done when a
+  plain list) and made `task-files` show and require it; a convention only,
+  not checked by the parser. PR #21.
 areas: [repo]
 related: [cB6V5JxJlh17qt3YF0ll0]
+pr: 21
 ---
 
 ## Definition
@@ -139,3 +141,46 @@ check.
 - No code changed.
 - `claude plugin validate .` passes (apart from the warnings `AGENTS.md`
   says to ignore), and `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+The definition template is in `managing-tasks` (new "The definition"
+section), and `task-files` and the plugin README point to it. Skills only;
+no code changed. Checks pass; PR #21 is open.
+
+### What was done
+
+- `plugins/gittasker/skills/managing-tasks/SKILL.md`: "The definition"
+  bullet now points to the template; new `## The definition` section with
+  the template as a fenced block (`## Definition`, then `###` Goal,
+  Context, User's decisions, What to do, Out of scope, Docs, Done when),
+  the rule to leave out empty sections except Goal and Done when, Done
+  when as a plain list (no checkboxes, with the reason), no `## Report` in
+  the definition, and a paragraph saying it's a convention the parser
+  doesn't check, so older or differently laid out definitions stay valid.
+- `plugins/gittasker/skills/task-files/SKILL.md`: the example file shows
+  `## Definition` with Goal and Done when; the body's "Definition" part
+  names the heading, points to the template and says it's a convention;
+  "Creating a task file" step 3 says to use the template.
+- `plugins/gittasker/README.md`: the `managing-tasks` row mentions the
+  definition template.
+- Checked `working-on-tasks`, `orchestrating-tasks` and `AGENTS.md`: none
+  describes the definition's layout, so they're unchanged.
+
+### Decisions
+
+- Kept the proposed section names and order: they read well and this
+  task's own definition already uses them.
+- The template lives in its own `## The definition` section of
+  `managing-tasks` (after "Turning requests into tasks"), like "The report"
+  in `working-on-tasks`, rather than inside the bullet list. The guidance
+  from the old bullet (user's decisions in their words, mark your own
+  choices) moved into the template's section lines.
+- The `task-files` example shows only Goal and Done when, with a pointer
+  line, so the template isn't duplicated in two skills.
+
+### Follow-ups
+
+- None.
