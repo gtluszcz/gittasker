@@ -2,7 +2,7 @@
 title: Open a task's details in a dialog from its card
 version: 4
 status: finished
-updatedAt: 2026-10-25T12:23:03.271Z
+updatedAt: 2026-10-25T12:24:16.063Z
 summary: >-
   Every task card is now a button that opens a native modal <dialog>
   (web/src/components/TaskDialog.tsx) with the live task: title, summary
@@ -13,6 +13,7 @@ summary: >-
   `backdrop` color token, web/src/taskStatus.ts and selectBoardTasksById.
 areas: [web]
 related: [DoRZimJcK0L0y2FVX317e, jBf6xnMJ9tkm9W09dcyTI]
+pr: 17
 ---
 
 Let the user open any task on the kanban board
