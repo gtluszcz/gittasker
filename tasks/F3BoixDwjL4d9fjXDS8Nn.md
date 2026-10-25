@@ -2,11 +2,11 @@
 title: Simplify the vertical board layout
 version: 4
 status: cancelled
-updatedAt: 2026-10-25T11:16:24.960Z
+updatedAt: 2026-10-25T11:20:10.205Z
 summary: >-
-  Cancelled before any work started; the reason wasn't recorded. It would have
-  shown one card per row in the vertical layout, and collapsed strips without a
-  background that light up on hover.
+  Cancelled before any work started: the user changed their mind. It would
+  have shown one card per row in the vertical layout, and collapsed strips
+  without a background that light up on hover.
 areas: [web]
 related: [wkSsgh5zllCPz63davoV1, jBf6xnMJ9tkm9W09dcyTI]
 ---
@@ -63,3 +63,9 @@ Done when:
   motion; the chevron and lock still work.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+Cancelled by the user before any work started: they changed their mind. Not
+replaced by another task; the vertical layout stays as task
+`wkSsgh5zllCPz63davoV1` and `jBf6xnMJ9tkm9W09dcyTI` left it.
