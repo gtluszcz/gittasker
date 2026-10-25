@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { TaskStatusDto } from '@monorepo/server/src/messages'
+import { useBoardLayout } from '@monorepo/web/src/boardLayout'
+import type { BoardLayout } from '@monorepo/web/src/boardLayout'
+import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import { selectBoard } from '@monorepo/web/src/projectSelectors'
 import type {
@@ -73,6 +76,7 @@ export function Dashboard() {
           {connectionLabel[status]}
         </span>
       </header>
+      <BoardToolbar />
       {error !== undefined && (
         <p className="mb-5 text-[13px] text-system-red">{error.message}</p>
       )}
@@ -86,62 +90,74 @@ export function Dashboard() {
   )
 }
 
-// The columns. An empty column collapses to a narrow strip on its own, and
-// expands again when a task arrives. Its chevron sets it by hand instead,
-// and a hand setting sticks while the page is open. Not saved anywhere (the
+// The columns, in the layout chosen in the board toolbar: side by side
+// (horizontal) or stacked (vertical). An empty column collapses to a strip
+// on its own (narrow, or short when vertical), and expands again when a
+// task arrives. Its chevron sets it by hand instead, and a hand setting
+// sticks while the page is open, in both layouts. Not saved anywhere (the
 // user's rule): React state, gone on reload or another project.
 function Board({ columns }: { columns: BoardData['columns'] }) {
+  const { layout } = useBoardLayout()
   const [collapsedByHand, setCollapsedByHand] = useState<
     Partial<Record<TaskStatusDto, boolean>>
   >({})
   // The column whose chevron was just clicked: its other chevron (strip or
-  // header) gets the focus, since the clicked one is hidden now
-  const [toggled, setToggled] = useState<TaskStatusDto | undefined>(undefined)
+  // header) gets the focus, since the clicked one is hidden now. Only in
+  // the layout it was clicked in: after a switch, the focus stays on the
+  // switcher.
+  const [toggled, setToggled] = useState<
+    { status: TaskStatusDto; layout: BoardLayout } | undefined
+  >(undefined)
 
   return (
-    // Five columns don't fit a narrow window: the board scrolls sideways
-    // instead of squeezing the cards
-    <div className="-mx-6 flex flex-1 gap-4 overflow-x-auto px-6 pb-4">
+    <div
+      className={
+        layout === 'horizontal'
+          ? // Five columns don't fit a narrow window: the board scrolls
+            // sideways instead of squeezing the cards
+            '-mx-6 flex flex-1 gap-4 overflow-x-auto px-6 pb-4'
+          : // Full width, one under the other: the page scrolls down
+            'flex flex-col gap-4 pb-4'
+      }
+    >
       {columns.map(({ status, tasks }) => {
         const collapsed = collapsedByHand[status] ?? tasks.length === 0
-        return (
-          <Column
-            key={status}
-            status={status}
-            tasks={tasks}
-            collapsed={collapsed}
-            focusChevron={toggled === status}
-            onToggle={() => {
-              setCollapsedByHand((current) => ({
-                ...current,
-                [status]: !collapsed,
-              }))
-              setToggled(status)
-            }}
-          />
+        const props = {
+          status,
+          tasks,
+          collapsed,
+          focusChevron: toggled?.status === status && toggled.layout === layout,
+          onToggle: () => {
+            setCollapsedByHand((current) => ({
+              ...current,
+              [status]: !collapsed,
+            }))
+            setToggled({ status, layout })
+          },
+        }
+        // Keyed by layout too: a switch mounts new columns, so it jumps
+        // instead of animating from one layout's sizes to the other's
+        return layout === 'horizontal' ? (
+          <Column key={`horizontal-${status}`} {...props} />
+        ) : (
+          <VerticalColumn key={`vertical-${status}`} {...props} />
         )
       })}
     </div>
   )
 }
 
-// One status column. Both layouts are always rendered: the full column and,
-// on top of it, the collapsed strip. `data-collapsed` picks which one shows;
-// the `.board-column` block in `index.css` animates between them.
-function Column({
-  status,
-  tasks,
-  collapsed,
-  focusChevron,
-  onToggle,
-}: {
+type ColumnProps = {
   status: TaskStatusDto
   tasks: readonly ParsedProjectTask[]
   collapsed: boolean
   focusChevron: boolean
   onToggle: () => void
-}) {
-  const label = columnLabel[status]
+}
+
+// Moves the focus to the chevron that's shown after a click, since the
+// clicked one is hidden now
+function useChevronFocus(focusChevron: boolean, collapsed: boolean) {
   const collapseButton = useRef<HTMLButtonElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
 
@@ -149,6 +165,26 @@ function Column({
     if (!focusChevron) return
     ;(collapsed ? expandButton : collapseButton).current?.focus()
   }, [focusChevron, collapsed])
+
+  return { collapseButton, expandButton }
+}
+
+// One status column of the horizontal layout. Both states are always
+// rendered: the full column and, on top of it, the collapsed strip.
+// `data-collapsed` picks which one shows; the `.board-column` block in
+// `index.css` animates between them.
+function Column({
+  status,
+  tasks,
+  collapsed,
+  focusChevron,
+  onToggle,
+}: ColumnProps) {
+  const label = columnLabel[status]
+  const { collapseButton, expandButton } = useChevronFocus(
+    focusChevron,
+    collapsed
+  )
 
   return (
     <section
@@ -214,13 +250,102 @@ function Column({
   )
 }
 
-// Points the way the column will go: left to collapse, right to expand
-function Chevron({ direction }: { direction: 'left' | 'right' }) {
+// One status column of the vertical layout: as wide as the board, its
+// cards in a responsive grid. Like `Column`, both states are rendered: the
+// full section and, on top, the collapsed strip, one header row tall with
+// the title horizontal. The section is a one-row grid whose row animates
+// between `1fr` and `0fr` (the `.board-column` block in `index.css`); its
+// minimum height keeps the strip's row.
+function VerticalColumn({
+  status,
+  tasks,
+  collapsed,
+  focusChevron,
+  onToggle,
+}: ColumnProps) {
+  const label = columnLabel[status]
+  const { collapseButton, expandButton } = useChevronFocus(
+    focusChevron,
+    collapsed
+  )
+
+  return (
+    <section
+      aria-label={label}
+      data-collapsed={collapsed ? '' : undefined}
+      className={`board-column relative grid min-h-10 overflow-hidden ${collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
+    >
+      {/* The full section. Its row shrinks to nothing when collapsed; the
+          cards keep their width, so they don't reflow meanwhile */}
+      <div
+        inert={collapsed}
+        className="board-column-body min-h-0 overflow-hidden"
+      >
+        <h2 className="flex h-10 items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
+          <span className={`size-2.5 rounded-full ${columnDot[status]}`} />
+          {label}
+          <button
+            ref={collapseButton}
+            type="button"
+            aria-label={`Collapse ${label}`}
+            aria-expanded="true"
+            onClick={onToggle}
+            className="-m-1 rounded-md p-1 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+          >
+            <Chevron direction="up" />
+          </button>
+          <span className="ml-auto font-normal tabular-nums">
+            {tasks.length}
+          </span>
+        </h2>
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2">
+          {tasks.map((task) => (
+            <TaskCard key={task.task.id} task={task} />
+          ))}
+        </ul>
+      </div>
+
+      {/* The collapsed strip: one header row, the title horizontal, laid
+          out like the header so the two line up */}
+      <div
+        inert={!collapsed}
+        className={`board-column-strip absolute inset-x-0 top-0 flex h-10 items-center gap-2 rounded-xl bg-grouped-secondary px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
+      >
+        <span
+          className={`size-2.5 shrink-0 rounded-full ${columnDot[status]}`}
+        />
+        {label}
+        <button
+          ref={expandButton}
+          type="button"
+          aria-label={`Expand ${label}`}
+          aria-expanded="false"
+          onClick={onToggle}
+          className="-m-1 rounded-md p-1 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+        >
+          <Chevron direction="down" />
+        </button>
+        <span className="ml-auto font-normal tabular-nums">{tasks.length}</span>
+      </div>
+    </section>
+  )
+}
+
+const chevronRotation = {
+  right: '',
+  left: 'rotate-180',
+  down: 'rotate-90',
+  up: '-rotate-90',
+} as const
+
+// Points the way the column will go: left (horizontal) or up (vertical) to
+// collapse, right or down to expand
+function Chevron({ direction }: { direction: keyof typeof chevronRotation }) {
   return (
     <svg
       viewBox="0 0 16 16"
       aria-hidden="true"
-      className={`size-3.5 ${direction === 'left' ? 'rotate-180' : ''}`}
+      className={`size-3.5 ${chevronRotation[direction]}`}
     >
       <path
         d="M6 3.5 10.5 8 6 12.5"

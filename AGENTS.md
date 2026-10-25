@@ -184,7 +184,24 @@ filesystem ──▶ server ──(websocket)──▶ web
   collapses to a sideways strip, and its chevron overrides that by hand,
   kept in the board's React state and never saved), wide rounded cards with
   the title, the id and the worktree's folder name, and broken task files
-  as error cards in a strip above the board. **Theme:** Apple's system
+  as error cards in a strip above the board. **Board toolbar**
+  (`web/src/components/BoardToolbar.tsx`): a row right below the project
+  page's header, above the broken-files strip and the columns, its
+  controls on the right (it scrolls with the page, clear of the theme
+  picker). Controls that change what the board shows go there; the first
+  and only one so far is the layout switcher, a `SegmentedControl`
+  (`web/src/components/SegmentedControl.tsx`, shared with the theme
+  picker) with icon segments. **Two layouts:** horizontal (the default;
+  columns left to right) and vertical (`VerticalColumn`: the same columns
+  stacked top to bottom, full width, cards in a responsive grid, the page
+  scrolls down). In vertical, an empty column collapses to a short
+  full-width strip with its title horizontal, animated by the grid row
+  (`1fr` → `0fr`, the `.board-column` block in `index.css`). Hand
+  collapse settings are shared by both layouts; a switch remounts the
+  columns, so it jumps without animating. The layout is a `useState` in
+  `Root` (start: `horizontal`), passed down through `BoardLayoutContext`
+  (`web/src/boardLayout.ts`, `useBoardLayout()`), never stored, like the
+  theme: navigating keeps it, a reload starts horizontal. **Theme:** Apple's system
   colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light
   values; the dark values override the same variables once, in
   `:root { @variant dark { … } }`): `grouped`,
