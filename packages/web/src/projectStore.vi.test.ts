@@ -44,11 +44,10 @@ function task(id: string, title = id): TaskDto {
         title,
         version: 3,
         status: 'to_do',
-        updatedAt: null,
+        updatedAt: '2026-10-25T09:59:31.862Z',
         description: '',
       },
     },
-    lastModified: 0,
   }
 }
 

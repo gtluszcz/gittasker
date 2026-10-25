@@ -47,9 +47,9 @@ export type ContentV3 = ContentVersion<{
   title: string
   status: Status
   // When the file was last edited, as `new Date().toISOString()` gives it
-  // (UTC, milliseconds, `Z`). Written by whoever edits the file. `null` for
-  // tasks migrated from older versions, which didn't record it.
-  updatedAt: string | null
+  // (UTC, milliseconds, `Z`). Written by whoever edits the file. Tasks
+  // migrated from older versions get `VERSION_3_INTRODUCED_AT`.
+  updatedAt: string
   // The whole Markdown body after the frontmatter, trimmed
   description: string
 }>
@@ -140,14 +140,20 @@ export function migrateV1(content: ContentV1): ContentV2 {
   }
 }
 
-// Version 2 didn't record when the file was edited. No time is made up, so
-// the migration stays pure.
+// The moment format version 3 was introduced, chosen by the user. Version 1
+// and 2 files didn't record when they were edited, so they migrate with this
+// time: every real version 3 edit is later, so an upgraded copy of a task
+// always counts as newer than a version 2 copy of it. A fixed value keeps
+// the migration pure.
+export const VERSION_3_INTRODUCED_AT = '2026-10-25T09:59:31.862Z'
+
+// Version 2 had no `updatedAt`; it gets `VERSION_3_INTRODUCED_AT`.
 export function migrateV2(content: ContentV2): ContentV3 {
   return {
     version: 3,
     title: content.title,
     status: content.status,
-    updatedAt: null,
+    updatedAt: VERSION_3_INTRODUCED_AT,
     description: content.description,
   }
 }

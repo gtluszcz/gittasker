@@ -57,7 +57,7 @@ describe('parseContent', () => {
         title: 'A',
         version: 3,
         status,
-        updatedAt: null,
+        updatedAt: '2026-10-25T09:59:31.862Z',
         description: '',
       })
     }
@@ -68,7 +68,7 @@ describe('parseContent', () => {
       title: 'A',
       version: 3,
       status: 'finished',
-      updatedAt: null,
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: 'Body',
     })
   })
@@ -76,7 +76,11 @@ describe('parseContent', () => {
   it('ignores a status in a version 1 task', () => {
     expect(
       parseContent('---\ntitle: A\nversion: 1\nstatus: to_do\n---\n')
-    ).toMatchObject({ version: 3, status: 'finished', updatedAt: null })
+    ).toMatchObject({
+      version: 3,
+      status: 'finished',
+      updatedAt: '2026-10-25T09:59:31.862Z',
+    })
   })
 
   it('parses an empty body', () => {
@@ -84,7 +88,7 @@ describe('parseContent', () => {
       title: 'A',
       version: 3,
       status: 'finished',
-      updatedAt: null,
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: '',
     })
   })
@@ -96,7 +100,7 @@ describe('parseContent', () => {
       title: 'A',
       version: 3,
       status: 'finished',
-      updatedAt: null,
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: 'Body',
     })
   })

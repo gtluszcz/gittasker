@@ -44,25 +44,29 @@ export type Board = {
 
 const selectWorktrees = (state: ProjectState) => state.worktrees
 
-// When a copy of a task was last edited, in ms: its `updatedAt` if it has a
-// valid one (format version 3), otherwise the file's mtime (`lastModified`),
-// as for version 1 and 2 files and files that can't be parsed. `updatedAt`
-// travels with the content through git, so a fresh checkout of an old copy
-// doesn't look new the way its mtime does.
-export function taskUpdatedAt(task: TaskDto): number {
-  if (task.content.ok && task.content.value.updatedAt !== null) {
-    const time = Date.parse(task.content.value.updatedAt)
-    if (!Number.isNaN(time)) return time
+// Newest first. A broken copy (no content) always comes first: it's usually
+// the copy being edited right now (the user's decision). Parsed copies go by
+// `updatedAt`, which travels with the content through git, so a fresh
+// checkout of an old copy doesn't look new (file modification times aren't
+// used at all). Version 1 and 2 files get the fixed time version 3 was
+// introduced; any real version 3 edit is later, so an upgraded copy always
+// beats a stale version 2 checkout of the same task. Returns 0 for two
+// broken copies and for equal times.
+function compareTasks(a: TaskDto, b: TaskDto): number {
+  if (!a.content.ok || !b.content.ok) {
+    return Number(a.content.ok) - Number(b.content.ok)
   }
-  return task.lastModified
+  // `updatedAt` always has `toISOString()`'s exact format (the parser
+  // checks), so text order is time order
+  return compareText(b.content.value.updatedAt, a.content.value.updatedAt)
 }
 
-// Newest first; ties go to the worktree path that sorts first, so the
-// winner never depends on the worktrees' order.
+// Newest first (`compareTasks`); ties (several broken copies, or the same
+// `updatedAt`, e.g. two migrated version 2 copies) go to the worktree path
+// that sorts first, so the winner never depends on the worktrees' order.
 function compareCopies(a: ProjectTask, b: ProjectTask): number {
   return (
-    taskUpdatedAt(b.task) - taskUpdatedAt(a.task) ||
-    compareText(a.worktreePath, b.worktreePath)
+    compareTasks(a.task, b.task) || compareText(a.worktreePath, b.worktreePath)
   )
 }
 
@@ -72,10 +76,9 @@ function compareText(a: string, b: string): number {
 }
 
 // Every task once, across all worktrees: the "Latest snapshot" rule
-// (`AGENTS.md`). The copy with the newest `taskUpdatedAt` (`updatedAt`,
-// else the mtime) wins, even if its file can't be parsed and an older copy's
-// can (the user's decision: the newest copy is what the task is now). Newest
-// first, then by id.
+// (`AGENTS.md`). The first copy by `compareCopies` wins: a broken one if
+// there is any, otherwise the newest `updatedAt`. Sorted the same way, then
+// by id: broken tasks first (by id), then newest `updatedAt` first.
 export const selectProjectTasks = createSelector(
   [selectWorktrees],
   (worktrees): readonly ProjectTask[] => {
@@ -91,14 +94,14 @@ export const selectProjectTasks = createSelector(
     }
     return [...latest.values()].sort(
       (a, b) =>
-        taskUpdatedAt(b.task) - taskUpdatedAt(a.task) ||
-        compareText(a.task.id, b.task.id)
+        compareTasks(a.task, b.task) || compareText(a.task.id, b.task.id)
     )
   }
 )
 
 // The tasks by status, one column per status (every status, even with no
-// tasks), newest first in each; broken files apart.
+// tasks), newest `updatedAt` first in each, then by id; broken files apart,
+// by id.
 export const selectBoard = createSelector(
   [selectProjectTasks],
   (tasks): Board => {

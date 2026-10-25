@@ -10,7 +10,6 @@ export function serializeTask(task: Task): TaskDto {
       task.content instanceof Error
         ? { ok: false, error: task.content.message }
         : { ok: true, value: task.content },
-    lastModified: task.lastModified,
   }
 }
 

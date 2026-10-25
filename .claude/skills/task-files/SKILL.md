@@ -73,9 +73,10 @@ The task definition: what to do, relevant context, and when it is done.
   ```
 
   Write it exactly as printed (UTC, milliseconds, `Z`), unquoted. Any other
-  form makes the file unreadable on the dashboard. The dashboard uses it to
-  pick the newest copy of a task across worktrees, so a stale `updatedAt`
-  can make an old copy win.
+  form makes the file unreadable on the dashboard, and an unreadable copy
+  wins over every other copy of the task. Otherwise the dashboard uses
+  `updatedAt` to pick the newest copy of a task across worktrees, so a stale
+  `updatedAt` can make an old copy win.
 
 **Upgrade a version 2 task to version 3 when you edit it** (the user's
 decision). In the same edit, change `version: 2` to `version: 3` and add

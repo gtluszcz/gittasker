@@ -35,7 +35,7 @@ describe('Task', () => {
       title: 'A',
       version: 3,
       status: 'finished',
-      updatedAt: null,
+      updatedAt: '2026-10-25T09:59:31.862Z',
       description: 'Body',
     })
   })
