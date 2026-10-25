@@ -1,15 +1,19 @@
 ---
 title: Open a task's details in a dialog from its card
 version: 4
-status: backlog
-updatedAt: 2026-10-25T11:25:09.630Z
+status: finished
+updatedAt: 2026-10-25T12:24:16.063Z
 summary: >-
-  Clicking a task card on the kanban board opens a near full-screen dialog
-  with the task's details: title, summary and rendered Markdown body in a
-  wide column, every other field in a narrow one. Closes on the X or a click
-  outside.
+  Every task card is now a button that opens a native modal <dialog>
+  (web/src/components/TaskDialog.tsx) with the live task: title, summary
+  and the body rendered by react-markdown + remark-gfm in the wide column,
+  status, id, worktree, file, updated, areas, clickable related tasks, PR
+  and version in the narrow one. The X, a backdrop click and Escape close
+  it, and the focus goes back to the card. Adds the Xmark icon, a
+  `backdrop` color token, web/src/taskStatus.ts and selectBoardTasksById.
 areas: [web]
 related: [DoRZimJcK0L0y2FVX317e, jBf6xnMJ9tkm9W09dcyTI]
+pr: 17
 ---
 
 Let the user open any task on the kanban board
@@ -100,3 +104,83 @@ Done when:
 - Light and dark both look right, with theme tokens only.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. Clicking a task card (or pressing Enter or Space on it), in both
+layouts, opens a near full-screen modal with the live task: title, summary
+and Markdown body on the left, every other field on the right. Checked in
+headless Chrome over CDP, in light, dark and at 600px wide.
+
+### What was done
+
+- `packages/web/src/components/TaskDialog.tsx` (new): a native `<dialog>`
+  opened with `showModal()`, `fixed inset-6`, rounded, `bg-grouped-secondary`
+  with a `bg-grouped` narrow column (`md:w-80`). Under `md` the columns stack
+  and the whole dialog scrolls; above it each column scrolls on its own.
+  The X (`aria-label="Close"`), a backdrop click (only when the press also
+  started on the backdrop, so a text selection dragged out doesn't close
+  it) and Escape close it. Empty summary, areas, related and PR rows are
+  left out. Related tasks show title and id and open in the same dialog;
+  ids not on the board are plain text.
+- `packages/web/src/components/Markdown.tsx` (new): `react-markdown` with
+  `remark-gfm`; links get `target="_blank" rel="noreferrer"`. Styled by a
+  new `.markdown` block in `packages/web/src/index.css` (headings, lists,
+  task lists, code, inline code, links, tables, blockquotes, rules), with
+  theme variables only.
+- `packages/web/src/components/icons/Xmark.tsx` (new): hand-drawn cross.
+- `packages/web/src/pages/Dashboard.tsx`: `TaskCard` is now one
+  `<button data-task-card={id}>` inside the `<li>` (hover and pressed tints
+  as a `before:` overlay, inset focus ring because the horizontal columns
+  clip overflow). `TaskMeta` is a `<span>` now (a `<p>` isn't allowed in a
+  button). The dashboard keeps `{ id, openedFrom }` in `useState` and
+  passes `onOpenTask` down through `Board` and both column components.
+- `packages/web/src/taskStatus.ts` (new): `statusLabel` and `statusDot`,
+  moved out of `Dashboard.tsx` so the dialog can use them too.
+- `packages/web/src/projectSelectors.ts`: `selectBoardTasksById` (a memoized
+  `Map` of the board's parsed tasks).
+- `packages/web/src/index.css`: new `backdrop` color token (light 35%, dark
+  60% black) and `:root:has(dialog[open]) { overflow: hidden }`, so the
+  page doesn't scroll behind the dialog.
+- `packages/web/package.json`: added `react-markdown` ^10.1.0 and
+  `remark-gfm` ^4.0.1.
+- `AGENTS.md`: the `web` note describes the task dialog, the new selector,
+  `taskStatus.ts`, the `Xmark` icon and the `backdrop` token.
+
+### Key findings
+
+- With no other target, `showModal()` focuses the first focusable element,
+  and in Chrome that is the scrolling column (scroll containers can take
+  focus), which then gets a ring around the whole column. So the dialog
+  focuses its title instead (`tabIndex={-1}`), on open and after switching
+  to a related task.
+- Safari doesn't focus a button on click, so the dialog's own focus
+  restore would fall back to `<body>`. On close, the dashboard focuses the
+  card that opened it again, found by `data-task-card` (it may have
+  remounted in another column).
+- Checked over CDP: card click, Enter on a focused card, related task
+  switch (focus goes to the new title), Escape, the X and a backdrop click
+  all work, and focus returns to the card. A click inside doesn't close it.
+  Appending a line to the open task's file showed up in the dialog within
+  about a second.
+
+### Decisions
+
+- Prop drilling `onOpenTask` instead of a context: it's only one level
+  through `Board` and the column props, and pages only export components
+  (React hot reload).
+- Added a `backdrop` theme token rather than a raw `bg-black/40`, to stay
+  inside the "theme tokens only" rule.
+- Title styling: 2xl bold; summary 17px `label-secondary`; the body sits
+  under a separator line.
+
+### Follow-ups
+
+- Links in task bodies open with `target="_blank"`. In Electron that opens a
+  new app window, not the system browser. A `setWindowOpenHandler` in
+  `app/src/main.ts` that sends them to `shell.openExternal` would fix it.
+  Relative links (e.g. to repo files) lead nowhere useful.
+- The PR row could link to GitHub once the web knows the repo URL (out of
+  scope here).

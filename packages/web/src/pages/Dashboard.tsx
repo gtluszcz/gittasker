@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { TaskStatusDto } from '@monorepo/server/src/messages'
 import { useBoardLayout } from '@monorepo/web/src/boardLayout'
@@ -6,8 +6,12 @@ import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { LockFill } from '@monorepo/web/src/components/icons/LockFill'
+import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
-import { selectBoard } from '@monorepo/web/src/projectSelectors'
+import {
+  selectBoard,
+  selectBoardTasksById,
+} from '@monorepo/web/src/projectSelectors'
 import type {
   Board as BoardData,
   BrokenProjectTask,
@@ -15,6 +19,7 @@ import type {
 } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
+import { statusDot, statusLabel } from '@monorepo/web/src/taskStatus'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 const connectionLabel: Record<ConnectionStatus, string> = {
@@ -31,29 +36,23 @@ const connectionDot: Record<ConnectionStatus, string> = {
   failed: 'bg-system-red',
 }
 
-const columnLabel: Record<TaskStatusDto, string> = {
-  backlog: 'Backlog',
-  to_do: 'To do',
-  in_progress: 'In progress',
-  finished: 'Finished',
-  cancelled: 'Cancelled',
-}
-
-// Each column's accent, one of Apple's system colors
-const columnDot: Record<TaskStatusDto, string> = {
-  backlog: 'bg-system-gray',
-  to_do: 'bg-system-blue',
-  in_progress: 'bg-system-orange',
-  finished: 'bg-system-green',
-  cancelled: 'bg-system-red',
-}
-
 // `/projects/$projectId`. The route's loader has waited for the first
 // snapshot; from here on the store's live state is shown: one board for the
 // whole project, each task once (its newest copy, `selectBoard`).
 export function Dashboard() {
   const { project, status, error } = useProject()
   const board = useProjectSelector(selectBoard)
+  const tasksById = useProjectSelector(selectBoardTasksById)
+  // The task shown in the dialog, and the card that opened it (where the
+  // focus goes back to). Only the id: the task itself is read live, so the
+  // dialog follows edits to its file, and closes if it leaves the board.
+  // React state only, never stored or put in the URL (the user's default).
+  const [openTask, setOpenTask] = useState<
+    { id: string; openedFrom: string } | undefined
+  >(undefined)
+  const onOpenTask = useCallback((id: string) => {
+    setOpenTask({ id, openedFrom: id })
+  }, [])
 
   // After a reconnect, the server may no longer know the project
   if (error?.isNotFound) return <ProjectNotFound />
@@ -87,7 +86,22 @@ export function Dashboard() {
 
       {/* Keyed by project: the columns' hand settings start over for
           another project */}
-      <Board key={project.id} columns={board.columns} />
+      <Board key={project.id} columns={board.columns} onOpenTask={onOpenTask} />
+
+      <TaskDialog
+        task={openTask && tasksById.get(openTask.id)}
+        tasksById={tasksById}
+        onShow={(id) => {
+          setOpenTask((current) => current && { ...current, id })
+        }}
+        onClose={() => {
+          // The dialog gives the focus back to what had it before, but a
+          // click doesn't focus a button in Safari, so the card is focused
+          // here (if it's still on the board)
+          if (openTask !== undefined) taskCard(openTask.openedFrom)?.focus()
+          setOpenTask(undefined)
+        }}
+      />
     </main>
   )
 }
@@ -100,7 +114,13 @@ export function Dashboard() {
 // the chevron; the lock's click makes the column automatic again. Not saved
 // anywhere (the user's rule): React state, gone on reload or another
 // project.
-function Board({ columns }: { columns: BoardData['columns'] }) {
+function Board({
+  columns,
+  onOpenTask,
+}: {
+  columns: BoardData['columns']
+  onOpenTask: (taskId: string) => void
+}) {
   const { layout } = useBoardLayout()
   const [collapsedByHand, setCollapsedByHand] = useState<
     // `undefined`: automatic (never set, or unlocked)
@@ -142,6 +162,7 @@ function Board({ columns }: { columns: BoardData['columns'] }) {
           tasks,
           collapsed,
           byHand: byHand !== undefined,
+          onOpenTask,
           focusRequest:
             focus?.status === status && focus.layout === layout
               ? focus.request
@@ -182,6 +203,7 @@ type ColumnProps = {
   focusRequest: number | undefined
   onToggle: () => void
   onUnlock: () => void
+  onOpenTask: (taskId: string) => void
 }
 
 // Moves the focus to the chevron that's shown after a chevron or lock
@@ -269,8 +291,9 @@ function Column({
   focusRequest,
   onToggle,
   onUnlock,
+  onOpenTask,
 }: ColumnProps) {
-  const label = columnLabel[status]
+  const label = statusLabel[status]
   const { collapseButton, expandButton } = useChevronFocus(
     focusRequest,
     collapsed
@@ -294,7 +317,7 @@ function Column({
         className={`board-column-body min-w-64 pt-1 ${collapsed ? 'absolute inset-x-0 top-0' : ''}`}
       >
         <h2 className="mb-2 flex items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
-          <span className={`size-2.5 rounded-full ${columnDot[status]}`} />
+          <span className={`size-2.5 rounded-full ${statusDot[status]}`} />
           {label}
           <button
             ref={collapseButton}
@@ -318,7 +341,7 @@ function Column({
         </h2>
         <ul className="space-y-2">
           {tasks.map((task) => (
-            <TaskCard key={task.task.id} task={task} />
+            <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
           ))}
         </ul>
       </div>
@@ -348,7 +371,7 @@ function Column({
           />
         </div>
         <span
-          className={`size-2.5 shrink-0 rounded-full ${columnDot[status]}`}
+          className={`size-2.5 shrink-0 rounded-full ${statusDot[status]}`}
         />
         <span className="whitespace-nowrap [writing-mode:vertical-rl]">
           {label}
@@ -373,8 +396,9 @@ function VerticalColumn({
   focusRequest,
   onToggle,
   onUnlock,
+  onOpenTask,
 }: ColumnProps) {
-  const label = columnLabel[status]
+  const label = statusLabel[status]
   const { collapseButton, expandButton } = useChevronFocus(
     focusRequest,
     collapsed
@@ -393,7 +417,7 @@ function VerticalColumn({
         className="board-column-body min-h-0 overflow-hidden"
       >
         <h2 className="flex h-10 items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
-          <span className={`size-2.5 rounded-full ${columnDot[status]}`} />
+          <span className={`size-2.5 rounded-full ${statusDot[status]}`} />
           {label}
           <button
             ref={collapseButton}
@@ -417,7 +441,7 @@ function VerticalColumn({
         </h2>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2">
           {tasks.map((task) => (
-            <TaskCard key={task.task.id} task={task} />
+            <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
           ))}
         </ul>
       </div>
@@ -429,7 +453,7 @@ function VerticalColumn({
         className={`board-column-strip absolute inset-x-0 top-0 flex h-10 items-center gap-2 rounded-xl bg-grouped-secondary px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
         <span
-          className={`size-2.5 shrink-0 rounded-full ${columnDot[status]}`}
+          className={`size-2.5 shrink-0 rounded-full ${statusDot[status]}`}
         />
         {label}
         <button
@@ -454,19 +478,46 @@ function VerticalColumn({
   )
 }
 
-function TaskCard({ task }: { task: ParsedProjectTask }) {
+// A card is one button that opens the task dialog. `data-task-card`
+// finds it again to give it the focus back when the dialog closes. The
+// hover and pressed tints are an overlay (`before:`), over the card's own
+// background; the focus ring is inset, since the horizontal layout's
+// columns clip what sticks out.
+function TaskCard({
+  task,
+  onOpen,
+}: {
+  task: ParsedProjectTask
+  onOpen: (taskId: string) => void
+}) {
   // Cancelled tasks won't be done: muted and struck through so they don't
   // read as active work
   const cancelled = task.content.status === 'cancelled'
   return (
-    <li className="rounded-xl bg-grouped-secondary px-4 py-3">
-      <p
-        className={`text-[15px] leading-snug ${cancelled ? 'text-label-tertiary line-through' : 'text-label'}`}
+    <li>
+      <button
+        type="button"
+        data-task-card={task.task.id}
+        onClick={() => {
+          onOpen(task.task.id)
+        }}
+        className="relative block w-full rounded-xl bg-grouped-secondary px-4 py-3 text-left before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:before:bg-fill-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue active:before:bg-fill"
       >
-        {task.content.title}
-      </p>
-      <TaskMeta task={task} />
+        <span
+          className={`block text-[15px] leading-snug ${cancelled ? 'text-label-tertiary line-through' : 'text-label'}`}
+        >
+          {task.content.title}
+        </span>
+        <TaskMeta task={task} />
+      </button>
     </li>
+  )
+}
+
+// The card of a task on the board, if it's there
+function taskCard(taskId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    `[data-task-card="${CSS.escape(taskId)}"]`
   )
 }
 
@@ -500,11 +551,11 @@ function BrokenTasks({ tasks }: { tasks: readonly BrokenProjectTask[] }) {
 // full path on hover)
 function TaskMeta({ task }: { task: ParsedProjectTask | BrokenProjectTask }) {
   return (
-    <p className="mt-1 flex items-baseline justify-between gap-3 text-xs text-label-secondary">
+    <span className="mt-1 flex items-baseline justify-between gap-3 text-xs text-label-secondary">
       <span className="truncate font-mono">{task.task.id}</span>
       <span className="truncate" title={task.worktreePath}>
         {folderName(task.worktreePath)}
       </span>
-    </p>
+    </span>
   )
 }

@@ -128,3 +128,15 @@ export const selectBoard = createSelector(
     }
   }
 )
+
+// The tasks on the board (those whose winning copy parsed), by id: the task
+// dialog reads its task and the related ones from here, so it stays live.
+export const selectBoardTasksById = createSelector(
+  [selectBoard],
+  (board): ReadonlyMap<string, ParsedProjectTask> =>
+    new Map(
+      board.columns.flatMap(({ tasks }) =>
+        tasks.map((task) => [task.task.id, task] as const)
+      )
+    )
+)

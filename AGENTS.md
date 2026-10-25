@@ -211,9 +211,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   result keeps its reference until the worktrees change; a selector passed
   to `useProjectSelector` must be memoized like this, or React loops):
   `selectProjectTasks` (each task once, the Latest snapshot rule, with the
-  worktree its copy came from) and `selectBoard` (one column per status in
+  worktree its copy came from), `selectBoard` (one column per status in
   `TASK_STATUSES` order, newest `updatedAt` first, then by id, plus the
-  unparsable files, by id). The dashboard is **one kanban board for the
+  unparsable files, by id) and `selectBoardTasksById` (the board's tasks
+  by id). Status labels and colors are in `web/src/taskStatus.ts`. The
+  dashboard is **one kanban board for the
   whole project**, never split by worktree: five status columns (all shown,
   with counts; the board scrolls sideways when narrow; an empty column
   collapses to a sideways strip, and its chevron overrides that by hand,
@@ -221,7 +223,23 @@ filesystem ──▶ server ──(websocket)──▶ web
   shows a lock next to its chevron, whose space slides open and shut,
   and a click on the lock makes the column automatic again), wide rounded
   cards with the title, the id and the worktree's folder name, and broken
-  task files as error cards in a strip above the board. **Board toolbar**
+  task files as error cards in a strip above the board. **Task dialog**
+  (`web/src/components/TaskDialog.tsx`): every task card (both layouts) is
+  one button that opens the task's details in a native modal `<dialog>`
+  (`showModal()`) over almost the whole window; broken-file cards open
+  nothing. The wide column has the title, the `summary` (left out when
+  empty) and the body as Markdown (`web/src/components/Markdown.tsx`:
+  `react-markdown` + `remark-gfm`, raw HTML not rendered, links open in a
+  new window, styled by the `.markdown` block in `index.css`); the narrow
+  one has status, id, worktree, file path, updated time, areas, related
+  tasks (a click shows that task in the same dialog; an id not on the
+  board is plain text), PR (`#16`, no link) and format version, leaving
+  out empty rows. Under `md` the columns stack and the whole dialog
+  scrolls. The X, a click on the backdrop and Escape close it, and the
+  focus goes back to the card. The dashboard keeps only the open task's
+  id (React state, never stored or put in the URL) and reads the task
+  live through `selectBoardTasksById`, so file edits show while it's
+  open, and it closes if the task leaves the board. **Board toolbar**
   (`web/src/components/BoardToolbar.tsx`): a row right below the project
   page's header, above the broken-files strip and the columns, its
   controls on the right (it scrolls with the page, clear of the theme
@@ -242,15 +260,15 @@ filesystem ──▶ server ──(websocket)──▶ web
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
-  `RectangleSplit3x1`). They're hand-drawn in the SF Symbols style, never
+  `RectangleSplit3x1`, `Xmark`). They're hand-drawn in the SF Symbols style, never
   copied: Apple's license doesn't allow SF Symbols in a web app. No inline
   `<svg>` elsewhere. **Theme:** Apple's system
   colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light
   values; the dark values override the same variables once, in
   `:root { @variant dark { … } }`): `grouped`,
   `grouped-secondary` (cards, list rows), `label`, `label-secondary`,
-  `label-tertiary`, `separator`, `fill`, `fill-tertiary`,
-  `system-gray|blue|orange|green|red`. Use these names (`bg-grouped`,
+  `label-tertiary`, `separator`, `fill`, `fill-tertiary`, `backdrop` (the
+  dimmed page behind a modal), `system-gray|blue|orange|green|red`. Use these names (`bg-grouped`,
   `text-label-secondary`), never raw colors; every page does. **Auto /
   Light / Dark:** the root route's component, `web/src/pages/Root.tsx`,
   keeps the chosen theme in a `useState` (start: `auto`) and renders the
