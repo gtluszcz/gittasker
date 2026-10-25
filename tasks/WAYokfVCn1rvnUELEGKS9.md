@@ -2,16 +2,17 @@
 title: Give task definitions a fixed Markdown structure, like the report
 version: 5
 type: chore
-status: in_progress
-updatedAt: 2026-10-25T14:32:06.489Z
+status: finished
+updatedAt: 2026-10-25T14:32:38.631Z
 summary: >-
-  Add a definition template to the gittasker plugin's skills (a
-  `## Definition` heading with `###` sections: Goal, Context, User's
-  decisions, What to do, Out of scope, Docs, Done when), written like the
-  report template in `working-on-tasks`, and make `managing-tasks` and
-  `task-files` require it for new tasks.
+  Added a definition template to `managing-tasks` (`## Definition`, then
+  `###` Goal, Context, User's decisions, What to do, Out of scope, Docs,
+  Done when; empty sections left out except Goal and Done when; Done when a
+  plain list) and made `task-files` show and require it; a convention only,
+  not checked by the parser. PR #21.
 areas: [repo]
 related: [cB6V5JxJlh17qt3YF0ll0]
+pr: 21
 ---
 
 ## Definition
@@ -147,7 +148,7 @@ check.
 
 The definition template is in `managing-tasks` (new "The definition"
 section), and `task-files` and the plugin README point to it. Skills only;
-no code changed. Checks pass; PR pending.
+no code changed. Checks pass; PR #21 is open.
 
 ### What was done
 
