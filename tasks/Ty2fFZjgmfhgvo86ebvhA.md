@@ -2,15 +2,17 @@
 title: Show one task per row in the vertical board layout
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-10-25T16:30:22.609Z
+status: finished
+updatedAt: 2026-10-25T16:30:56.225Z
 summary: >-
-  In the vertical board layout, each status column lists its cards one per
-  row, full width, instead of the responsive grid of cards
-  (`grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]` in `VerticalColumn`,
-  `web/src/pages/Dashboard.tsx`). Nothing else about the layout changes.
+  In the vertical board layout, each status column now lists its cards one
+  per row, full width: `VerticalColumn`'s `<ul>` in
+  `web/src/pages/Dashboard.tsx` is `space-y-2` (like the horizontal column)
+  instead of the responsive grid. `TaskCard` and the broken-files strip are
+  unchanged; `AGENTS.md` "Two layouts" updated.
 areas: [web]
 related: [wkSsgh5zllCPz63davoV1, F3BoixDwjL4d9fjXDS8Nn]
+pr: 24
 ---
 
 ## Definition
