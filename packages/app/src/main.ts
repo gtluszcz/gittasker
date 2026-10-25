@@ -1,5 +1,12 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, utilityProcess } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  shell,
+  utilityProcess,
+} from 'electron'
 import type { OpenDialogOptions } from 'electron'
 import type { ServerOptions } from '@monorepo/server/src/server'
 import { IpcChannel } from '@monorepo/app/src/ipc'
@@ -16,11 +23,26 @@ const preload = join(__dirname, 'preload.electron.cjs')
 // Set by the `dev` script to the web's Vite dev server, for hot reload.
 const rendererUrl = process.env['RENDERER_URL']
 
+// Whether `url` is an absolute URL with one of `protocols` (e.g. `https:`).
+function hasProtocol(url: string, protocols: string[]): boolean {
+  try {
+    return protocols.includes(new URL(url).protocol)
+  } catch {
+    return false
+  }
+}
+
 function createWindow(serverPort: number) {
   const window = new BrowserWindow({
     width: 1000,
     height: 700,
     webPreferences: { preload },
+  })
+  // No page ever opens a new app window (`target="_blank"`, `window.open`):
+  // web links go to the system browser instead, anything else is dropped.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (hasProtocol(url, ['http:', 'https:'])) void shell.openExternal(url)
+    return { action: 'deny' }
   })
   void window.loadURL(rendererUrl ?? `http://localhost:${String(serverPort)}/`)
 }
@@ -70,6 +92,19 @@ ipcMain.handle(IpcChannel.pickFolder, async (event) => {
     ? dialog.showOpenDialog(options)
     : dialog.showOpenDialog(window, options))
   return result.canceled ? null : (result.filePaths[0] ?? null)
+})
+
+// `window.native.openExternal(url)`: the system's default browser (or mail
+// app). Only `http:`, `https:` and `mailto:`, so a page can't open files or
+// other apps' custom protocols through it.
+ipcMain.handle(IpcChannel.openExternal, async (_event, url: unknown) => {
+  if (
+    typeof url !== 'string' ||
+    !hasProtocol(url, ['http:', 'https:', 'mailto:'])
+  ) {
+    throw new Error(`Not an http, https or mailto URL: ${String(url)}`)
+  }
+  await shell.openExternal(url)
 })
 
 void app.whenReady().then(async () => {

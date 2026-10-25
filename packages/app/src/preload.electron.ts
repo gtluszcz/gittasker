@@ -9,6 +9,8 @@ const native: Native = {
   target: 'electron',
   pickFolder: () =>
     ipcRenderer.invoke(IpcChannel.pickFolder) as Promise<string | null>,
+  openExternal: (url) =>
+    ipcRenderer.invoke(IpcChannel.openExternal, url) as Promise<void>,
 }
 
 contextBridge.exposeInMainWorld('native', native)

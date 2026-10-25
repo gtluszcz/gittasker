@@ -5,4 +5,7 @@
 export const IpcChannel = {
   // `window.native.pickFolder()`: resolves with a path or `null`
   pickFolder: 'native:pickFolder',
+  // `window.native.openExternal(url)`: resolves once the URL is handed to
+  // the system, rejects for a URL it won't open
+  openExternal: 'native:openExternal',
 } as const
