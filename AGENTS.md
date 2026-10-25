@@ -260,16 +260,16 @@ filesystem ──▶ server ──(websocket)──▶ web
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
-  `RectangleSplit3x1`, `Xmark`). They're hand-drawn in the SF Symbols style, never
-  copied: Apple's license doesn't allow SF Symbols in a web app. No inline
-  `<svg>` elsewhere. **Theme:** Apple's system
+  `RectangleSplit3x1`, `Xmark`). They're hand-drawn in the SF Symbols
+  style, never copied: Apple's license doesn't allow SF Symbols in a web
+  app. No inline `<svg>` elsewhere. **Theme:** Apple's system
   colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light
   values; the dark values override the same variables once, in
   `:root { @variant dark { … } }`): `grouped`,
   `grouped-secondary` (cards, list rows), `label`, `label-secondary`,
   `label-tertiary`, `separator`, `fill`, `fill-tertiary`, `backdrop` (the
-  dimmed page behind a modal), `system-gray|blue|orange|green|red`. Use these names (`bg-grouped`,
-  `text-label-secondary`), never raw colors; every page does. **Auto /
+  dimmed page behind a modal), `system-gray|blue|orange|green|red`. Use
+  these names (`bg-grouped`, `text-label-secondary`), never raw colors; every page does. **Auto /
   Light / Dark:** the root route's component, `web/src/pages/Root.tsx`,
   keeps the chosen theme in a `useState` (start: `auto`) and renders the
   segmented picker, fixed in the top right corner of every page, over the
@@ -392,8 +392,12 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
 - **Commits:** the maintainer commits directly to `main`, with short
   imperative subjects. Commit only when asked.
 - **Remote:** `origin` is the private GitHub repo `gtluszcz/gittasker`, with
-  `main` as the default branch. Agents never push or open PRs unless told
-  to; the maintainer pushes.
+  `main` as the default branch. **Worker agents open a pull request** when
+  their task is finished and the checks pass: they push their branch under
+  a short descriptive name, open the PR against `main` and record its
+  number as the task's `pr` (`orchestrating-tasks` has the steps). They
+  never merge it; the maintainer merges, or tells the orchestrator to.
+  Otherwise agents never push unless told to.
 
 ## Verify before finishing
 
