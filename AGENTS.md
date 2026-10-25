@@ -48,9 +48,11 @@ filesystem ──▶ server ──(websocket)──▶ web
 - **`server`**: Express + `ws` on one HTTP server. `startServer(options)`
   returns `{ port, close }`. `port: 0` picks a free port, and the returned
   `port` is the real one. `webRoot` is a built `web/dist/<target>` folder
-  served statically at `/` (`undefined`: API only). Data
-  flows over the websocket at `/ws`: a `snapshot` (the project and its
-  worktrees) on connect, then one message per event. Besides the web files,
+  served statically at `/` (`undefined`: API only). The server watches
+  nothing at startup (there's no `PROJECT_PATH`): live data flows over
+  the websocket at `/ws?project=<id>`, for a stored project's id. Each
+  connection gets that project's `snapshot` (the project and its worktrees)
+  first, then one message per event of that project only. Besides the web files,
   HTTP has `/api/health` and `/api/projects` (below); any other page path
   (no file extension, not under `/api` or `/ws`) gets `index.html`, the SPA
   fallback in `app.ts`. **REST rule:** the live state of the watched project
@@ -64,8 +66,20 @@ filesystem ──▶ server ──(websocket)──▶ web
   errors `ApiErrorDto` (`{ error }`), in `server/src/api.ts` (shared with
   `web`, so no Node imports). The id is `describeProject`'s, so every
   worktree and subfolder of a repo is one project. No update endpoint: a
-  different path is a different project. Nothing watches the stored
-  projects yet; the server still watches only `projectPath`.
+  different path is a different project. Deleting a project doesn't
+  disconnect pages that are watching it.
+- **Watching (`server/src/websocket.ts`, `server/src/projectRegistry.ts`):**
+  `websocket.ts` looks the `project` id up in the data store and hands the
+  connection to the registry. The registry keeps one `Project` (filesystem
+  watcher) per id, shared by all of that id's connections: `acquire(id,
+  path, client)` starts it for the first connection and returns the
+  snapshot; `release(id, client)` (on socket close) stops it **at once**
+  when the last one leaves (no grace period, so a page reload stops and
+  restarts the watcher). It logs `Watching project <id> at <path>` and
+  `Stopped watching project <id>`. `close()` stops every watcher. A socket
+  the server refuses is closed with a `CloseCode` from `messages.ts`
+  (shared with `web`): `4400` no `project` parameter, `4404` unknown id,
+  `4500` can't watch it (the reason says why, e.g. the folder is gone).
 - **Data folder (`dataDir`):** `server/src/dataStore.ts` keeps
   `<dataDir>/data.json`: `{ "projects": { "<id>": { "path": "…" } } }`.
   Other top-level keys are kept when it's rewritten. The folder and file are
@@ -81,8 +95,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   defaults keep them apart (Electron: `userData`; standalone:
   `~/.config/gittasker`).
 - **The server's host interface:** `ServerOptions` (`server/src/server.ts`)
-  is everything a host provides: `port`, `projectPath`, `webRoot` and
-  `dataDir` (the folder for the server's own files, above). Each host has a
+  is everything a host provides: `port`, `webRoot` and `dataDir` (the folder for the server's own files, above). Each host has a
   thin entry file that builds the options, starts the server and reports on
   it; the server code is the same for both:
   - standalone, `server/src/index.ts`: options from env vars, logs to the
@@ -94,23 +107,37 @@ filesystem ──▶ server ──(websocket)──▶ web
   The `server` package never depends on Electron.
 - **Project id:** `server/src/projectInfo.ts` derives the project's `id` (the
   first 12 hex chars of a SHA-256 of the git common dir's real path) and
-  `name` (the repo folder's name) from `projectPath`. The id is the same
+  `name` (the repo folder's name) from a project's path. The id is the same
   across restarts and for every worktree and subfolder of the repo.
 - **`server/src/messages.ts`**: the wire types (`ServerMessage`,
-  `ProjectDto`, `TaskDto`, `WorktreeDto`). They're shared with `web`, so
-  this file must not import anything Node-specific.
+  `ProjectDto`, `TaskDto`, `WorktreeDto`) and the websocket's `CloseCode`s.
+  They're shared with `web`, so this file must not import anything
+  Node-specific.
 - **`web`**: React + Tailwind + TanStack Router (code-based routes in
   `web/src/router.ts`, browser history; pages in `web/src/pages/`, kept apart
-  so React hot reload works). Routes: `/` (welcome, links to the server's
-  project) and `/projects/$projectId` (dashboard; its loader awaits the
-  store's `ready` and throws `notFound()` for another id). The websocket lives
-  outside React in `web/src/projectStore.ts`: one store per page from
-  `getProjectStore()`, which closes the previous copy on hot reload through
-  `import.meta.hot.data`. It keeps a live copy of the project and worktrees
-  and reconnects every second. The router gets the store once, as router
-  context; loaders only use that store (never a new connection), and
-  components read live state with `useProject` (`useSyncExternalStore` on the
-  context's store). The page is always served by the
+  so React hot reload works). Routes: `/` (welcome) and
+  `/projects/$projectId` (dashboard). **The welcome page is REST only:** it
+  lists `/api/projects` with `fetch` and opens no websocket. The websockets
+  live outside React in `web/src/projectStore.ts`: one store per project id,
+  each with its own socket to `/ws?project=<id>`, keeping a live copy of the
+  project and worktrees and reconnecting every second, except after a
+  `CloseCode` (then `status` is `failed` and `ready` rejects with a
+  `ProjectStoreError`). The page's one registry, `projectStores`
+  (`get(id)` returns or creates a store, `release(id)` closes and drops
+  it), is the router's context; a hot reload closes the previous module
+  copy's stores through `import.meta.hot.data`. The project route's loader
+  `get`s its store, awaits `ready` (`4404` → `notFound()`, other codes →
+  `ProjectError` with the server's reason) and returns the store. Leaving a
+  project closes its socket, so the server stops watching it. **TanStack
+  runs `onEnter`/`onStay`/`onLeave` per route, not per match:** going from
+  one project to another is `onStay` with the new params. So `onEnter` and
+  `onStay` call `releaseAllExcept(projectId)` and `onLeave` calls
+  `releaseAll()`. Chrome's back/forward cache keeps a left page's sockets
+  open, so `pagehide` releases every store and a `pageshow` from that cache
+  reruns the loaders (`router.invalidate()`). The route has
+  `preload: false` (a hover preload would connect without entering the
+  route) and `gcTime: 0` (no cached loader data holding a released store). Components read live state with `useProject`
+  (`useSyncExternalStore` on the loader's store). The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never
   give the web its server address any other way. The web is built per host:
@@ -157,8 +184,17 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
 - The server alone serves the dashboard from `WEB_ROOT` (default
   `packages/web/dist/browser`); run `yarn workspace @monorepo/web
   build:browser` first.
-- `PROJECT_PATH` sets the repo to watch (default: cwd; any subfolder of the repo
-  works).
+- **A fresh data folder has no projects.** Add one with `curl` (any
+  folder inside a git repo), then open `/projects/<id>` from the welcome
+  page:
+
+  ```bash
+  curl -X POST localhost:3000/api/projects \
+    -H 'Content-Type: application/json' -d "{\"path\": \"$PWD\"}"
+  ```
+
+  For the app, use its `SERVER_PORT`. In `app dev`, the data folder is
+  Electron's `userData` for the app's name.
 - `DATA_DIR` sets the standalone server's data folder (default
   `~/.config/gittasker`). In Electron it's `app.getPath('userData')`.
 

@@ -1,5 +1,4 @@
 import type { TaskDto, TaskStatusDto } from '@monorepo/server/src/messages'
-import { useParams } from '@tanstack/react-router'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import { useProject } from '@monorepo/web/src/useProject'
 
@@ -7,6 +6,7 @@ const statusLabel = {
   connecting: 'Connecting…',
   open: 'Connected',
   closed: 'Disconnected, retrying…',
+  failed: 'Disconnected',
 } as const
 
 const taskStatusLabel: Record<TaskStatusDto, string> = {
@@ -26,13 +26,13 @@ const taskStatusStyle: Record<TaskStatusDto, string> = {
 }
 
 // `/projects/$projectId`. The route's loader has waited for the first
-// snapshot and checked the id; from here on the store's live state is shown.
+// snapshot; from here on the store's live state is shown.
 export function Dashboard() {
-  const { projectId } = useParams({ from: '/projects/$projectId' })
-  const { project, worktrees, status } = useProject()
+  const { project, worktrees, status, error } = useProject()
 
-  // The server may come back watching another project after a reconnect
-  if (project?.id !== projectId) return <ProjectNotFound />
+  // After a reconnect, the server may no longer know the project
+  if (error?.isNotFound) return <ProjectNotFound />
+  if (project === undefined) return null
 
   return (
     <main className="mx-auto max-w-3xl p-6">
@@ -40,6 +40,9 @@ export function Dashboard() {
         <h1 className="text-2xl font-bold">{project.name}</h1>
         <span className="text-sm text-gray-500">{statusLabel[status]}</span>
       </header>
+      {error !== undefined && (
+        <p className="mb-6 text-sm text-red-600">{error.message}</p>
+      )}
 
       {worktrees.length === 0 ? (
         <p className="text-gray-500">No worktrees.</p>
