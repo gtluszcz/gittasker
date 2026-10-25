@@ -4,7 +4,7 @@ import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
 import { Markdown } from '@monorepo/web/src/components/Markdown'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
-import { statusDot, statusLabel } from '@monorepo/web/src/taskStatus'
+import { statusDot, statusLabel, typeLabel } from '@monorepo/web/src/taskStatus'
 
 type TaskDialogProps = {
   // The task to show; `undefined` closes the dialog (none is open, or the
@@ -155,6 +155,7 @@ function TaskFields({
           {statusLabel[content.status]}
         </span>
       </Field>
+      <Field label="Type">{typeLabel[content.type]}</Field>
       <Field label="Id">
         <span className="block font-mono text-[13px] break-all select-all">
           {task.task.id}

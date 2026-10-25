@@ -26,7 +26,7 @@ the user; don't fix it yourself.
 ## Scanning tasks: frontmatter first
 
 The frontmatter is written so that an agent can work from it alone: it says
-what each task is, where it stands, what came out of it, which areas it
+what each task is, what kind of work it is, where it stands, what came out of it, which areas it
 touched, which tasks it's connected to and its PR. **When you need an
 overview of the tasks** (what exists, what's open, what touched an area,
 what a task led to), print every task's frontmatter and work from that:
@@ -56,12 +56,13 @@ Never make up an id by hand or derive it from the title.
 ## File format
 
 A task file is Markdown with YAML frontmatter. The current format version is
-**4**; always write it for new tasks.
+**5**; always write it for new tasks.
 
 ```markdown
 ---
 title: Short imperative summary of the task
-version: 4
+version: 5
+type: feature
 status: to_do
 updatedAt: 2026-10-25T10:42:07.123Z
 summary: >-
@@ -81,8 +82,17 @@ The task definition: what to do, relevant context, and when it is done.
 
 - `title`: one line, imperative ("Parse task files in filesystem").
 - `version`: the task file format version, not a revision counter. Don't
-  bump it when you edit the task (the one exception: upgrading v2 or v3 to
-  v4, below).
+  bump it when you edit the task (the one exception: upgrading v2, v3 or v4
+  to v5, below).
+- `type`: what kind of work the task is. Required since version 5; it must
+  be one of:
+  - `feature`: adds or changes what the product does.
+  - `fix`: corrects something that's wrong (a bug, a broken behaviour, a
+    mistake in earlier work).
+  - `chore`: work that doesn't change what the product does: tooling,
+    docs, dependencies, agent skills, the repo.
+
+  Tasks from older versions are read as `feature`.
 - `status`: where the task stands. Required since version 2; it must be one
   of:
   - `backlog`: not planned yet.
@@ -139,11 +149,12 @@ The body has two parts:
 
 ## Older versions
 
-**Upgrade a version 2 or 3 task to version 4 when you edit it.** In the same
-edit, set `version: 4`, add `updatedAt` with the current time (a v2 file has
-none), and add `summary`, `areas`, `related` and `pr` from the task's
-definition and report. This is the only upgrade allowed: otherwise **never
-upgrade an existing task file's version**. A version 1 task (no `status`)
+**Upgrade a version 2, 3 or 4 task to version 5 when you edit it.** In the
+same edit, set `version: 5` and add `type`, chosen from the task's
+definition (above); a v2 or v3 file also gets `updatedAt` with the current
+time (a v2 file has none) and `summary`, `areas`, `related` and `pr` from
+the task's definition and report. This is the only upgrade allowed:
+otherwise **never upgrade an existing task file's version**. A version 1 task (no `status`)
 stays version 1 and has no status or `updatedAt` to update; the dashboard
 shows it as `finished`.
 
@@ -160,8 +171,9 @@ How to decide which tasks to create, and what goes in a definition, is in
 `managing-tasks`. The file itself:
 
 1. Generate a fresh id with the command above.
-2. Write `tasks/<id>.md` with the version 4 frontmatter: `updatedAt` set to
-   the current time, `summary` stating the goal, `status` as decided, and
-   `areas` and `related` as far as you know them.
+2. Write `tasks/<id>.md` with the version 5 frontmatter: `type` for the
+   kind of work, `updatedAt` set to the current time, `summary` stating the
+   goal, `status` as decided, and `areas` and `related` as far as you know
+   them.
 3. Write the definition below it. Leave out `## Report`; the agent who takes
    the task writes it.

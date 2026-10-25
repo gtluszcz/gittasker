@@ -1,8 +1,9 @@
 ---
 title: Add the task type in format version 5
-version: 4
-status: backlog
-updatedAt: 2026-10-25T13:15:40.471Z
+version: 5
+type: feature
+status: in_progress
+updatedAt: 2026-10-25T14:17:50.313Z
 summary: >-
   Add task file format version 5 with a required `type` (`feature`, `chore`
   or `fix`) in `packages/filesystem/src/content.ts`; v1–v4 files migrate as
@@ -121,3 +122,52 @@ Files from older versions are read as features.
 - No existing task file other than this one was changed.
 - `yarn lint`, `yarn test` and the web's type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Format version 5 with a required `type` is in, wired through to the task
+dialog, and the skills and `AGENTS.md` describe it. All checks pass; the
+PR is next.
+
+### What was done
+
+- `packages/filesystem/src/content.ts`: `TYPES` / `Type` (with what each
+  kind means), `ContentV5`, `parseV5` (with `parseType`: `Missing type`,
+  `Invalid type: "…"`), `migrateV4` (`type: 'feature'`), added to
+  `Versions`, `PARSERS` and `MIGRATIONS`.
+- Tests: `content.vi.test.ts` (a v5 file parses; each type; missing,
+  empty, unknown, wrong-case and non-text types are errors; a v5 file
+  still needs the v4 fields; v1–v4 files come out as v5 features;
+  `migrateV4`; the unknown-version test now uses 6), and the fixtures in
+  `task.vi.test.ts` and `web/src/projectStore.vi.test.ts`.
+- `packages/server/src/messages.ts`: `TaskTypeDto` and
+  `TaskContentDto.type`.
+- Web: `typeLabel` in `web/src/taskStatus.ts`; a Type row right after
+  Status in `TaskFields` (`TaskDialog.tsx`), plain text.
+- Skills: `task-files` (current version 5, `type` in the example and the
+  field list, the v2/v3/v4 → v5 upgrade rule, creating writes v5),
+  `managing-tasks` (choosing the type), `working-on-tasks` (upgrade rule,
+  check `type`). `orchestrating-tasks` names no version; unchanged.
+- `AGENTS.md`: version 5 in "Task file format versions" (not upgraded in
+  this repo, upgrade on edit), the dialog's Type row and `typeLabel`.
+- This file was upgraded to v5 (`type: feature`); no other task file was
+  changed.
+
+### Decisions
+
+- `parseV5` is written out in full like `parseV4` (no reuse), matching the
+  file's one-parser-per-version style; the field order checks `type` last,
+  so a v5 file missing both `summary` and `type` reports `Missing summary`.
+- `type` sits right after `version` in the skill's example frontmatter.
+- `typeLabel` lives in `taskStatus.ts` next to the status labels, rather
+  than a new file.
+- In the skills, a request mixing kinds of work is "usually several tasks;
+  if it stays one, pick the kind of its main change" (my wording).
+
+### Key findings
+
+- The worktree had no `node_modules`, so `npx vitest` silently resolved to
+  the main checkout's packages; run `yarn install` in a fresh worktree
+  first.

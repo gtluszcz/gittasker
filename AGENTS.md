@@ -53,15 +53,19 @@ them):
   exactly `new Date().toISOString()`), set by whoever edits the file on
   every edit. v1 and v2 files migrate with the fixed `updatedAt`
   `VERSION_3_INTRODUCED_AT` (`2026-10-25T09:59:31.862Z`, when v3 was
-  introduced, chosen by the user), so it's never empty. The current version
-  is **4**, which adds fields for agents, so they can work from the
-  frontmatter without reading task bodies (the user's request): `summary`
-  (required; the goal, then what came out of it), and the optional `areas`
-  (packages touched), `related` (connected task ids) and `pr` (PR number).
-  Older files migrate with an empty summary, empty lists and no PR. Every
-  task in this repo was upgraded to v4 when it was introduced (the user's
-  one-off decision, v1 files included); an agent that edits a v2 or v3 file
-  upgrades it to v4 in the same edit, and v1 files otherwise stay v1.
+  introduced, chosen by the user), so it's never empty. v4 added fields
+  for agents, so they can work from the frontmatter without reading task
+  bodies (the user's request): `summary` (required; the goal, then what
+  came out of it), and the optional `areas` (packages touched), `related`
+  (connected task ids) and `pr` (PR number). Older files migrate with an
+  empty summary, empty lists and no PR. Every task in this repo was
+  upgraded to v4 when it was introduced (the user's one-off decision, v1
+  files included). The current version is **5**, which adds the required
+  `type`: `feature`, `chore` or `fix` (`TYPES`; the user's request). Older
+  files migrate as `feature`. This repo's files were **not** upgraded to
+  v5 (the user's decision): an agent that edits a v2, v3 or v4 file
+  upgrades it to v5 in the same edit, setting its real type (and, for
+  v2/v3, the v4 fields), and v1 files stay v1.
 - **Scan task frontmatter first:** for an overview of the tasks, agents
   print every task's frontmatter (the command is in the `task-files` skill)
   and read a task's body only when they need its details. The dashboard
@@ -214,7 +218,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   worktree its copy came from), `selectBoard` (one column per status in
   `TASK_STATUSES` order, newest `updatedAt` first, then by id, plus the
   unparsable files, by id) and `selectBoardTasksById` (the board's tasks
-  by id). Status labels and colors are in `web/src/taskStatus.ts`. The
+  by id). Status labels and colors, and type labels, are in
+  `web/src/taskStatus.ts`. The
   dashboard is **one kanban board for the
   whole project**, never split by worktree: five status columns (all shown,
   with counts; the board scrolls sideways when narrow; an empty column
@@ -231,8 +236,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   empty) and the body as Markdown (`web/src/components/Markdown.tsx`:
   `react-markdown` + `remark-gfm`, raw HTML not rendered, links open in a
   new window, styled by the `.markdown` block in `index.css`); the narrow
-  one has status, id, worktree, file path, updated time, areas, related
-  tasks (a click shows that task in the same dialog; an id not on the
+  one has status, type (plain text), id, worktree, file path, updated
+  time, areas, related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`, no link) and format version, leaving
   out empty rows. Under `md` the columns stack and the whole dialog
   scrolls. The X, a click on the backdrop and Escape close it, and the
