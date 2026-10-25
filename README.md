@@ -31,6 +31,10 @@ packages
 - **eslint** - Shared ESLint configurations for TypeScript, React, and JSON
 - **tsconfig** - Shared TypeScript configurations
 
+`plugins/gittasker` is a Claude Code plugin with the agent skills for task
+files (see its README); `.claude-plugin/marketplace.json` makes this repo
+its marketplace.
+
 ## Scripts
 
 ### Linting

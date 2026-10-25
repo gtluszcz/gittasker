@@ -1,0 +1,7 @@
+{
+  "name": "gittasker",
+  "description": "Skills for keeping a project's tasks as gittasker task files: the format, working on a task, managing tasks and orchestrating worker agents.",
+  "author": {
+    "name": "Grzegorz Tłuszcz"
+  }
+}

@@ -19,8 +19,33 @@ them):
   extension or none; the task id is the basename without extension
   (`tasks/task_001.md` → `task_001`). Agents write tasks as
   `tasks/<nanoid>.md` with frontmatter and a report; the `task-files` skill
-  (`.claude/skills/task-files/SKILL.md`) has the rules. Read it before
-  creating or editing a task file. Task files are never renamed.
+  has the rules (below). Read it before creating or editing a task file.
+  Task files are never renamed.
+- **Task skills (the `gittasker` plugin):** the skills for working with
+  tasks live in `plugins/gittasker/skills/`, as a Claude Code plugin, so
+  other projects can install them too (`plugins/gittasker/README.md`):
+  `task-files` (the format; reading and editing task files),
+  `working-on-tasks` (the agent that owns a task), `managing-tasks`
+  (turning requests into tasks, the backlog, cancelling) and
+  `orchestrating-tasks` (handing tasks to worker agents). They load as
+  `gittasker:<skill>`. The repo is its own marketplace
+  (`.claude-plugin/marketplace.json`), and `.claude/settings.json` enables
+  the plugin from this checkout (a `directory` source, which resolves to
+  the main checkout, also from worktrees), so edits apply at the next
+  session start or after `/reload-plugins`. The skills are for any project:
+  keep gittasker-only details here, not in them. Validate after editing
+  with `claude plugin validate .` (warnings about `version`, a license and
+  an icon only matter for Anthropic's public directory; `version` is left
+  out on purpose, so every commit is an update).
+- **This repo's task conventions** (what the skills leave to the project):
+  `areas` are `filesystem`, `server`, `web`, `app`, and `repo` for work
+  outside the packages. The user decides which requests become tasks;
+  changes they ask the main session to make directly (tooling, docs,
+  skills) don't need one. Work on tasks is usually done by worker agents
+  that an orchestrator starts (`orchestrating-tasks`). The project's checks
+  are under "Verify before finishing" below; an orchestrator verifying a
+  worker runs `yarn test --force`, so Turbo doesn't reuse the worker's
+  cached results.
 - **Task file format versions** (`packages/filesystem/src/content.ts`): a new
   version is needed only when a feature must store something tasks don't hold
   yet. Only the user decides this: never add a version or change the format

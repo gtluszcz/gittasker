@@ -1,0 +1,14 @@
+{
+  "name": "gittasker",
+  "description": "The gittasker plugin: task file skills for agents.",
+  "owner": {
+    "name": "Grzegorz Tłuszcz"
+  },
+  "plugins": [
+    {
+      "name": "gittasker",
+      "source": "./plugins/gittasker",
+      "description": "Skills for keeping a project's tasks as gittasker task files: the format, working on a task, managing tasks and orchestrating worker agents."
+    }
+  ]
+}

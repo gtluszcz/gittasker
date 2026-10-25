@@ -1,0 +1,107 @@
+---
+name: working-on-tasks
+description: How to work on a gittasker task you own — status, keeping the report and frontmatter current, open questions, follow-ups and committing. Use whenever you start, continue or finish work on a task in tasks/, whether the user or an orchestrator agent gave it to you.
+---
+
+# Working on a task
+
+You own exactly one task at a time: the one your manager gave you. Your
+manager is whoever gave you the task:
+
+- **the user**, when you work alone in the project (one agent at a time), or
+- **an orchestrator agent** that started you in your own worktree (the
+  `orchestrating-tasks` skill); then the user talks only to it, and your
+  questions go to it.
+
+Read the `task-files` skill first: it has the format, and the rules for
+`updatedAt`, `summary` and the other fields.
+
+## While you work
+
+- **Edit only your own task file.** Never touch other task files, even to
+  fix a typo; other agents own them, and editing them causes conflicts
+  between worktrees. (When you also manage the tasks, as a lone agent does,
+  `managing-tasks` says when you may edit others.)
+- **Don't rewrite the definition.** If it's wrong or unclear, note it under
+  Open questions and tell your manager.
+- **Keep the status current**: set `status: in_progress` when you start and
+  `status: finished` when the work is done. If your task is version 2 or 3,
+  upgrade it to version 4 in that first edit (`task-files`). A version 1
+  task has no status; leave its frontmatter alone.
+- **Keep the report current while you work**, not only at the end. Update
+  it after each meaningful step (a finding, a decision, a finished piece of
+  work), so the dashboard shows real progress and the next agent can pick
+  up if you stop.
+- **Keep the frontmatter accurate**: rewrite `summary` when the work changes
+  direction, and when you finish, so it says what came out of the task.
+  Check `areas` and `related` too. When you open a PR, add its number as
+  `pr` and commit (and push) that too.
+- **Set `updatedAt` on every edit** of the file, report updates included.
+- **Continuing a relay:** if you took over from a previous agent, the report
+  already has content. Build on it: add what you did and update what
+  changed. Don't erase earlier findings; mark them outdated if they no
+  longer hold.
+
+## Questions and decisions
+
+- Small, reversible choices you make yourself, and record under Decisions.
+- A decision that matters (design, scope, anything costly to undo, anything
+  the project's rules reserve for the user): write it under Open questions
+  with your recommended answer, and ask your manager before going on.
+- **Never cancel your own task.** If you think it should be cancelled, say
+  so under Open questions and ask your manager.
+
+## The report
+
+Report template (drop sections that would be empty):
+
+```markdown
+## Report
+
+### Summary
+
+Two or three sentences: where the task stands and what changed.
+
+### What was done
+
+- Concrete changes, with file paths.
+
+### Key findings
+
+- Things you learned that aren't obvious from the code or the diff.
+
+### Decisions
+
+- Choices you made and why, including options you rejected.
+
+### Open questions
+
+- Things you need your manager to decide.
+
+### Follow-ups
+
+- Work you found that is out of scope for this task.
+```
+
+Write for the next agent and for the user reading the dashboard: be
+specific, name files and commands, and don't pad.
+
+## Follow-up work
+
+Work you find that is out of scope goes under Follow-ups. Create a task file
+for it only when your manager has allowed you to; then follow
+`managing-tasks` for the definition and `task-files` for the file, and
+mention the new task's id under Follow-ups. Without that permission, list
+the work and tell your manager instead.
+
+## Finishing
+
+Run the project's checks (its `CLAUDE.md` or `AGENTS.md` names them), then
+set `status: finished` and the final `summary`, and finish the report.
+
+## Committing
+
+Commit your task file together with the work it describes, following the
+project's commit rules. The dashboard reads files from disk, so report
+updates show up live before you commit; commits are what keep the history
+and pass the task on to the next agent in the relay.

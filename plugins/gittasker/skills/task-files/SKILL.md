@@ -1,0 +1,167 @@
+---
+name: task-files
+description: What gittasker task files are and how to read, write and edit them in tasks/ — the format, ids, the frontmatter fields and the frontmatter-first scan. Use whenever you read, create or edit a task file, or need an overview of a project's tasks.
+---
+
+# Task files
+
+A project that uses gittasker tracks every unit of work as one task file in
+`<worktree>/tasks/`. Git is the source of truth, and the gittasker dashboard
+watches these files to show progress live. This skill is the format and how
+to read and edit it. Who does what with tasks is in the other skills of this
+plugin: `working-on-tasks` (the agent that owns a task), `managing-tasks`
+(creating and organizing tasks) and `orchestrating-tasks` (handing tasks to
+worker agents).
+
+Follow these rules exactly, so every agent's tasks look the same and the
+dashboard can read them.
+
+## Never rename a task file
+
+**Once a task file is created, it is never renamed or moved.** Its filename
+is the task's id, and the id is permanent: other tasks, branches and git
+history refer to it. Ids are never reused either. If an id looks wrong, tell
+the user; don't fix it yourself.
+
+## Scanning tasks: frontmatter first
+
+The frontmatter is written so that an agent can work from it alone: it says
+what each task is, where it stands, what came out of it, which areas it
+touched, which tasks it's connected to and its PR. **When you need an
+overview of the tasks** (what exists, what's open, what touched an area,
+what a task led to), print every task's frontmatter and work from that:
+
+```bash
+for f in tasks/*.md; do echo "# ${f#tasks/}"; awk 'NR==1{next} /^---/{exit} {print}' "$f"; done
+```
+
+Read a task's body (its definition and report) only when you need its
+details: you're working on it, writing a task that builds on it, or the
+summary doesn't answer the question. That's why the summary and the other
+fields must stay accurate.
+
+## Ids and filenames
+
+A task lives at `tasks/<id>.md`, and its id is the filename without `.md`.
+Ids are nanoids: 21 characters from `A-Za-z0-9` only, generated on the spot.
+Random ids mean agents in different worktrees never collide and need no
+shared counter. Generate one with:
+
+```bash
+python3 -c "import secrets,string; a=string.ascii_letters+string.digits; print(''.join(secrets.choice(a) for _ in range(21)))"
+```
+
+Never make up an id by hand or derive it from the title.
+
+## File format
+
+A task file is Markdown with YAML frontmatter. The current format version is
+**4**; always write it for new tasks.
+
+```markdown
+---
+title: Short imperative summary of the task
+version: 4
+status: to_do
+updatedAt: 2026-10-25T10:42:07.123Z
+summary: >-
+  One or two sentences: what the task is for while it's open, what came out
+  of it once it's finished.
+areas: [web, server]
+related: [jBf6xnMJ9tkm9W09dcyTI]
+pr: 16
+---
+
+The task definition: what to do, relevant context, and when it is done.
+
+## Report
+
+…filled in by the agent working on the task…
+```
+
+- `title`: one line, imperative ("Parse task files in filesystem").
+- `version`: the task file format version, not a revision counter. Don't
+  bump it when you edit the task (the one exception: upgrading v2 or v3 to
+  v4, below).
+- `status`: where the task stands. Required since version 2; it must be one
+  of:
+  - `backlog`: not planned yet.
+  - `to_do`: ready to be picked up.
+  - `in_progress`: an agent is working on it.
+  - `finished`: done.
+  - `cancelled`: won't be done (replaced by another task, rejected, or no
+    longer needed). A cancelled task has a short `## Report` saying why;
+    its `summary` says why too, and a replacement task goes in `related`.
+    Only the user decides to cancel a task (`managing-tasks`).
+- `updatedAt`: when the file was last edited. Required since version 3.
+  **Set it to the current time on every edit** of the file (creation,
+  status, definition or report), whoever makes the edit. Get the value with
+  either of:
+
+  ```bash
+  node -e "console.log(new Date().toISOString())"
+  python3 -c "from datetime import datetime,timezone; print(datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'))"
+  ```
+
+  Write it exactly as printed (UTC, milliseconds, `Z`), unquoted. Any other
+  form makes the file unreadable on the dashboard, and an unreadable copy
+  wins over every other copy of the task. Otherwise the dashboard uses
+  `updatedAt` to pick the newest copy of a task across worktrees, so a stale
+  `updatedAt` can make an old copy win.
+- `summary`: required since version 4. One or two sentences for an agent
+  scanning the tasks (above), specific enough to act on: name files,
+  commands and decisions, not "improved the UI". While the task is open it
+  states the goal; once it's `finished` it states what came out of it, and
+  once it's `cancelled`, why. Always write it as a folded block
+  (`summary: >-`, then the text on the next lines, indented two spaces), so
+  colons, quotes and backticks in it can't break the YAML.
+- `areas`: optional (version 4); the parts of the project the task changes,
+  as a list. The project's `CLAUDE.md` or `AGENTS.md` names its areas
+  (usually its packages or top-level folders); if it names none, use the
+  packages or top-level folders the task changes. `repo` is for work outside
+  them (agent skills, root config, CI, GitHub); keeping the docs up to date
+  alone doesn't count as `repo`.
+- `related`: optional (version 4); ids of connected tasks, as a list: the
+  task this one follows up on, replaces or is replaced by, or depends on.
+  The summary or the definition says how they're connected. List only
+  existing ids.
+- `pr`: optional (version 4); the number of the task's GitHub pull request,
+  e.g. `pr: 16`. Leave it out until a PR exists.
+
+The body has two parts:
+
+1. **Definition**, on top: written by whoever creates the task. It states
+   the goal, the context needed, and when the task is done.
+2. **Report**, below a `## Report` heading: written by the agent working on
+   the task, like a PR description. Everything after `## Report` belongs to
+   the report, so don't use that heading in the definition. The template is
+   in `working-on-tasks`.
+
+## Older versions
+
+**Upgrade a version 2 or 3 task to version 4 when you edit it.** In the same
+edit, set `version: 4`, add `updatedAt` with the current time (a v2 file has
+none), and add `summary`, `areas`, `related` and `pr` from the task's
+definition and report. This is the only upgrade allowed: otherwise **never
+upgrade an existing task file's version**. A version 1 task (no `status`)
+stays version 1 and has no status or `updatedAt` to update; the dashboard
+shows it as `finished`.
+
+**Never change the format.** The format is defined by gittasker's parser
+(`packages/filesystem/src/content.ts` in the gittasker repo), and only the
+user decides to change it, with a new version. Don't add fields or values
+the format doesn't have; the dashboard can't read them, or ignores them. If
+a task needs something the format can't hold, put it in the body and tell
+the user.
+
+## Creating a task file
+
+How to decide which tasks to create, and what goes in a definition, is in
+`managing-tasks`. The file itself:
+
+1. Generate a fresh id with the command above.
+2. Write `tasks/<id>.md` with the version 4 frontmatter: `updatedAt` set to
+   the current time, `summary` stating the goal, `status` as decided, and
+   `areas` and `related` as far as you know them.
+3. Write the definition below it. Leave out `## Report`; the agent who takes
+   the task writes it.

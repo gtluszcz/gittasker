@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "gittasker": {
+      "source": { "source": "directory", "path": "." }
+    }
+  },
+  "enabledPlugins": {
+    "gittasker@gittasker": true
+  }
+}
