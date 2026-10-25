@@ -38,6 +38,8 @@
   --color-separator: rgb(60 60 67 / 0.29);
   --color-fill: rgb(120 120 128 / 0.2);
   --color-fill-tertiary: rgb(118 118 128 / 0.12);
+  /* The dimmed page behind a modal dialog (`backdrop:bg-backdrop`) */
+  --color-backdrop: rgb(0 0 0 / 0.35);
 
   --color-system-gray: #8e8e93;
   --color-system-blue: #007aff;
@@ -59,6 +61,7 @@
     --color-separator: rgb(84 84 88 / 0.6);
     --color-fill: rgb(120 120 128 / 0.36);
     --color-fill-tertiary: rgb(118 118 128 / 0.24);
+    --color-backdrop: rgb(0 0 0 / 0.6);
 
     --color-system-gray: #8e8e93;
     --color-system-blue: #0a84ff;
@@ -86,6 +89,128 @@
     color: var(--color-label);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* The page doesn't scroll behind a modal dialog (the task dialog) */
+  :root:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* A task's body, rendered Markdown (`components/Markdown.tsx`), styled
+   with the theme tokens only (no typography plugin) */
+.markdown {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-label);
+  overflow-wrap: anywhere;
+
+  & > :first-child {
+    margin-top: 0;
+  }
+  & > :last-child {
+    margin-bottom: 0;
+  }
+  & :is(p, ul, ol, pre, table, blockquote) {
+    margin-block: 0.75em;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 1.6em;
+    margin-bottom: 0.5em;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  & h1 {
+    font-size: 1.6em;
+  }
+  & h2 {
+    font-size: 1.35em;
+  }
+  & h3 {
+    font-size: 1.15em;
+  }
+  & :is(h4, h5, h6) {
+    font-size: 1em;
+  }
+  & :is(ul, ol) {
+    padding-left: 1.5em;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li > :is(ul, ol) {
+    margin-block: 0.25em;
+  }
+  & li + li {
+    margin-top: 0.25em;
+  }
+  /* GitHub task lists: the checkbox instead of the bullet */
+  & li:has(> input[type="checkbox"]) {
+    list-style: none;
+    margin-left: -1.5em;
+  }
+  & input[type="checkbox"] {
+    margin-right: 0.5em;
+    vertical-align: -0.1em;
+    accent-color: var(--color-system-blue);
+  }
+  & a {
+    color: var(--color-system-blue);
+  }
+  & a:hover {
+    text-decoration: underline;
+  }
+  & strong {
+    font-weight: 600;
+  }
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    padding: 0.1em 0.35em;
+    border-radius: 0.375rem;
+    background-color: var(--color-fill-tertiary);
+  }
+  & pre {
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--color-fill-tertiary);
+    overflow-x: auto;
+    overflow-wrap: normal;
+    line-height: 1.45;
+  }
+  & pre code {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  & blockquote {
+    padding-left: 1em;
+    border-left: 3px solid var(--color-separator);
+    color: var(--color-label-secondary);
+  }
+  & hr {
+    margin-block: 1.5em;
+    border: 0;
+    border-top: 1px solid var(--color-separator);
+  }
+  & table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    overflow-wrap: normal;
+  }
+  & :is(th, td) {
+    padding: 0.35em 0.75em;
+    border: 1px solid var(--color-separator);
+    text-align: left;
+  }
+  & th {
+    font-weight: 600;
+    background-color: var(--color-fill-tertiary);
   }
 }
 
