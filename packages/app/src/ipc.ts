@@ -8,4 +8,7 @@ export const IpcChannel = {
   // `window.native.openExternal(url)`: resolves once the URL is handed to
   // the system, rejects for a URL it won't open
   openExternal: 'native:openExternal',
+  // `window.native.openPath(path)`: resolves once the file is opened,
+  // rejects for a path it won't open (`openPath.ts` has the checks)
+  openPath: 'native:openPath',
 } as const
