@@ -1,8 +1,8 @@
 ---
 title: Switch the board between horizontal and vertical layouts
 version: 3
-status: to_do
-updatedAt: 2026-10-25T10:16:19.621Z
+status: finished
+updatedAt: 2026-10-25T10:23:45.691Z
 ---
 
 The kanban board (`packages/web/src/pages/Dashboard.tsx`) shows its five
@@ -114,3 +114,76 @@ Done when:
 - It looks right in light and dark, in the browser and in Electron.
 - `yarn lint`, `yarn test` and the web's real type check
   (`npx tsc -p tsconfig.app.json --noEmit` in `packages/web`) pass.
+
+## Report
+
+### Summary
+
+Done. The project page has a board toolbar under the header with a layout
+switcher on its right; the board switches between the horizontal layout
+(unchanged) and a new vertical one at once. Collapsing works in both, and
+hand settings carry over between them. The layout is `Root` state shared
+through a context, never stored.
+
+### What was done
+
+- `packages/web/src/boardLayout.ts` (new): `BoardLayout` type,
+  `BoardLayoutContext` and `useBoardLayout()` (throws outside `Root`).
+- `packages/web/src/pages/Root.tsx`: `useState<BoardLayout>('horizontal')`,
+  provided around the `<Outlet />`. `ThemePicker` now uses the shared
+  `SegmentedControl` (same classes, same fixed corner box).
+- `packages/web/src/components/SegmentedControl.tsx` (new): the theme
+  picker's radiogroup, made generic; options may have an `icon`, then the
+  label is a `sr-only` name plus a `title` tooltip.
+- `packages/web/src/components/BoardToolbar.tsx` (new): right-aligned flex
+  row (`justify-end gap-2`) with the `LayoutSwitcher` ("Board layout"
+  radiogroup, Horizontal / Vertical with columns / rows SVG icons).
+- `packages/web/src/pages/Dashboard.tsx`: toolbar after the header;
+  `Board` reads the layout and renders `Column` (horizontal, unchanged) or
+  the new `VerticalColumn`; shared `ColumnProps` and `useChevronFocus`;
+  `Chevron` gets `up` / `down`.
+- `packages/web/src/index.css`: `grid-template-rows` added to the
+  `.board-column` transition; the opacity and reduced-motion rules are
+  shared by both layouts.
+- `AGENTS.md`: the web note describes the toolbar, both layouts, the
+  switcher and where its state lives, and vertical collapsing.
+
+### Key findings
+
+- Checked live in an Electron window (scripted, against the standalone
+  server on 3400 with a temporary `DATA_DIR` and a throwaway repo): both
+  layouts in light and dark; in vertical the empty Backlog/Cancelled are
+  40px strips; collapsing To do by hand moves focus to its expand chevron;
+  switching back to horizontal keeps To do collapsed and Backlog expanded;
+  the welcome page has only the theme picker; welcome → project keeps
+  vertical; reload → horizontal; local/session storage stay empty;
+  changing a task's `status` to `backlog` on disk expands Backlog live and
+  changing it back collapses it.
+- Not run: the full `app` (`SERVER_PORT=3401`); the page was the browser
+  build in Electron's Chromium, and the `electron` build differs only in
+  the preload.
+
+### Decisions
+
+- **Cards in vertical:** a responsive grid,
+  `repeat(auto-fill, minmax(18rem, 1fr))`, the same as the unreadable-files
+  strip, so a wide window shows several cards per row.
+- **Switcher segments:** icons (three columns / three rows), with
+  `sr-only` names "Horizontal" / "Vertical" and the same as tooltips.
+  Icon segments are as tall as text ones (`min-h-[1.5em]`).
+- **Vertical strip layout:** dot, title, chevron, count on the right,
+  exactly like the expanded header (which is `h-10` there), so the two
+  line up when they cross-fade. Chevron points down to expand, up to
+  collapse.
+- **Switching layouts remounts the columns** (keyed by layout), so it jumps
+  instead of animating widths into heights. The "focus the other chevron"
+  state remembers the layout it was clicked in, so a switch doesn't move
+  focus off the switcher.
+- New shared components go in a new `web/src/components/` folder, not
+  `pages/`, which holds route pages.
+- `useBoardLayout` throws without the provider instead of falling back to
+  a default, so a missing provider is caught at once.
+
+### Follow-ups
+
+- None needed. The toolbar is ready for more board controls.

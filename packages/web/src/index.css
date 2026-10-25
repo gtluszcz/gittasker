@@ -89,12 +89,14 @@
   }
 }
 
-/* Collapsing board columns (`Column` in `pages/Dashboard.tsx`). The width
-   animates; the full column fades out before it narrows and back in after
-   it widens, and the sideways strip fades in only once the column is
-   narrow, so neither layout is seen squeezed. */
+/* Collapsing board columns (`Column` and `VerticalColumn` in
+   `pages/Dashboard.tsx`). The width animates in the horizontal layout, the
+   height (the grid row, `1fr` to `0fr`, since `height: auto` doesn't
+   transition) in the vertical one. The full column fades out before it
+   shrinks and back in after it grows, and the strip fades in only once the
+   column is small, so neither state is seen squeezed. */
 .board-column {
-  transition-property: width, min-width, flex-grow;
+  transition-property: width, min-width, flex-grow, grid-template-rows;
   transition-duration: 250ms;
   transition-timing-function: ease-in-out;
 }
