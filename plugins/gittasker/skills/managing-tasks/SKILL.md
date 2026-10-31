@@ -123,7 +123,9 @@ and are left as they are.
 
 - **Never edit a finished task to change the work.** If the user wants
   changes to work that is already done, write a new task that refers to the
-  old one (`related`).
+  old one (`related`). Fixing a task's own work (review feedback, a failing
+  check, a mistake in it) stays on that task, and the task goes back to
+  `in_progress` while it's fixed (`working-on-tasks`).
 - **Don't edit a task someone is working on**, other than to pass on the
   user's decisions (and then tell the agent working on it).
 - **Never rename a task file**, not even one you just created.

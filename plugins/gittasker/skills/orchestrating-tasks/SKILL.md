@@ -87,6 +87,10 @@ When a worker asks, decide who answers:
 
 Resume the worker with the answer via SendMessage.
 
+When you send a finished worker back to fix something (your review, the
+user's feedback), tell it to set its task back to `in_progress` first and
+to `finished` again when the fix is done (`working-on-tasks`).
+
 ## When a worker finishes
 
 1. Verify, don't trust the report: check the branch's commits and that the

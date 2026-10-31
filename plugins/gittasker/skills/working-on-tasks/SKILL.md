@@ -33,6 +33,13 @@ Read the `task-files` skill first: it has the format, and the rules for
   `status: finished` when the work is done. If your task is version 2, 3 or 4,
   upgrade it to version 5 in that first edit (`task-files`). A version 1
   task has no status; leave its frontmatter alone.
+- **Any work on a task means `in_progress`**, also on a task that's
+  already `finished`. When you go back to fix something in its work
+  (review feedback, a failing check, a mistake you found), first set
+  `status: in_progress` and commit, then do the fix, update the report and
+  the `summary`, and set `status: finished` again when it's done. The
+  dashboard must never show a task as finished while someone is changing
+  its work.
 - **Keep the report current while you work**, not only at the end. Update
   it after each meaningful step (a finding, a decision, a finished piece of
   work), so the dashboard shows real progress and the next agent can pick
