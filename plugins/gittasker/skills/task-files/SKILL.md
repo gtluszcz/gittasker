@@ -141,7 +141,9 @@ What the task achieves and why.
 …filled in by the agent working on the task…
 ```
 
-- `title`: one line, imperative ("Parse task files in filesystem").
+- `title`: one line, imperative ("Parse task files in filesystem"). A
+  `fix` task's title starts with "Fix" ("Fix displaying past card
+  attempts"), so fixes stand out in a list of titles.
 - `version`: the task file format version, not a revision counter. Don't
   bump it when you edit the task (the one exception: upgrading v2, v3 or v4
   to v5, below).

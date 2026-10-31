@@ -39,7 +39,8 @@ task's body only when you need its details. Don't guess what exists.
   the product does, `fix` when it corrects something that's wrong, `chore`
   when it changes only tooling, docs, dependencies, agent skills or the
   repo. A request that mixes kinds is usually several tasks; if it stays
-  one, pick the kind of its main change.
+  one, pick the kind of its main change. A `fix` task's title starts with
+  "Fix" (`task-files`).
 - **Check it with the user** when you've made choices they may want to
   change: list them briefly after writing the task.
 
