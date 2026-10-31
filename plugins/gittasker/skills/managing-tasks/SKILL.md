@@ -45,6 +45,30 @@ task's body only when you need its details. Don't guess what exists.
 
 ## The definition
 
+**A definition says how the product should behave after the change, not
+how to build it.** A task can wait in the backlog for weeks while other
+work changes the code. Implementation steps written today (which files to
+edit, which functions to add, how to structure them) are often wrong by
+the time an agent picks the task up, and they steer it away from reading
+the code as it is then. The agent working on the task reads the current
+code and decides the implementation.
+
+- Write requirements someone could check by using the product: what the
+  user sees and can do, what happens in edge cases and on errors, what
+  must keep working as before.
+- Context describes how the product behaves today, from the outside, and
+  what the code can't tell: why the change is wanted, constraints,
+  earlier tasks.
+- Implementation goes in a definition only when it's a requirement in its
+  own right: the user decided it (a library, a data format, an API
+  contract), or the project's rules require it. Write it under User's
+  decisions, as the outcome required, not as steps.
+- For a `chore`, the behaviour is that of the tooling, docs or repo: what
+  a command does, what the docs cover, what a contributor can do
+  afterwards.
+- No pointers to files in the repo: `task-files` ("Pointing to code and
+  files") has what you may link to.
+
 Definition template (leave out sections that would be empty, except Goal
 and Done when):
 
@@ -57,18 +81,19 @@ What the task achieves and why, in a few sentences.
 
 ### Context
 
-- What an agent with no context needs: the relevant files, earlier tasks
-  (by id), how things work today, constraints.
+- What an agent with no context needs to know: how the product behaves
+  today, why the change is wanted, earlier tasks (by id), constraints.
 
 ### User's decisions
 
 - What the user decided, in their words where it matters, so nobody has
   to guess.
 
-### What to do
+### Behaviour
 
-1. The steps or parts of the work, with file paths. Mark choices you made
-   yourself as yours ("my default"), so the user can change them.
+- How the product behaves after the change: what users see and can do,
+  edge cases and errors, what must not change. Mark choices you made
+  yourself as yours ("my default"), so the user can change them.
 
 ### Out of scope
 
@@ -76,11 +101,12 @@ What the task achieves and why, in a few sentences.
 
 ### Docs
 
-- Which docs to update.
+- Which docs must cover the new behaviour.
 
 ### Done when
 
-- Conditions that can be checked, including the project's checks.
+- Conditions that can be checked, stated as behaviour, plus the project's
+  checks.
 ```
 
 Done when is a plain list, not checkboxes: nobody ticks them, since the

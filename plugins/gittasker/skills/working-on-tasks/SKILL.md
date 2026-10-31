@@ -24,6 +24,11 @@ Read the `task-files` skill first: it has the format, and the rules for
   `managing-tasks` says when you may edit others.)
 - **Don't rewrite the definition.** If it's wrong or unclear, note it under
   Open questions and tell your manager.
+- **The definition says what the product should do, not how**
+  (`managing-tasks`). Read the current code and decide the implementation
+  yourself. If an older definition names files or steps that no longer
+  match the code, follow the behaviour it asks for, not the steps, and
+  note the mismatch in the report.
 - **Keep the status current**: set `status: in_progress` when you start and
   `status: finished` when the work is done. If your task is version 2, 3 or 4,
   upgrade it to version 5 in that first edit (`task-files`). A version 1
@@ -64,7 +69,7 @@ Two or three sentences: where the task stands and what changed.
 
 ### What was done
 
-- Concrete changes, with file paths.
+- Concrete changes, by what they do (the PR has the diff).
 
 ### Key findings
 
@@ -84,7 +89,9 @@ Two or three sentences: where the task stands and what changed.
 ```
 
 Write for the next agent and for the user reading the dashboard: be
-specific, name files and commands, and don't pad.
+specific about behaviour, decisions and commands, and don't pad. Don't
+point to files in the repo; when the exact code matters, use a GitHub
+permanent link (`task-files`, "Pointing to code and files").
 
 ## Follow-up work
 

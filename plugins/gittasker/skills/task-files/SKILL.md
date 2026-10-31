@@ -180,12 +180,13 @@ What the task achieves and why.
   `updatedAt` to pick the newest copy of a task across worktrees, so a stale
   `updatedAt` can make an old copy win.
 - `summary`: required since version 4. One or two sentences for an agent
-  scanning the tasks (above), specific enough to act on: name files,
-  commands and decisions, not "improved the UI". While the task is open it
-  states the goal; once it's `finished` it states what came out of it, and
-  once it's `cancelled`, why. Always write it as a folded block
-  (`summary: >-`, then the text on the next lines, indented two spaces), so
-  colons, quotes and backticks in it can't break the YAML.
+  scanning the tasks (above), specific enough to act on: name the
+  behaviour, commands and decisions, not "improved the UI", and no paths
+  to files in the repo (see "Pointing to code and files"). While the
+  task is open it states the goal; once it's `finished` it states what
+  came out of it, and once it's `cancelled`, why. Always write it as a
+  folded block (`summary: >-`, then the text on the next lines, indented
+  two spaces), so colons, quotes and backticks in it can't break the YAML.
 - `areas`: optional (version 4); the parts of the project the task changes,
   as a list. The project's `CLAUDE.md` or `AGENTS.md` names its areas
   (usually its packages or top-level folders); if it names none, use the
@@ -203,7 +204,7 @@ The body has two parts:
 
 1. **Definition**, on top, under a `## Definition` heading: written by
    whoever creates the task, with `###` sections from the definition
-   template in `managing-tasks` (Goal, Context, What to do, Done when and
+   template in `managing-tasks` (Goal, Context, Behaviour, Done when and
    others). The template is a convention, not part of the format: the
    parser reads the body as free text, so definitions written before it,
    or laid out differently, are still valid.
@@ -211,6 +212,29 @@ The body has two parts:
    the task, like a PR description. Everything after `## Report` belongs to
    the report, so don't use that heading in the definition. The template is
    in `working-on-tasks`.
+
+## Pointing to code and files
+
+Task files are read long after they're written, while the code keeps
+moving: files are renamed, split and deleted, and line numbers shift with
+every edit. A pointer into the repo that was right when written is often
+wrong, or misleading, by the time someone reads it. So, anywhere in a task
+file (summary, definition and report):
+
+- **Don't point to files in the repo:** no repo paths (`src/app.ts`), no
+  `file:line` references, no relative links to them. Say what you mean in
+  terms that last: the behaviour, the feature, the command.
+- **What you may link to:**
+  - other tasks, by id (ids are permanent);
+  - web pages (`https://…`);
+  - GitHub permanent links to a file or lines at a fixed commit:
+    `https://github.com/<owner>/<repo>/blob/<full commit sha>/<path>#L10-L20`.
+    Use the full SHA of a commit that's already pushed (`git rev-parse
+    HEAD` after the push; the owner and repo are in `git remote get-url
+    origin`), never a branch name: `/blob/main/…` drifts like a path
+    does. Link code this way only when the exact code matters, e.g. to
+    show what a finding was about.
+- The diff of a task's work is its PR (`pr`); don't list changed files.
 
 ## Older versions
 
