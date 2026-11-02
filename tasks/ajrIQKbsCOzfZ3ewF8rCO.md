@@ -2,8 +2,8 @@
 title: Bring AGENTS.md's testing conventions up to date
 version: 5
 type: chore
-status: in_progress
-updatedAt: 2026-11-02T18:29:30.547Z
+status: finished
+updatedAt: 2026-11-02T18:30:09.315Z
 summary: >-
   AGENTS.md's stale "no tests exist yet" line is replaced by two
   Conventions items, checked against the repo: Tests (Vitest in
@@ -12,6 +12,7 @@ summary: >-
   Running tests (yarn test through Turbo, one package or file, --force,
   and that Turbo's cache ignores changes in other packages).
 related: [BplElNJemc9NMRKf3rJNI, U960ZmVbpr4Od7RTmpbqh]
+pr: 29
 ---
 
 ## Definition
@@ -58,7 +59,7 @@ tests.
 The Conventions section of `AGENTS.md` no longer claims there are no
 tests. Its Tests item now describes the tests as they are, and a new
 Running tests item covers the commands and Turbo's cache. `yarn lint` and
-`yarn test --force` pass.
+`yarn test --force` pass. PR #29.
 
 ### What was done
 
