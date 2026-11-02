@@ -2,8 +2,8 @@
 title: Group the board by task type, with an icon per type
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T17:29:16.782Z
+status: in_progress
+updatedAt: 2026-11-02T17:43:34.294Z
 summary: >-
   Add Type as a field the board's Columns and Sections selectors can group
   by, with a small 16px icon per type where statuses have their coloured
