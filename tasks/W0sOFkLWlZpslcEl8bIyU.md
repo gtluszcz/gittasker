@@ -3,7 +3,7 @@ title: Choose what task cards show in their subtitle
 version: 5
 type: feature
 status: in_progress
-updatedAt: 2026-11-02T21:01:45.988Z
+updatedAt: 2026-11-02T21:03:21.068Z
 summary: >-
   Add an eye button next to the layout switcher that opens a multi-select
   dropdown of the items a task card's subtitle can show (type, short id,
@@ -105,9 +105,10 @@ dense or detailed as needed, without changing code.
 
 ### Summary
 
-The eye button and the subtitle items are built and checked in a
-browser; docs are updated. Still to do: the temporary-item
-demonstration, the final checks and the PR.
+Done: an eye button next to the layout switcher opens a multi-select
+menu of the card subtitle's items, and every card shows the ones that
+are on. Each item is one definition, shown below with a temporary item.
+The default is the subtitle cards had before.
 
 ### What was done
 
@@ -138,7 +139,30 @@ demonstration, the final checks and the PR.
 - Checked in headless Chrome against a standalone server on port 3140
   (stopped afterwards): default, the open menu, all items on, all off,
   only the worktree with the menu closed by Escape, vertical layout in
-  dark, horizontal in light.
+  dark, horizontal in light. An unreadable task file another worktree
+  had at the time kept its full-id-and-worktree line with every item on.
+- `yarn lint --force` and `yarn test --force` pass.
+
+### Adding an item: one definition
+
+To show it, a temporary Related item (how many related tasks a task
+lists) was added to the list of subtitle items, and nothing else:
+
+```tsx
+  related: defineSubtitleItem({
+    name: 'Related',
+    valueOf: (task) =>
+      task.content.related.length > 0 ? task.content.related.length : undefined,
+    render: (count) => `${String(count)} related`,
+    place: 'start',
+  }),
+```
+
+`yarn lint` passed, the menu listed Related between Areas and Worktree,
+and turning it on showed "2 related" on cards that list tasks and
+nothing on the others. It was then removed (never committed). The one
+test that pins the item list's order would need the new id too; that's
+the test's job, not wiring.
 
 ### Decisions
 
@@ -154,3 +178,10 @@ demonstration, the final checks and the PR.
   the dialog's pills on a small line.
 - The menu has no marks for Status and Type: an item names what's shown,
   not one of its values.
+- The temporary item was shown in this report rather than committed and
+  reverted, so the branch has no commit with a failing test.
+
+### Follow-ups
+
+- A Created item, once task files have a created date (the user left it
+  out for now): one more subtitle item.
