@@ -14,6 +14,7 @@ import {
 } from '@monorepo/web/src/projectSelectors'
 import type {
   Board as BoardData,
+  BoardDay,
   BrokenProjectTask,
   ParsedProjectTask,
 } from '@monorepo/web/src/projectSelectors'
@@ -155,12 +156,13 @@ function Board({
             'flex flex-col gap-4 pb-4'
       }
     >
-      {columns.map(({ status, tasks }) => {
+      {columns.map(({ status, tasks, days }) => {
         const byHand = collapsedByHand[status]
         const collapsed = byHand ?? tasks.length === 0
         const props = {
           status,
           tasks,
+          days,
           collapsed,
           byHand: byHand !== undefined,
           onOpenTask,
@@ -198,6 +200,8 @@ function Board({
 type ColumnProps = {
   status: TaskStatusDto
   tasks: readonly ParsedProjectTask[]
+  // The same tasks grouped by the day they were updated
+  days: readonly BoardDay[]
   collapsed: boolean
   // Set by hand (the chevron), not automatic: the lock shows
   byHand: boolean
@@ -287,6 +291,7 @@ const lockSlot = {
 function Column({
   status,
   tasks,
+  days,
   collapsed,
   byHand,
   focusRequest,
@@ -340,11 +345,7 @@ function Column({
             {tasks.length}
           </span>
         </h2>
-        <ul className="space-y-2">
-          {tasks.map((task) => (
-            <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
-          ))}
-        </ul>
+        <DayGroups days={days} onOpenTask={onOpenTask} />
       </div>
 
       {/* The collapsed strip: as tall as the board, the title sideways */}
@@ -392,6 +393,7 @@ function Column({
 function VerticalColumn({
   status,
   tasks,
+  days,
   collapsed,
   byHand,
   focusRequest,
@@ -441,11 +443,7 @@ function VerticalColumn({
           </span>
         </h2>
         {/* One card per row, full width, like a list */}
-        <ul className="space-y-2">
-          {tasks.map((task) => (
-            <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
-          ))}
-        </ul>
+        <DayGroups days={days} onOpenTask={onOpenTask} />
       </div>
 
       {/* The collapsed strip: one header row, the title horizontal, laid
@@ -478,6 +476,45 @@ function VerticalColumn({
       </div>
     </section>
   )
+}
+
+// A column's cards, under a small date label per day they were updated
+// (newest day first), in both layouts. The label is the day in the
+// viewer's locale and time zone, e.g. "Oct 25, 2026", never "Today", so it
+// doesn't go stale overnight. Quiet on purpose: it separates the days, and
+// mustn't compete with the card titles.
+function DayGroups({
+  days,
+  onOpenTask,
+}: {
+  days: readonly BoardDay[]
+  onOpenTask: (taskId: string) => void
+}) {
+  return (
+    <div className="space-y-4">
+      {days.map(({ day, tasks }) => (
+        <div key={day}>
+          <h3 className="mb-1.5 px-4 text-xs text-label-secondary tabular-nums">
+            <time dateTime={day}>{formatDay(day)}</time>
+          </h3>
+          <ul className="space-y-2">
+            {tasks.map((task) => (
+              <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// A `YYYY-MM-DD` day (`localDay`) as the viewer's locale writes it, with
+// the year: "Oct 25, 2026" in English
+function formatDay(day: string): string {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number)
+  return new Date(year, month - 1, date).toLocaleDateString(undefined, {
+    dateStyle: 'medium',
+  })
 }
 
 // A card is one button that opens the task dialog. `data-task-card`

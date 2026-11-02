@@ -2,8 +2,8 @@
 title: Group each board column's tasks by the day they were updated
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T14:11:18.844Z
+status: in_progress
+updatedAt: 2026-11-02T14:16:36.241Z
 summary: >-
   Inside every status column of the kanban board, group the cards by the
   calendar day of their updatedAt, with a small date label above each
@@ -89,3 +89,58 @@ glance.
 - Counts, collapsing, the broken-files strip and the task dialog behave as
   before.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Implemented: every status column, in both layouts, groups its cards under a
+small date label per local day of `updatedAt`, newest day first. Lint and
+tests pass; PR to come.
+
+### What was done
+
+- The board selector now gives each column its tasks grouped by local day
+  as well (`days`), next to the flat, unchanged `tasks` list that the count
+  uses. Grouping walks the already sorted tasks and starts a new group
+  wherever the day changes, so the cards' overall order is exactly as
+  before.
+- Both column layouts render the groups the same way: a small,
+  `label-secondary`, 12px label (a `<time>` with the `YYYY-MM-DD` day as
+  `dateTime`) above each day's list of cards, and a wider gap between
+  groups than between cards. In the vertical layout the label spans the
+  full width like the cards.
+- The label is the local day formatted with the viewer's locale,
+  `dateStyle: 'medium'` (the task dialog uses the same style), e.g.
+  "Oct 25, 2026"; no Today/Yesterday.
+- Tests for the local day and the grouping (day boundaries around local
+  midnight, ties by id, empty columns, one-day columns). The web's Vitest
+  config pins `TZ` to Europe/Warsaw so the results don't depend on the
+  machine (verified on a machine in EET, where the boundary cases would
+  otherwise fail).
+- `AGENTS.md` describes the day groups.
+
+### Decisions
+
+- Grouping is computed in the memoized board selector rather than in the
+  components, so it's computed once per change of the worktrees and
+  tested as pure logic. Its result depends on the time zone at the time
+  it runs; a time zone change while the page is open shows after the next
+  task change. Acceptable for a dashboard.
+- Labels are `label-secondary` rather than `label-tertiary`: tertiary
+  (30% opacity) is too faint for text, and the smaller size and normal
+  weight already keep the label quieter than the column headers and card
+  titles.
+- A card that moves to another day's group is remounted (groups are
+  separate lists). Nothing visible changes; the dialog still finds the
+  card again to give the focus back.
+- The time zone is pinned for tests through the Vitest config's `env`,
+  since the web package has no Node types (`process`) in its sources.
+
+### Follow-ups
+
+- Not checked in a real browser in this session (no browser available to
+  the worker): the orchestrator or user should look at both layouts, both
+  themes, and a collapsed column.
+- `AGENTS.md` still says "No tests exist yet" under Conventions, which is
+  outdated.

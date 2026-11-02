@@ -33,10 +33,20 @@ export const TASK_STATUSES: readonly TaskStatusDto[] = [
   'cancelled',
 ]
 
+// One calendar day's tasks in a column: `day` is the day of their
+// `updatedAt` in the viewer's time zone, as `YYYY-MM-DD`
+export type BoardDay = {
+  day: string
+  tasks: readonly ParsedProjectTask[]
+}
+
 export type Board = {
   columns: readonly {
     status: TaskStatusDto
+    // Newest `updatedAt` first, then by id
     tasks: readonly ParsedProjectTask[]
+    // The same tasks in the same order, grouped by day (`groupByDay`)
+    days: readonly BoardDay[]
   }[]
   // Tasks with no status to put them in a column
   broken: readonly BrokenProjectTask[]
@@ -99,9 +109,34 @@ export const selectProjectTasks = createSelector(
   }
 )
 
+// The calendar day of an ISO time in the viewer's time zone, as
+// `YYYY-MM-DD` (the dialog shows `updatedAt` in that time zone too)
+export function localDay(iso: string): string {
+  const date = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+// Groups tasks sorted newest `updatedAt` first into one group per local day
+// (`localDay`), newest day first, each day's tasks in their given order. So
+// the tasks' overall order doesn't change: a group starts wherever the day
+// does.
+export function groupByDay(
+  tasks: readonly ParsedProjectTask[]
+): readonly BoardDay[] {
+  const days: { day: string; tasks: ParsedProjectTask[] }[] = []
+  for (const task of tasks) {
+    const day = localDay(task.content.updatedAt)
+    const last = days[days.length - 1]
+    if (last?.day === day) last.tasks.push(task)
+    else days.push({ day, tasks: [task] })
+  }
+  return days
+}
+
 // The tasks by status, one column per status (every status, even with no
-// tasks), newest `updatedAt` first in each, then by id; broken files apart,
-// by id.
+// tasks), newest `updatedAt` first in each, then by id, and grouped by local
+// day; broken files apart, by id.
 export const selectBoard = createSelector(
   [selectProjectTasks],
   (tasks): Board => {
@@ -120,10 +155,10 @@ export const selectBoard = createSelector(
       }
     }
     return {
-      columns: TASK_STATUSES.map((status) => ({
-        status,
-        tasks: byStatus.get(status) ?? [],
-      })),
+      columns: TASK_STATUSES.map((status) => {
+        const tasks = byStatus.get(status) ?? []
+        return { status, tasks, days: groupByDay(tasks) }
+      }),
       broken,
     }
   }

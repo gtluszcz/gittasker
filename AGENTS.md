@@ -223,8 +223,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   to `useProjectSelector` must be memoized like this, or React loops):
   `selectProjectTasks` (each task once, the Latest snapshot rule, with the
   worktree its copy came from), `selectBoard` (one column per status in
-  `TASK_STATUSES` order, newest `updatedAt` first, then by id, plus the
-  unparsable files, by id) and `selectBoardTasksById` (the board's tasks
+  `TASK_STATUSES` order, newest `updatedAt` first, then by id, each
+  column's tasks also grouped by the local day of their `updatedAt`
+  (`days`, `groupByDay`), plus the unparsable files, by id) and `selectBoardTasksById` (the board's tasks
   by id). Status labels and colors, and type labels, are in
   `web/src/taskStatus.ts`. The
   dashboard is **one kanban board for the
@@ -235,7 +236,18 @@ filesystem ──▶ server ──(websocket)──▶ web
   shows a lock next to its chevron, whose space slides open and shut,
   and a click on the lock makes the column automatic again), wide rounded
   cards with the title, the id and the worktree's folder name, and broken
-  task files as error cards in a strip above the board. **Task dialog**
+  task files as error cards in a strip above the board. **Day groups:**
+  inside every column (both layouts), the cards are grouped by the
+  calendar day of their `updatedAt` in the viewer's time zone, newest day
+  first, so the cards' order is unchanged. Each group starts with a small,
+  quiet date label in the viewer's locale with the year (`dateStyle:
+  'medium'`, e.g. "Oct 25, 2026"; never "Today", so it can't go stale
+  overnight), even when the column has only one day; in the vertical
+  layout the label spans the full width. Counts are cards, not groups; a
+  collapsed column shows no labels; the broken-files strip isn't grouped.
+  Version 1 and 2 files all fall on the migration constant's day. The
+  web's Vitest config pins `TZ` (`Europe/Warsaw`), so day tests don't
+  depend on the machine. **Task dialog**
   (`web/src/components/TaskDialog.tsx`): every task card (both layouts) is
   one button that opens the task's details in a native modal `<dialog>`
   (`showModal()`) over almost the whole window; broken-file cards open
