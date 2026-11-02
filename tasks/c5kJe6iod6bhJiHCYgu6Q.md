@@ -2,14 +2,17 @@
 title: Show the type icon and a short id under each card's title
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T18:31:54.197Z
+status: finished
+updatedAt: 2026-11-02T18:32:27.970Z
 summary: >-
-  Change the board's task cards to show the title on top and, below it, a
-  subtitle with the task type's icon and the first 8 characters of the
-  task id.
+  Board cards now show the title, then a subtitle with the type's icon
+  (the Type columns' icon and colour, from the same table), the id's first
+  8 characters (full id on hover) and the worktree folder on the right,
+  which is what truncates when space runs out. Unreadable-file cards keep
+  the full id and no icon.
 areas: [web]
 related: [BMUN33ZUZpUOTgKpmjAsM]
+pr: 30
 ---
 
 ## Definition
@@ -75,7 +78,7 @@ and the long id stops taking up the card's second line.
 Every task card on the board now shows its title, then a subtitle with
 the type's icon, the first 8 characters of the id and, on the right, the
 worktree's folder name. Unreadable-file cards are unchanged. Checked in
-a browser in both layouts and both themes.
+a browser in both layouts and both themes. Finished, in PR #30.
 
 ### What was done
 
