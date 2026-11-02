@@ -2,7 +2,17 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "test": {},
-    "lint": {},
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "lint": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.ts",
+        "$TURBO_ROOT$/packages/eslint/src/**"
+      ]
+    },
     "//#lint:root": {}
   }
 }

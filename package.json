@@ -8,7 +8,7 @@
     "test": "yarn turbo run test --log-order=grouped",
     "lint": "yarn turbo run lint lint:root --log-order=grouped --output-logs=new-only",
     "lint:root": "yarn lint:root:ts && yarn lint:root:eslint",
-    "lint:root:ts": "tsc -p tsconfig.json --noEmit",
+    "lint:root:ts": "tsc -b --noEmit",
     "lint:root:eslint": "eslint . --cache --max-warnings=0 --ignore-pattern \"packages/**\""
   },
   "devDependencies": {

@@ -10,7 +10,7 @@
     "preview": "WEB_TARGET=browser vite preview",
     "test": "vitest run --project @monorepo/web --passWithNoTests",
     "lint": "yarn lint:ts && yarn lint:eslint",
-    "lint:ts": "tsc -p tsconfig.json --noEmit",
+    "lint:ts": "tsc -b --noEmit",
     "lint:eslint": "eslint . --cache --max-warnings=0"
   },
   "dependencies": {
