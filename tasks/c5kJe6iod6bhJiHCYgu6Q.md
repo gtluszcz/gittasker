@@ -2,8 +2,8 @@
 title: Show the type icon and a short id under each card's title
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T18:25:57.518Z
+status: in_progress
+updatedAt: 2026-11-02T18:27:45.064Z
 summary: >-
   Change the board's task cards to show the title on top and, below it, a
   subtitle with the task type's icon and the first 8 characters of the
