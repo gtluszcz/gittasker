@@ -2,8 +2,8 @@
 title: Bring AGENTS.md's testing conventions up to date
 version: 5
 type: chore
-status: backlog
-updatedAt: 2026-11-02T18:25:57.518Z
+status: in_progress
+updatedAt: 2026-11-02T18:27:39.402Z
 summary: >-
   The Conventions section of AGENTS.md still says no tests exist yet,
   though every package now has Vitest tests; update it to describe how
