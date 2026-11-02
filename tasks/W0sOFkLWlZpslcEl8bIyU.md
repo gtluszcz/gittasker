@@ -2,15 +2,19 @@
 title: Choose what task cards show in their subtitle
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T21:03:21.068Z
+status: finished
+updatedAt: 2026-11-02T21:03:54.196Z
 summary: >-
-  Add an eye button next to the layout switcher that opens a multi-select
-  dropdown of the items a task card's subtitle can show (type, short id,
-  status, updated date, worktree, PR, areas), so the user picks what cards
-  show; items are defined once each so more can be added.
+  An eye button next to the layout switcher opens a multi-select menu
+  (Type, Id, Status, Updated, PR, Areas, Worktree) of what task cards show
+  under their title, updating every card at once; each item is one entry
+  in SUBTITLE_ITEMS (Status and Type reuse the grouping fields' labels and
+  marks), the default is the old subtitle (Type, Id, Worktree) and the
+  choice is React state, never stored. No created date (the user's
+  decision).
 areas: [web]
 related: [c5kJe6iod6bhJiHCYgu6Q, Zh3VKwlGLJCExbslLfuFg]
+pr: 33
 ---
 
 ## Definition
