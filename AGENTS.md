@@ -260,14 +260,19 @@ filesystem ──▶ server ──(websocket)──▶ web
   `SUBTITLE_ITEMS`** (shown in task W0sOFkLWlZpslcEl8bIyU's report with a
   temporary item). The items, in the card's order: Type (the type's icon,
   its name on hover), Id (first 8 characters, monospace, the full id on
-  hover), Status (dot and name), Created and Updated (`createdAt` and
-  `updatedAt`: the day as `formatDay` writes it, in the viewer's time
-  zone, the time on hover; both drawn by one `TaskTime` component in
-  `cardSubtitle.tsx`; migrated pre-v6 tasks all show the
-  `GITTASKER_FIRST_COMMIT_AT` day, Nov 20, 2025), PR (`#16`, plain text:
-  the card is a button),
-  Areas (comma-separated) and Worktree (the folder name, the full path
-  on hover; `end`). Status and Type use their `BOARD_FIELDS` entries'
+  hover), Status (a pill: the dot, centred on the name), Created and
+  Updated (`createdAt` and `updatedAt`: the date and the time of day as
+  `formatTime` writes them, hours and minutes in the viewer's locale and
+  time zone, "Created …" / "Updated …" on hover; both drawn by one
+  `TaskTime` component in `cardSubtitle.tsx`; migrated pre-v6 tasks all
+  show the `GITTASKER_FIRST_COMMIT_AT` time, Nov 20, 2025), PR (`#16`,
+  plain text: the card is a button),
+  Areas (a chip per area, in the task's order, wrapping on a narrow card)
+  and Worktree (the folder name, the full path on hover; `end`). The
+  status pill and the area chips share one style, the `Chip` component in
+  `cardSubtitle.tsx` (16px tall like the subtitle's line of text, so chips
+  never make a card taller; `bg-fill-tertiary`, 11px text); give any new
+  chip-like item that component, not a style of its own. Status and Type use their `BOARD_FIELDS` entries'
   `label` and `mark`, never their own. `cardSubtitle(task, chosen)` (pure,
   tested) gives the chosen items the task has a value for, in
   `SUBTITLE_ITEMS` order, split by place; with none, the card shows just

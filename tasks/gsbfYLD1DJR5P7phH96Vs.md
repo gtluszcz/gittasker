@@ -3,7 +3,7 @@ title: Polish how the card subtitle items look
 version: 6
 type: feature
 status: in_progress
-updatedAt: 2026-11-02T21:15:12.974Z
+updatedAt: 2026-11-02T21:19:00.585Z
 createdAt: 2026-11-02T21:13:29.968Z
 summary: >-
   Improve how the card subtitle's items are drawn: areas as small chips,
@@ -77,3 +77,59 @@ name. Make each item easy to read at a glance.
   Updated with the time of day, and the status as a centred dot and name
   in a pill, in both layouts and both themes.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Areas are chips, the status is a pill with its dot centred on its name,
+and Created and Updated show the date and the time of day. The chips and
+the pill share one style. Checked in a browser with every item on, in both
+layouts and both themes, and on narrow horizontal columns.
+
+### What was done
+
+- One shared chip style for the subtitle: a 16px-tall rounded pill with
+  the `fill-tertiary` theme fill and 11px text, as tall as the subtitle's
+  line of text, so a line of chips makes a card no taller than a line of
+  text. Every chip-like item uses it.
+- Status: the coloured dot and the status's name inside that pill, the
+  dot centred on the text.
+- Areas: one chip per area, in the task's order. On a narrow card the
+  chips wrap onto more lines (as a group first, then one by one when one
+  line can't hold them all). The hover still lists them all.
+- Created and Updated: the date and the time of day, hours and minutes,
+  through the existing locale-aware time formatter (`toLocaleString` with
+  the medium date and short time styles), so the clock follows the
+  viewer's locale (24-hour or AM/PM) and time zone. The hover still says
+  "Created …" / "Updated …".
+- Each change lives in its own item's definition; which items exist,
+  their order, the defaults, the eye button, the worktree being the part
+  cut short and broken-file cards are unchanged.
+- AGENTS.md's Card subtitle section describes the new look and the
+  shared chip.
+
+### Key findings
+
+- The subtitle's pure logic (which items a card shows) didn't change, so
+  its tests stay as they are; only the items' drawing changed.
+- With every item on, a card's subtitle is three or four lines on a
+  narrow column: the two full times are the widest items. The two times
+  sit side by side and look alike; only the hover tells them apart (as
+  the definition asks).
+
+### Decisions
+
+- Chip height 16px with 11px text, so cards with chips are exactly as
+  tall as before; a taller chip (say 18px) would make every line holding
+  one taller than a line of text.
+- The pill (status) is kept: in the screenshots it reads as light as the
+  area chips, not heavy.
+- Chip text inherits the subtitle's secondary label colour, to keep the
+  subtitle quiet.
+
+### Follow-ups
+
+- Created and Updated could be told apart without hovering (e.g. a small
+  icon or a "Created"/"Updated" prefix), if the user finds them
+  confusing side by side.
