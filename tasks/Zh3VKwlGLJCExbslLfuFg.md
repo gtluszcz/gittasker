@@ -2,15 +2,19 @@
 title: Choose the board's columns and sections from dropdowns
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T20:48:37.648Z
+status: finished
+updatedAt: 2026-11-02T20:49:30.648Z
 summary: >-
-  Replace the Columns and Sections segmented controls in the board toolbar
-  with dropdown selectors, keeping their rules (the columns' field
-  disabled in Sections, picking the sections' field in Columns swaps
-  them), so the toolbar stays compact as more fields are added.
+  Columns and Sections in the board toolbar are now dropdown buttons
+  ("Columns: Status") with a checked menu of the fields, keeping their
+  rules (the columns' field disabled in Sections, the swap in Columns).
+  The filters' popover became the shared Popover, and a DropdownMenu
+  built on it (ARIA menu button: single choice, or a multi-select that
+  stays open; disabled items; arrows, Home, End, type-ahead, Escape, Tab)
+  is ready for the card subtitle task.
 areas: [web]
-related: [KA49brVl7A9Y9n6egeoFp, BMUN33ZUZpUOTgKpmjAsM, U960ZmVbpr4Od7RTmpbqh]
+related: [KA49brVl7A9Y9n6egeoFp, BMUN33ZUZpUOTgKpmjAsM, U960ZmVbpr4Od7RTmpbqh, W0sOFkLWlZpslcEl8bIyU]
+pr: 32
 ---
 
 ## Definition
