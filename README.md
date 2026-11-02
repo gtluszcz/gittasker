@@ -43,7 +43,8 @@ its marketplace.
 yarn lint
 ```
 
-Runs ESLint via Turbo across all packages. Configuration:
+Runs the TypeScript check and ESLint via Turbo in every package and in the
+root. ESLint configuration:
 - Root config in `eslint.config.ts` using flat config format
 - Shared configs from `@monorepo/eslint` for TypeScript, React, and JSON
 - Prettier integration for formatting (no semicolons, single quotes)

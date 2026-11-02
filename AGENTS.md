@@ -526,8 +526,24 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   - `lib` is ES2022, so no `toSorted` and friends.
 - **Formatting** is Prettier via ESLint (no semicolons, single quotes, 80
   columns). Run `npx eslint . --fix` in a package after editing.
-- **Tests:** `*.vi.test.ts`, run by Vitest. No tests exist yet; packages use
-  `--passWithNoTests`.
+- **Tests:** Vitest, in `filesystem`, `server`, `web` and `app` (`eslint`
+  and `tsconfig` have no tests). A test sits next to its module as
+  `src/<module>.vi.test.ts`; each package's `vitest.config.ts` includes only
+  `**/*.vi.test.ts`, so a `.tsx` test would never run. Tests import through
+  the package aliases, like other code. They test logic, not UI: they run in
+  Node with no DOM, and no component is rendered. The web tests cover its
+  pure modules (board grouping, fields and filters, repo links, the project
+  store with a fake socket and fake timers); the `Task` watcher and
+  `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
+  extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
+  local days give the same result on every machine.
+- **Running tests:** `yarn test` runs each package's `test` script
+  (`vitest run --project <package> --passWithNoTests`) through Turbo. One
+  package: `yarn workspace @monorepo/<pkg> test`; one file: `npx vitest run
+  src/<file>.vi.test.ts` in the package. Turbo replays a package's cached
+  result while that package's own files are unchanged; changes in another
+  package don't count, though `web` and `app` tests import `server` code.
+  `yarn test --force` runs everything again.
 - **New package checklist:** copy `package.json`, `tsconfig.json` and
   `vitest.config.ts` from a sibling (e.g. `filesystem`). Add `"types":
   ["node"]` + `@types/node` for Node code. Add it to the README structure list.
@@ -561,6 +577,20 @@ yarn test
   `export` and `( … )` groups are not supported.
 - **`tsx` runs packages without `"type": "module"` as CommonJS**, so top-level
   `await` fails there. `server/src/index.ts` uses `.then()` for that reason.
+- **Type check in `lint`:** a `tsconfig.json` with only `references`
+  (`"files": []`, as in `web` and the root) checks nothing under `tsc -p`,
+  and passes. Those two run `tsc -b --noEmit`, which checks every
+  referenced config; the other packages' configs list their files and use
+  `tsc -p tsconfig.json --noEmit`. `tsc -b` writes `.tsbuildinfo` files,
+  so each referenced config sets `tsBuildInfoFile` under `node_modules/.tmp`
+  (the configs' `noEmit` makes it re-check everything on every run anyway).
+- **Turbo's `lint` cache** (`turbo.json`): a package's `lint` depends on
+  the `transit` task (no script; `dependsOn: ["^transit"]`), so its hash
+  covers the files of the workspace packages it depends on, and its
+  `inputs` add the root `eslint.config.ts` and `packages/eslint/src`, which
+  every package's ESLint uses. A package that imports another workspace
+  package must list it in its `package.json`, or a change there won't
+  re-run its lint. `yarn lint --force` skips the cache.
 - **Electron bundles:** esbuild builds `packages/app/dist/main.cjs`,
   `preload.electron.cjs` and `server.cjs` (from `src/server.electron.ts`, via
   the `server=` entry name) in one `build:main`. `server.cjs` includes the
