@@ -3,7 +3,7 @@ title: Choose what task cards show in their subtitle
 version: 5
 type: feature
 status: in_progress
-updatedAt: 2026-11-02T20:54:39.564Z
+updatedAt: 2026-11-02T21:01:45.988Z
 summary: >-
   Add an eye button next to the layout switcher that opens a multi-select
   dropdown of the items a task card's subtitle can show (type, short id,
@@ -100,3 +100,57 @@ dense or detailed as needed, without changing code.
 - Adding an item is one definition; the report shows it (e.g. with a
   temporary item, removed afterwards).
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+The eye button and the subtitle items are built and checked in a
+browser; docs are updated. Still to do: the temporary-item
+demonstration, the final checks and the PR.
+
+### What was done
+
+- An eye button right after the layout switcher (a new `Eye` icon, in
+  the SF Symbols style, hand-drawn) opens the shared dropdown in its
+  `many` mode: Type, Id, Status, Updated, PR, Areas and Worktree, each
+  with a check mark. Toggling one changes every card at once, and the
+  menu stays open until Escape, Tab or a click outside.
+- Each subtitle item is one definition in one list: its name in the
+  menu, how it reads a task (no value means the card leaves it out) and
+  how it's drawn, plus where it sits (left, never cut short and wrapping
+  onto more lines on a narrow card; or right, cut short, the worktree).
+  The menu and the cards both work from that list. Status and Type use
+  the grouping fields' labels and marks.
+- Updated shows the day as the Day groups write it ("2 Nov 2026" in the
+  viewer's locale) with the full time on hover; the full-time formatter
+  the task dialog used is now shared rather than copied.
+- Start: Type, Id and Worktree, today's subtitle. The choice is React
+  state in the root component (like the layout and grouping), so
+  navigating keeps it and a reload starts from the default.
+- With nothing chosen, or no chosen item with a value, a card shows just
+  its title. Unreadable-file cards keep their line (full id, worktree).
+- Tests of the item list's logic (which items a task shows, their order
+  whatever the order chosen, items without a value left out, start and
+  end split, nothing at all) and of the list and the default.
+- `AGENTS.md` describes the eye button, the subtitle items and how to
+  add one.
+- Checked in headless Chrome against a standalone server on port 3140
+  (stopped afterwards): default, the open menu, all items on, all off,
+  only the worktree with the menu closed by Escape, vertical layout in
+  dark, horizontal in light.
+
+### Decisions
+
+- Items sit 8px apart (today's icon-to-id gap was 6px), so the more
+  items there are, the easier they are to tell apart. The default
+  subtitle otherwise looks as before.
+- The left items wrap onto more lines when a card is too narrow, rather
+  than overflowing; the worktree keeps at least 3rem, and is the part cut
+  short.
+- PR is plain text "#16" (with "Pull request #16" on hover): the card is
+  one button, so it can't hold the link; the task dialog has it.
+- Areas are comma-separated plain text (hover: "Areas: …"), lighter than
+  the dialog's pills on a small line.
+- The menu has no marks for Status and Type: an item names what's shown,
+  not one of its values.

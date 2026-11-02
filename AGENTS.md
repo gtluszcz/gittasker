@@ -243,11 +243,36 @@ filesystem ──▶ server ──(websocket)──▶ web
   by hand shows a lock next to its chevron, whose space slides open and
   shut, and a click on the lock makes the column automatic again), each
   optionally split into sections, wide rounded cards with the title and,
-  below it, a subtitle: the type's icon (`typeIcon`, the same as the Type
-  groups'), the id's first 8 characters (the full id on hover) and, on
-  the right, the worktree's folder name (the full path on hover), and
+  below it, a subtitle of the items chosen with the toolbar's eye button
+  (below, Card subtitle), and
   broken task files as error cards in a strip above the board (never
-  grouped; their subtitle has the full id and no type). **Grouping fields:** what
+  grouped; their subtitle is always the full id and the worktree, whatever
+  the eye button chose). **Card subtitle** (`web/src/cardSubtitle.tsx`):
+  each item a card's subtitle can show is defined **once**, in
+  `SUBTITLE_ITEMS` (with `defineSubtitleItem`): its `name` (in the eye
+  button's menu), `valueOf(task)` (`undefined` when the task has none:
+  the card leaves the item out), `render(value)` (how the card draws it;
+  shortened values and icons give the whole on hover and to screen
+  readers) and `place` (`start`: one after another, never cut short,
+  wrapping onto more lines on a narrow card; `end`: on the right, the
+  part cut short, kept at least 3rem wide). The menu and the cards both
+  work from that list, so **adding an item is one entry in
+  `SUBTITLE_ITEMS`** (shown in task W0sOFkLWlZpslcEl8bIyU's report with a
+  temporary item). The items, in the card's order: Type (the type's icon,
+  its name on hover), Id (first 8 characters, monospace, the full id on
+  hover), Status (dot and name), Updated (the day as `formatDay` writes
+  it, the time on hover), PR (`#16`, plain text: the card is a button),
+  Areas (comma-separated) and Worktree (the folder name, the full path
+  on hover; `end`). Status and Type use their `BOARD_FIELDS` entries'
+  `label` and `mark`, never their own. `cardSubtitle(task, chosen)` (pure,
+  tested) gives the chosen items the task has a value for, in
+  `SUBTITLE_ITEMS` order, split by place; with none, the card shows just
+  its title, no empty line. Start (`DEFAULT_SUBTITLE`): Type, Id and
+  Worktree, the subtitle from before it could be chosen. The choice is a
+  `useState` in `Root` passed down through `CardSubtitleContext`
+  (`useCardSubtitle()`, in `web/src/boardLayout.ts`), never stored, like
+  the layout. There's no created date: task files have no `createdAt`,
+  and the user chose to leave it out for now. **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
   Type; Sections: Status | Day | Type | None; start: status columns with
@@ -335,7 +360,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   picker). Controls that change what the board shows go there, in that
   one row (it wraps only when the window is too narrow): the filters at
   the left end (below), and on the right the Columns and
-  Sections selectors (above, Grouping fields), then the layout switcher.
+  Sections selectors (above, Grouping fields), then the layout switcher
+  and, right after it, the eye button (an icon-only `DropdownMenu` in
+  `mode: 'many'`, `triggerLabel` "Card subtitle"): a menu of every
+  subtitle item with check marks, each toggling the item on every card
+  at once, the menu staying open while toggling (above, Card subtitle).
   Columns and Sections are dropdowns (`DropdownMenu`, below; the user's
   decision, so they stay the same size however many fields there are):
   a button with the selector's name and its choice ("Columns: Status"
@@ -413,7 +442,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
   `RectangleSplit3x1`, `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
-  menus);
+  menus), `Eye` (the card subtitle button);
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
   badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web
