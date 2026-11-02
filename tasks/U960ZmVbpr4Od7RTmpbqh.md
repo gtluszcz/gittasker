@@ -2,8 +2,8 @@
 title: Filter the board's tasks by status, type and day
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T17:35:46.411Z
+status: in_progress
+updatedAt: 2026-11-02T17:54:27.576Z
 summary: >-
   Add filters to the board toolbar: pick a field (status, type, day) from a
   dropdown, then the values to keep; each filter becomes a chip with an X
