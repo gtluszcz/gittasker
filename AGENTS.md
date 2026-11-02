@@ -523,8 +523,24 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   - `lib` is ES2022, so no `toSorted` and friends.
 - **Formatting** is Prettier via ESLint (no semicolons, single quotes, 80
   columns). Run `npx eslint . --fix` in a package after editing.
-- **Tests:** `*.vi.test.ts`, run by Vitest. No tests exist yet; packages use
-  `--passWithNoTests`.
+- **Tests:** Vitest, in `filesystem`, `server`, `web` and `app` (`eslint`
+  and `tsconfig` have no tests). A test sits next to its module as
+  `src/<module>.vi.test.ts`; each package's `vitest.config.ts` includes only
+  `**/*.vi.test.ts`, so a `.tsx` test would never run. Tests import through
+  the package aliases, like other code. They test logic, not UI: they run in
+  Node with no DOM, and no component is rendered. The web tests cover its
+  pure modules (board grouping, fields and filters, repo links, the project
+  store with a fake socket and fake timers); the `Task` watcher and
+  `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
+  extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
+  local days give the same result on every machine.
+- **Running tests:** `yarn test` runs each package's `test` script
+  (`vitest run --project <package> --passWithNoTests`) through Turbo. One
+  package: `yarn workspace @monorepo/<pkg> test`; one file: `npx vitest run
+  src/<file>.vi.test.ts` in the package. Turbo replays a package's cached
+  result while that package's own files are unchanged; changes in another
+  package don't count, though `web` and `app` tests import `server` code.
+  `yarn test --force` runs everything again.
 - **New package checklist:** copy `package.json`, `tsconfig.json` and
   `vitest.config.ts` from a sibling (e.g. `filesystem`). Add `"types":
   ["node"]` + `@types/node` for Node code. Add it to the README structure list.
