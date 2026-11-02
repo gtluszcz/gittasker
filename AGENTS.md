@@ -225,7 +225,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   worktree its copy came from), `selectBoardTasks` (the parsed tasks,
   newest `updatedAt` first, then by id, plus the unparsable files, by id)
   and `selectBoardTasksById` (the board's tasks by id). Status labels and
-  colors, and type labels, are in `web/src/taskStatus.ts`. The
+  colors, and type labels, order (`TASK_TYPES`) and icons, are in
+  `web/src/taskStatus.ts`. The
   dashboard is **one kanban board for the
   whole project**, never split by worktree: columns (with counts; the
   board scrolls sideways when narrow; an empty column collapses to a
@@ -237,15 +238,22 @@ filesystem ──▶ server ──(websocket)──▶ web
   id and the worktree's folder name, and broken task files as error cards
   in a strip above the board (never grouped). **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
-  (Columns: Status | Day; Sections: Day | Status | None; start: status
-  columns with day sections). Each field is defined **once**, in
+  (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
+  Type; Sections: Status | Day | Type | None; start: status columns with
+  day sections). Each field is defined **once**, in
   `BOARD_FIELDS` (`web/src/boardFields.ts`): its name, `groupsOf(task)`
   (the groups a task falls in; a list, so a field with several values per
   task fits; never empty, or the task isn't on the board, so a task with
   no value gets a group of its own, e.g. "No area"), the groups' order (fixed `groups`, which as
   columns are all shown even when empty, or `compare` for open-ended
   groups, shown only with tasks), `label(group)` and an optional
-  `accent(group)` (a dot color class). The order is top to bottom
+  `mark(group)`, a `GroupMark` (`web/src/boardGrouping.ts`): what sets a
+  group apart before its label, as data, either `{ kind: 'dot', color }`
+  (a background class) or `{ kind: 'icon', icon, color }` (an icon
+  component and a text class). Every view draws a mark with the `Mark`
+  component (`web/src/components/Mark.tsx`: a dot, smaller in section
+  labels, or a 16px icon), so other code (e.g. filters) can show a
+  field's marks the same way. The order is top to bottom
   (sections, and columns in the vertical layout); `reverseHorizontally:
   true` reverses it for columns side by side, for a field read like a
   timeline, and the board then starts scrolled to the right end (when it
@@ -278,6 +286,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   sections; a collapsed column shows no sections. Version 1 and 2 files
   all fall on the migration constant's day. The web's Vitest config pins
   `TZ` (`Europe/Warsaw`), so day tests don't depend on the machine.
+  **Type** (fixed groups in `TASK_TYPES` order: Feature, Fix, Chore, the
+  user's decision; pre-v5 files are features): all three columns always
+  shown, like the statuses; as sections, one per type with tasks there.
+  Each type's mark is a 16px icon in a system colour: Feature
+  `BookmarkFill` (a ribbon banner with a swallowtail notch, the user's
+  design), red; Fix `LadybugFill`, orange; Chore `WrenchFill`, gray. It
+  was added as one `BOARD_FIELDS` entry; nothing else names a type.
   **Task dialog**
   (`web/src/components/TaskDialog.tsx`): every task card (both layouts) is
   one button that opens the task's details in a native modal `<dialog>`
@@ -323,7 +338,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
-  `RectangleSplit3x1`, `Xmark`). They're hand-drawn in the SF Symbols
+  `RectangleSplit3x1`, `Xmark`, `LadybugFill`, `WrenchFill`;
+  `BookmarkFill` is `bookmark.fill` lying on its side, the feature
+  badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web
   app. No inline `<svg>` elsewhere. **Theme:** Apple's system
   colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light

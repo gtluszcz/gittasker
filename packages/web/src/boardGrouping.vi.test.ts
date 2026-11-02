@@ -49,7 +49,7 @@ const letter = defineField({
   groupsOf: (task) => [task.content.title.split('/')[0] as 'a' | 'b' | 'c'],
   groups: ['c', 'a', 'b'],
   label: (group) => group.toUpperCase(),
-  accent: (group) => `bg-${group}`,
+  mark: (group) => ({ kind: 'dot', color: `bg-${group}` }),
 })
 
 // Open-ended groups, highest first: only those with tasks

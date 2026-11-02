@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import type { TaskDto, TaskStatusDto } from '@monorepo/server/src/messages'
+import type {
+  TaskDto,
+  TaskStatusDto,
+  TaskTypeDto,
+} from '@monorepo/server/src/messages'
 import {
+  BOARD_FIELD_IDS,
   BOARD_FIELDS,
   DEFAULT_GROUPING,
   localDay,
 } from '@monorepo/web/src/boardFields'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
+import { BookmarkFill } from '@monorepo/web/src/components/icons/BookmarkFill'
+import { LadybugFill } from '@monorepo/web/src/components/icons/LadybugFill'
+import { WrenchFill } from '@monorepo/web/src/components/icons/WrenchFill'
 import type { BoardColumn } from '@monorepo/web/src/boardGrouping'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
@@ -17,7 +25,8 @@ import type { ProjectState } from '@monorepo/web/src/projectStore'
 function task(
   id: string,
   updatedAt: string,
-  status: TaskStatusDto = 'to_do'
+  status: TaskStatusDto = 'to_do',
+  type: TaskTypeDto = 'feature'
 ): TaskDto {
   return {
     id,
@@ -33,7 +42,7 @@ function task(
         areas: [],
         related: [],
         pr: null,
-        type: 'feature',
+        type,
         description: '',
       },
     },
@@ -63,10 +72,10 @@ const summary = (columns: readonly BoardColumn[]) =>
 
 const projectState = state([
   task('a', '2026-11-02T10:00:00.000Z'),
-  task('b', '2026-11-01T22:59:00.000Z'),
-  task('c', '2026-10-31T23:30:00.000Z', 'in_progress'),
+  task('b', '2026-11-01T22:59:00.000Z', 'to_do', 'fix'),
+  task('c', '2026-10-31T23:30:00.000Z', 'in_progress', 'chore'),
   task('d', '2026-10-31T12:00:00.000Z'),
-  task('e', '2026-11-02T08:00:00.000Z', 'finished'),
+  task('e', '2026-11-02T08:00:00.000Z', 'finished', 'fix'),
   // The same time as `a`: then by id
   task('a0', '2026-11-02T10:00:00.000Z'),
 ])
@@ -152,10 +161,77 @@ describe('the board fields', () => {
     ])
   })
 
-  it('show groups by their labels, statuses with their colors', () => {
+  it('are offered as Status, Day and Type', () => {
+    expect(BOARD_FIELD_IDS.map((id) => BOARD_FIELDS[id].name)).toEqual([
+      'Status',
+      'Day',
+      'Type',
+    ])
+  })
+
+  for (const layout of ['horizontal', 'vertical'] as const) {
+    it(`make type columns (all three: feature, fix, chore) with status sections, ${layout}`, () => {
+      const onlyFeatures = tasks.filter(
+        ({ content }) => content.type === 'feature'
+      )
+      expect(
+        summary(
+          groupBoard(
+            onlyFeatures,
+            BOARD_FIELDS.type,
+            BOARD_FIELDS.status,
+            layout
+          )
+        )
+      ).toEqual([
+        { column: 'feature: a a0 d', sections: ['to_do: a a0 d'] },
+        { column: 'fix: ', sections: [] },
+        { column: 'chore: ', sections: [] },
+      ])
+      expect(
+        summary(
+          groupBoard(tasks, BOARD_FIELDS.type, BOARD_FIELDS.status, layout)
+        )
+      ).toEqual([
+        { column: 'feature: a a0 d', sections: ['to_do: a a0 d'] },
+        { column: 'fix: e b', sections: ['to_do: b', 'finished: e'] },
+        { column: 'chore: c', sections: ['in_progress: c'] },
+      ])
+    })
+  }
+
+  it('make type sections (only types with tasks, in type order)', () => {
+    expect(
+      summary(
+        groupBoard(tasks, BOARD_FIELDS.day, BOARD_FIELDS.type, 'vertical')
+      )
+    ).toEqual([
+      { column: '2026-11-02: a a0 e', sections: ['feature: a a0', 'fix: e'] },
+      { column: '2026-11-01: b c', sections: ['fix: b', 'chore: c'] },
+      { column: '2026-10-31: d', sections: ['feature: d'] },
+    ])
+  })
+
+  it('show groups by their labels, statuses with their dots, types with their icons', () => {
     expect(BOARD_FIELDS.status.label('in_progress')).toBe('In progress')
-    expect(BOARD_FIELDS.status.accent?.('finished')).toBe('bg-system-green')
-    expect(BOARD_FIELDS.day.accent).toBeUndefined()
+    expect(BOARD_FIELDS.status.mark?.('finished')).toEqual({
+      kind: 'dot',
+      color: 'bg-system-green',
+    })
+    expect(BOARD_FIELDS.day.mark).toBeUndefined()
+    expect(
+      ['feature', 'fix', 'chore'].map((type) => [
+        BOARD_FIELDS.type.label(type),
+        BOARD_FIELDS.type.mark?.(type),
+      ])
+    ).toEqual([
+      [
+        'Feature',
+        { kind: 'icon', icon: BookmarkFill, color: 'text-system-red' },
+      ],
+      ['Fix', { kind: 'icon', icon: LadybugFill, color: 'text-system-orange' }],
+      ['Chore', { kind: 'icon', icon: WrenchFill, color: 'text-system-gray' }],
+    ])
     expect(BOARD_FIELDS.day.label('2026-10-25')).toBe(
       new Date(2026, 9, 25).toLocaleDateString(undefined, {
         dateStyle: 'medium',

@@ -3,12 +3,15 @@ title: Group the board by task type, with an icon per type
 version: 5
 type: feature
 status: in_progress
-updatedAt: 2026-11-02T17:43:34.294Z
+updatedAt: 2026-11-02T17:48:59.580Z
 summary: >-
-  Add Type as a field the board's Columns and Sections selectors can group
-  by, with a small 16px icon per type where statuses have their coloured
-  dot: a ribbon badge for feature, a ladybug for fix and a wrench for
-  chore.
+  The board can group columns and sections by Type (Feature, Fix, Chore;
+  all three columns always shown), added as one field definition. Each
+  type has a 16px hand-drawn icon where statuses have their dot: a red
+  ribbon badge (BookmarkFill), an orange ladybug (LadybugFill) and a gray
+  wrench (WrenchFill). The fields' dot colour became a mark (a dot or an
+  icon, as data) that the Mark component draws, ready for the filters
+  task to reuse.
 areas: [web]
 related: [KA49brVl7A9Y9n6egeoFp]
 ---
@@ -91,3 +94,109 @@ by its own small icon.
 - Adding Type was one new field definition plus its icons: nothing else
   in the board or the toolbar names a type. The report says so.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Type is now a board grouping field next to Status and Day, offered in
+both the Columns and Sections selectors. Each type has a 16px icon where
+statuses have their dot. Adding it took one field definition plus the
+type data (order, labels, icons). The fields' dot colour (`accent`) was
+generalised into a mark that any view can draw.
+
+### What was done
+
+- **Marks instead of accents.** A field's optional `accent(group)` (a
+  Tailwind background class for a dot) is now `mark(group)`, a
+  `GroupMark`: plain data, either `{ kind: 'dot', color }` (a background
+  class) or `{ kind: 'icon', icon, color }` (an icon component and a text
+  colour class; the icons draw in `currentColor`). One new `Mark`
+  component draws any mark: a dot (smaller in section labels) or a 16px
+  icon. The board's column headers, collapsed strips (both layouts) and
+  section labels all use it, and none of them know which field they show.
+  The filters task (U960ZmVbpr4Od7RTmpbqh) can render a field's values
+  with `field.mark?.(value)` and `Mark` the same way.
+- **The Type field**, one entry in the board's field list: a task's
+  groups are `[task.content.type]`, the groups are fixed (Feature, Fix,
+  Chore), the labels are the existing type labels and the mark is the
+  type's icon. Since its groups are fixed, all three type columns are
+  always shown: an empty one collapses to a strip, and the chevron and
+  lock work as for status columns. As sections, only the types with tasks
+  in that column are shown. Tasks keep the board's order (newest
+  `updatedAt` first, then by id). Old files without a type are read as
+  features, as before.
+- **Type data** next to the status data: `TASK_TYPES` (the board order,
+  Feature, Fix, Chore) and `typeIcon` (each type's icon and colour). The
+  colours are Feature red, Fix orange and Chore gray, from the app's
+  system colours, so they adapt to light and dark.
+- **Three hand-drawn icons** (16×16 viewBox, filled, `currentColor`, in
+  the SF Symbols style and not copied from it), one component each:
+  - `BookmarkFill`, the feature badge: a horizontal ribbon banner,
+    rounded at the left end, with a swallowtail notch cut into the right
+    end, and no text. It's named after SF Symbols' `bookmark.fill`,
+    whose shape it is, turned on its side. SF Symbols has no ribbon
+    banner symbol.
+  - `LadybugFill` (like `ladybug.fill`): a round shell split into two
+    wings with two spots cut out of each, a half-round head and two
+    antennae.
+  - `WrenchFill` (like the classic `wrench.fill`): an open-end wrench
+    lying diagonally, with the jaw at the top right.
+- **Tests:** the real-field tests now cover type columns (all three,
+  empty ones included, in both layouts) with status sections, type
+  sections under day columns, the selectors' field order
+  (Status, Day, Type) and every field's marks. The existing every-pair
+  test picks up Type on its own, so every combination of two fields in
+  both layouts is checked (70 grouping tests).
+- **Docs:** `AGENTS.md` describes marks, the Type field and its icons,
+  and lists the new icons.
+
+### Key findings
+
+- **The Sections order in the definition doesn't match the code.** The
+  definition (and the earlier docs) say Sections reads Day | Status |
+  None. The app has always listed both selectors in the field list's
+  order: Status | Day | None. Type follows that, so it's now Columns
+  Status | Day | Type and Sections Status | Day | Type | None. Nothing
+  existing changed. The docs said Day | Status, and now give the real
+  order.
+- **Adding Type touched no view code.** The toolbar, the board's columns
+  and sections and the collapse state (kept per field and group, e.g.
+  `type:fix`) needed no change. Besides the field definition, the type
+  data and the icons, the only change was the generalised mark, shared by
+  every field.
+- Checked in the built app, in headless Chrome against a server on a free
+  port, using this repo's tasks: type columns with status sections, status
+  columns with type sections and day columns with type sections, in both
+  layouts and both themes. An empty Fix column collapses to a strip that
+  shows its ladybug. At 1100px and wider, the toolbar's three selectors
+  fit on one row. On a narrower window the row wraps, as it already did
+  (no style change, as the definition asks).
+- Live updates need nothing new: a changed type reaches the board like
+  any other edit, and the board groups again from the live tasks. The
+  existing "reflects a changed task after grouping again" test covers
+  this for any field. It wasn't checked by editing a file while the app
+  was open.
+
+### Decisions
+
+- `mark` is data, not a render function or JSX, so other code can draw
+  the same marks at its own size, and tests can compare them. A colour is
+  a whole Tailwind class (`bg-…` for a dot, `text-…` for an icon), so
+  Tailwind's scanner sees it.
+- Icons are 16px in both column headers and section labels, as the
+  definition says. Dots keep their two sizes.
+- The icons are named after the SF Symbol each looks like, as the
+  project's rule asks. The feature badge is `BookmarkFill` (a bookmark on
+  its side) rather than a made-up name like `Banner`. If an upright
+  bookmark is ever needed, it could get a `direction` like `Chevron`.
+- The task dialog still shows its status dot with its own markup and
+  the type as plain text. Out of scope (see Follow-ups).
+
+### Follow-ups
+
+- Show the type icons on cards and in the task dialog (the dialog's
+  status dot could use `Mark` too). The definition left this for a
+  follow-up.
+- If more fields are added, the Sections control gets wide. Pop-up menus
+  were already noted as the next step (KA49brVl7A9Y9n6egeoFp).
