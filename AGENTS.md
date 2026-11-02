@@ -234,9 +234,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   board's React state per field and group and never saved; a column set
   by hand shows a lock next to its chevron, whose space slides open and
   shut, and a click on the lock makes the column automatic again), each
-  optionally split into sections, wide rounded cards with the title, the
-  id and the worktree's folder name, and broken task files as error cards
-  in a strip above the board (never grouped). **Grouping fields:** what
+  optionally split into sections, wide rounded cards with the title and,
+  below it, a subtitle: the type's icon (`typeIcon`, the same as the Type
+  groups'), the id's first 8 characters (the full id on hover) and, on
+  the right, the worktree's folder name (the full path on hover), and
+  broken task files as error cards in a strip above the board (never
+  grouped; their subtitle has the full id and no type). **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
   Type; Sections: Status | Day | Type | None; start: status columns with

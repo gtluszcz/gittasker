@@ -2,14 +2,17 @@
 title: Show the type icon and a short id under each card's title
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T18:25:57.518Z
+status: finished
+updatedAt: 2026-11-02T18:32:27.970Z
 summary: >-
-  Change the board's task cards to show the title on top and, below it, a
-  subtitle with the task type's icon and the first 8 characters of the
-  task id.
+  Board cards now show the title, then a subtitle with the type's icon
+  (the Type columns' icon and colour, from the same table), the id's first
+  8 characters (full id on hover) and the worktree folder on the right,
+  which is what truncates when space runs out. Unreadable-file cards keep
+  the full id and no icon.
 areas: [web]
 related: [BMUN33ZUZpUOTgKpmjAsM]
+pr: 30
 ---
 
 ## Definition
@@ -67,3 +70,45 @@ and the long id stops taking up the card's second line.
 - Every card on the board shows title, then type icon, short id and
   worktree folder, in both layouts and both themes.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Every task card on the board now shows its title, then a subtitle with
+the type's icon, the first 8 characters of the id and, on the right, the
+worktree's folder name. Unreadable-file cards are unchanged. Checked in
+a browser in both layouts and both themes. Finished, in PR #30.
+
+### What was done
+
+- The card subtitle starts with the task type's 16px icon in its colour,
+  taken from the same type-to-icon table and mark component the Type
+  columns and section labels use (no second mapping), then the id's
+  first 8 characters in the same monospace style as before. Hovering the
+  short id shows the full id; hovering the icon shows the type's name,
+  and screen readers read the type's name before the id. The worktree
+  folder stays on the right, with its full path on hover.
+- Old task files without a type are read as features, so they show the
+  Feature icon (nothing special-cased in the web).
+- Cards for unreadable files keep the full id and no icon.
+- `AGENTS.md`'s description of the cards matches the new subtitle.
+
+### Decisions
+
+- The icon and short id never shrink: on a narrow card the worktree
+  folder name is the one that gets cut short with an ellipsis (before,
+  both halves truncated, which would cut an 8-character id down to 6).
+- The subtitle's items are centred vertically instead of aligned on the
+  text baseline, so the 16px icon lines up with the 12px text; on
+  unreadable-file cards both items are text of the same size, so they
+  look the same as before.
+- The type's name is shown as a tooltip on the icon and as screen-reader
+  text, since the icon itself is hidden from assistive technology.
+
+### Key findings
+
+- Verified with headless Chrome against a server on port 3121 (stopped
+  afterwards): horizontal and vertical layouts, Light and Dark themes,
+  and a 480px-wide window. No unreadable task file was on hand to look
+  at, but that card's markup is unchanged apart from the centring.
