@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import {
   describeCondition,
   filterChoices,
@@ -18,6 +17,11 @@ import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { LineHorizontal3Decrease } from '@monorepo/web/src/components/icons/LineHorizontal3Decrease'
 import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
 import { Mark } from '@monorepo/web/src/components/Mark'
+import {
+  Popover,
+  popoverItemClass,
+  popoverTriggerClass,
+} from '@monorepo/web/src/components/Popover'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // What the popover is open for: the Filter button (the list of fields,
@@ -87,7 +91,7 @@ export function BoardFilters<Id extends string>({
                 : { from: 'button', field: undefined }
             )
           }}
-          className="flex h-7 items-center gap-1.5 rounded-lg bg-fill px-3 text-[13px] text-label hover:bg-fill/70 focus-visible:outline-2 focus-visible:outline-system-blue disabled:text-label-tertiary disabled:hover:bg-fill"
+          className={popoverTriggerClass}
         >
           <LineHorizontal3Decrease />
           Filter
@@ -184,77 +188,6 @@ export function ResetButton({ onReset }: { onReset: () => void }) {
   )
 }
 
-// Its trigger (the first child) and, while `open`, a panel under it with
-// the rest. Escape or a press outside both dismisses it. When it closes
-// with the focus inside it (or lost, its button gone), the focus goes back
-// to the trigger's first button.
-function Popover({
-  label,
-  open,
-  onDismiss,
-  children,
-}: {
-  // The panel's accessible name
-  label: string
-  open: boolean
-  onDismiss: () => void
-  children: [ReactNode, ReactNode]
-}) {
-  const wrapper = useRef<HTMLDivElement>(null)
-  const [trigger, content] = children
-  const dismiss = useRef(onDismiss)
-  useEffect(() => {
-    dismiss.current = onDismiss
-  })
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        wrapper.current?.contains(event.target) !== true
-      ) {
-        dismiss.current()
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      dismiss.current()
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('keydown', onKeyDown)
-    const element = wrapper.current
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown)
-      const focused = document.activeElement
-      if (
-        focused === null ||
-        focused === document.body ||
-        element?.contains(focused) === true
-      ) {
-        element?.querySelector('button')?.focus()
-      }
-    }
-  }, [open])
-
-  return (
-    <div ref={wrapper} className="relative min-w-0">
-      {trigger}
-      {open && (
-        <div
-          role="dialog"
-          aria-label={label}
-          className="absolute top-full left-0 z-20 mt-1.5 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-grouped-secondary p-1.5 text-[13px] shadow-lg ring-1 ring-separator dark:bg-grouped-tertiary"
-        >
-          {content}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // Focuses the element marked `data-autofocus` in a popover step when it
 // appears
 function useAutoFocus<Element extends HTMLElement>() {
@@ -264,9 +197,6 @@ function useAutoFocus<Element extends HTMLElement>() {
   }, [])
   return step
 }
-
-const itemClass =
-  'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-label hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue'
 
 // The first step from the Filter button: the fields with no filter yet
 function FieldList<Id extends string>({
@@ -293,7 +223,7 @@ function FieldList<Id extends string>({
               onClick={() => {
                 onPick(id)
               }}
-              className={itemClass}
+              className={popoverItemClass}
             >
               {fields[id].name}
               <Chevron direction="right" className="ml-auto size-3" />
@@ -365,7 +295,7 @@ function GroupPicker({
         <ul className="max-h-72 overflow-y-auto">
           {choices.map((group, index) => (
             <li key={group}>
-              <label className={itemClass}>
+              <label className={popoverItemClass}>
                 <input
                   type="checkbox"
                   data-autofocus={index === 0 ? '' : undefined}
