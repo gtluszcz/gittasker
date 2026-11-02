@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
@@ -8,7 +9,7 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // A field the board can group by: which groups a task falls in, the
 // groups' order and how a group is shown (the column header and the section
-// label use the same `label` and `accent`). Define one with `defineField`.
+// label use the same `label` and `mark`). Define one with `defineField`.
 export type BoardField<Group extends string = string> = {
   // The field's name in the toolbar's selectors
   name: string
@@ -19,8 +20,8 @@ export type BoardField<Group extends string = string> = {
   groupsOf: (task: ParsedProjectTask) => readonly Group[]
   // A group's name, in its column header and section label
   label: (group: Group) => string
-  // A Tailwind background class for the dot before the label, if any
-  accent?: (group: Group) => string
+  // The mark before the label, if any (`GroupMark`)
+  mark?: (group: Group) => GroupMark
   // The groups' order (below) is top to bottom: sections, and columns in
   // the vertical layout. `true` puts columns side by side (the horizontal
   // layout) in the reverse order, for a field read like a timeline: later
@@ -38,6 +39,19 @@ export type BoardField<Group extends string = string> = {
       compare: (a: Group, b: Group) => number
     }
 )
+
+// What sets a group apart at a glance, before its label: a coloured dot
+// (the statuses) or a small icon (the types). Data, not markup, so any view
+// can show a field's marks the same way: render it with the `Mark`
+// component. `color` is a whole Tailwind class, so Tailwind sees it: a
+// background (`bg-system-green`) for a dot, a text colour
+// (`text-system-red`) for an icon, which draws in `currentColor`.
+export type GroupMark =
+  | { kind: 'dot'; color: string }
+  | { kind: 'icon'; icon: GroupIcon; color: string }
+
+// An icon component of `components/icons/`
+export type GroupIcon = ComponentType<{ className?: string }>
 
 // A field with its own group type (e.g. `TaskStatusDto`), as one the board
 // can use with any other. The cast is safe: the board only passes a field

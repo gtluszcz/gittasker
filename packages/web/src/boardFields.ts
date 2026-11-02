@@ -1,7 +1,13 @@
 import { defineField } from '@monorepo/web/src/boardGrouping'
 import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
 import { TASK_STATUSES } from '@monorepo/web/src/projectSelectors'
-import { statusDot, statusLabel } from '@monorepo/web/src/taskStatus'
+import {
+  statusDot,
+  statusLabel,
+  TASK_TYPES,
+  typeIcon,
+  typeLabel,
+} from '@monorepo/web/src/taskStatus'
 
 // The fields the board can group its columns and sections by, in the
 // toolbar's order. This is the one place a field is defined: a new entry
@@ -15,7 +21,7 @@ export const BOARD_FIELDS = {
     // collapses to a strip
     groups: TASK_STATUSES,
     label: (status) => statusLabel[status],
-    accent: (status) => statusDot[status],
+    mark: (status) => ({ kind: 'dot', color: statusDot[status] }),
   }),
   day: defineField({
     name: 'Day',
@@ -27,6 +33,14 @@ export const BOARD_FIELDS = {
     // decision), the board starting scrolled to the right end
     reverseHorizontally: true,
     label: formatDay,
+  }),
+  type: defineField({
+    name: 'Type',
+    groupsOf: (task) => [task.content.type],
+    // All three, always, like the statuses
+    groups: TASK_TYPES,
+    label: (type) => typeLabel[type],
+    mark: (type) => ({ kind: 'icon', ...typeIcon[type] }),
   }),
 }
 

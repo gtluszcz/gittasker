@@ -9,12 +9,17 @@ import {
 import { Link } from '@tanstack/react-router'
 import { BOARD_FIELDS } from '@monorepo/web/src/boardFields'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
-import type { BoardColumn, BoardField } from '@monorepo/web/src/boardGrouping'
+import type {
+  BoardColumn,
+  BoardField,
+  GroupMark,
+} from '@monorepo/web/src/boardGrouping'
 import { useBoardGrouping, useBoardLayout } from '@monorepo/web/src/boardLayout'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { LockFill } from '@monorepo/web/src/components/icons/LockFill'
+import { Mark } from '@monorepo/web/src/components/Mark'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import {
@@ -193,7 +198,7 @@ function Board({
       ref={scroller}
       className={
         layout === 'horizontal'
-          ? // Five columns (or one per day) don't fit a narrow window: the
+          ? // Five status columns (or one per day) don't fit a narrow window: the
             // board scrolls sideways instead of squeezing the cards.
             // `-mt-1 pt-1`: room for the columns' `-mt-1` (see `Column`)
             // inside the scroller
@@ -208,7 +213,7 @@ function Board({
         const collapsed = byHand ?? column.tasks.length === 0
         const props = {
           label: columnField.label(column.group),
-          accent: columnField.accent?.(column.group),
+          mark: columnField.mark?.(column.group),
           column,
           sectionField,
           collapsed,
@@ -248,7 +253,7 @@ function Board({
 type ColumnProps = {
   // The column's group, as its field shows it
   label: string
-  accent: string | undefined
+  mark: GroupMark | undefined
   // Its tasks, and its sections if the board has them
   column: BoardColumn
   sectionField: BoardField | undefined
@@ -340,7 +345,7 @@ const lockSlot = {
 // `index.css` animates between them.
 function Column({
   label,
-  accent,
+  mark,
   column,
   sectionField,
   collapsed,
@@ -373,7 +378,7 @@ function Column({
         className={`board-column-body min-w-64 pt-1 ${collapsed ? 'absolute inset-x-0 top-0' : ''}`}
       >
         <h2 className="mb-2 flex items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
-          <Accent accent={accent} />
+          <Mark mark={mark} />
           {label}
           <button
             ref={collapseButton}
@@ -426,7 +431,7 @@ function Column({
             axis="y"
           />
         </div>
-        <Accent accent={accent} />
+        <Mark mark={mark} />
         <span className="whitespace-nowrap [writing-mode:vertical-rl]">
           {label}
         </span>
@@ -444,7 +449,7 @@ function Column({
 // minimum height keeps the strip's row.
 function VerticalColumn({
   label,
-  accent,
+  mark,
   column,
   sectionField,
   collapsed,
@@ -472,7 +477,7 @@ function VerticalColumn({
         className="board-column-body min-h-0 overflow-hidden"
       >
         <h2 className="flex h-10 items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
-          <Accent accent={accent} />
+          <Mark mark={mark} />
           {label}
           <button
             ref={collapseButton}
@@ -508,7 +513,7 @@ function VerticalColumn({
         inert={!collapsed}
         className={`board-column-strip absolute inset-x-0 top-0 flex h-10 items-center gap-2 rounded-xl bg-grouped-secondary px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
-        <Accent accent={accent} />
+        <Mark mark={mark} />
         {label}
         <button
           ref={expandButton}
@@ -557,7 +562,7 @@ function ColumnTasks({
       {column.sections.map((section) => (
         <div key={section.group}>
           <h3 className="mb-1.5 flex items-center gap-1.5 px-4 text-xs text-label-secondary tabular-nums">
-            <Accent accent={sectionField.accent?.(section.group)} small />
+            <Mark mark={sectionField.mark?.(section.group)} small />
             {sectionField.label(section.group)}
           </h3>
           <TaskCards tasks={section.tasks} onOpenTask={onOpenTask} />
@@ -580,23 +585,6 @@ function TaskCards({
         <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
       ))}
     </ul>
-  )
-}
-
-// The colored dot before a group's label, for a field that has one
-// (`BoardField.accent`, e.g. the status colors)
-function Accent({
-  accent,
-  small = false,
-}: {
-  accent: string | undefined
-  small?: boolean
-}) {
-  if (accent === undefined) return null
-  return (
-    <span
-      className={`shrink-0 rounded-full ${small ? 'size-2' : 'size-2.5'} ${accent}`}
-    />
   )
 }
 
