@@ -2,8 +2,8 @@
 title: Choose what the board's columns and sections group by
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T17:14:59.664Z
+status: finished
+updatedAt: 2026-11-02T17:16:00.426Z
 summary: >-
   The board toolbar has Columns (Status | Day) and Sections (Day | Status |
   None) selectors in the layout switcher's row; the columns' field is
@@ -15,6 +15,7 @@ summary: >-
   fields and every pair of fields.
 areas: [web]
 related: [BplElNJemc9NMRKf3rJNI, wkSsgh5zllCPz63davoV1]
+pr: 26
 ---
 
 ## Definition
