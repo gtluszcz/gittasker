@@ -1,0 +1,79 @@
+---
+title: Polish how the card subtitle items look
+version: 6
+type: feature
+status: backlog
+updatedAt: 2026-11-02T21:13:29.968Z
+createdAt: 2026-11-02T21:13:29.968Z
+summary: >-
+  Improve how the card subtitle's items are drawn: areas as small chips,
+  Created and Updated with the time of day as well as the date, and the
+  status as a pill with its coloured dot centred next to its name.
+areas: [web]
+related: [W0sOFkLWlZpslcEl8bIyU, qiefWEAOkVmyHw32jtUpy]
+---
+
+## Definition
+
+### Goal
+
+The card subtitle can show many items now (W0sOFkLWlZpslcEl8bIyU), and
+some read poorly: areas run together as text, the dates hide when in the
+day something happened, and the status's dot sits off-centre from its
+name. Make each item easy to read at a glance.
+
+### Context
+
+- The eye button in the board toolbar picks which items a card's subtitle
+  shows: Type, Id, Status, Created, Updated, PR, Areas and Worktree
+  (W0sOFkLWlZpslcEl8bIyU, PR #33). Each item is defined once, with how
+  it's drawn.
+- Today: Areas are comma-separated text; Created and Updated show only the
+  date (the full time on hover); Status is its coloured dot and name, with
+  the dot not vertically centred on the text.
+- Tasks migrated from before format version 6 all have the same created
+  time (qiefWEAOkVmyHw32jtUpy).
+- This task needs PR #33 merged first.
+
+### User's decisions
+
+- "Areas need chips."
+- "createdAt and updatedAt need the actual hour, not only the date."
+- "The state should be vertically centred with its colourful dot,
+  possibly both inside a pill."
+
+### Behaviour
+
+- **Areas:** each area is its own small chip (a rounded pill with a quiet
+  fill, the area's name inside), in the task's order, wrapping with the
+  rest of the subtitle on narrow cards.
+- **Created and Updated:** the date and the time of day, hours and
+  minutes, in the viewer's locale and time zone (e.g. "Nov 2, 2026,
+  21:03", or "9:03 PM" where the locale uses it). The hover still says
+  which time it is ("Created …" / "Updated …").
+- **Status:** a pill holding the status's coloured dot and its name, the
+  dot vertically centred on the text (my reading of "possibly": the pill
+  is in; drop it if it looks heavy).
+- Chips and pills share one style (height, padding, radius, fill from the
+  theme tokens, text size), sized to sit in the subtitle line without
+  making cards taller than a line of chips needs, in both themes.
+- Everything else about the subtitle is unchanged: which items exist,
+  their order, the defaults, the eye button, the worktree being the part
+  that's cut short, and unreadable-file cards.
+- The changes stay within each item's own definition (and a shared chip
+  style), so items keep being defined once each.
+
+### Out of scope
+
+- New subtitle items, or changing the task dialog.
+
+### Docs
+
+- `AGENTS.md`'s Card subtitle section matches the new look.
+
+### Done when
+
+- With every subtitle item on, cards show areas as chips, Created and
+  Updated with the time of day, and the status as a centred dot and name
+  in a pill, in both layouts and both themes.
+- `yarn lint` and `yarn test` pass.
