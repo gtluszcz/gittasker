@@ -60,12 +60,20 @@ them):
   (connected task ids) and `pr` (PR number). Older files migrate with an
   empty summary, empty lists and no PR. Every task in this repo was
   upgraded to v4 when it was introduced (the user's one-off decision, v1
-  files included). The current version is **5**, which adds the required
-  `type`: `feature`, `chore` or `fix` (`TYPES`; the user's request). Older
-  files migrate as `feature`. This repo's files were **not** upgraded to
-  v5 (the user's decision): an agent that edits a v2, v3 or v4 file
-  upgrades it to v5 in the same edit, setting its real type (and, for
-  v2/v3, the v4 fields), and v1 files stay v1.
+  files included). v5 added the required `type`: `feature`, `chore` or
+  `fix` (`TYPES`; the user's request). Older files migrate as `feature`.
+  This repo's files were **not** upgraded to v5 (the user's decision). The
+  current version is **6**, which adds the required `createdAt` (the
+  user's request; same form as `updatedAt`), set once when the file is
+  created (equal to that first `updatedAt`) and never changed. It isn't
+  checked against `updatedAt`. Older files migrate with
+  `GITTASKER_FIRST_COMMIT_AT` (`2025-11-20T09:19:47.000Z`, the time of
+  this repo's first commit, chosen by the user; a constant, never read
+  from git). This repo's files are **not** upgraded in bulk: an agent that
+  edits a v2, v3, v4 or v5 file upgrades it to v6 in the same edit, with
+  `createdAt` set to that constant (and, for v2–v4, its real type; for
+  v2/v3, the v4 fields too), and v1 files stay v1. The first v6 file was
+  qiefWEAOkVmyHw32jtUpy, the task that added it.
 - **Scan task frontmatter first:** for an overview of the tasks, agents
   print every task's frontmatter (the command is in the `task-files` skill)
   and read a task's body only when they need its details. The dashboard
@@ -306,8 +314,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   outside the app and, in Electron, repo-relative links open the file from
   the task's worktree (`root={task.worktreePath}`; see `window.native`),
   styled by the `.markdown` block in `index.css`); the narrow
-  one has status, type (plain text), id, worktree, file path, updated
-  time, areas, related tasks (a click shows that task in the same dialog; an id not on the
+  one has status, type (plain text), id, worktree, file path, created
+  and updated times (`createdAt`, `updatedAt`; migrated tasks show the
+  v6 constant as created), areas, related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`; a link
   to `<githubUrl>/pull/<pr>` when the project's `githubUrl` isn't `null`,
   opened with `window.native.openExternal` like the body's links, otherwise

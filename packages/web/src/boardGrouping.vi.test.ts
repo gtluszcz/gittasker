@@ -30,7 +30,7 @@ function task(
     worktreePath: '/repo',
     content: {
       title,
-      version: 5,
+      version: 6,
       status,
       updatedAt,
       summary: '',
@@ -38,6 +38,7 @@ function task(
       related: [],
       pr: null,
       type: 'feature',
+      createdAt: '2025-11-20T09:19:47.000Z',
       description: '',
     },
   }

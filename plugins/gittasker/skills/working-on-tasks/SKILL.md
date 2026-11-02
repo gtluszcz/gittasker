@@ -30,8 +30,8 @@ Read the `task-files` skill first: it has the format, and the rules for
   match the code, follow the behaviour it asks for, not the steps, and
   note the mismatch in the report.
 - **Keep the status current**: set `status: in_progress` when you start and
-  `status: finished` when the work is done. If your task is version 2, 3 or 4,
-  upgrade it to version 5 in that first edit (`task-files`). A version 1
+  `status: finished` when the work is done. If your task is version 2, 3, 4 or 5,
+  upgrade it to version 6 in that first edit (`task-files`). A version 1
   task has no status; leave its frontmatter alone.
 - **Any work on a task means `in_progress`**, also on a task that's
   already `finished`. When you go back to fix something in its work

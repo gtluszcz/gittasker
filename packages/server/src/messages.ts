@@ -20,6 +20,10 @@ export type TaskContentDto = {
   // What kind of work the task is. Files from format versions before 5 are
   // features.
   type: TaskTypeDto
+  // When the file was created (ISO 8601, UTC). Files from format versions
+  // before 6 don't record it and get the time of gittasker's first commit
+  // (`GITTASKER_FIRST_COMMIT_AT` in `filesystem/src/content.ts`).
+  createdAt: string
   description: string
 }
 

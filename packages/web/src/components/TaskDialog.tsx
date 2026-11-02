@@ -181,10 +181,11 @@ function TaskFields({
           {task.task.path}
         </span>
       </Field>
+      <Field label="Created">
+        <Time iso={content.createdAt} />
+      </Field>
       <Field label="Updated">
-        <time dateTime={content.updatedAt} title={content.updatedAt}>
-          {formatTime(content.updatedAt)}
-        </time>
+        <Time iso={content.updatedAt} />
       </Field>
       {content.areas.length > 0 && (
         <Field label="Areas">
@@ -299,7 +300,17 @@ function PullRequest({
   )
 }
 
-// `updatedAt` in the viewer's locale and time zone, e.g. "Oct 25, 2026,
+// A task's time (`createdAt`, `updatedAt`), formatted; the exact ISO time
+// shows on hover.
+function Time({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} title={iso}>
+      {formatTime(iso)}
+    </time>
+  )
+}
+
+// An ISO time in the viewer's locale and time zone, e.g. "Oct 25, 2026,
 // 12:15 PM"
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
