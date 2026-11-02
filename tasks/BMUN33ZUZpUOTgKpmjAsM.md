@@ -2,8 +2,8 @@
 title: Group the board by task type, with an icon per type
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T17:48:59.580Z
+status: finished
+updatedAt: 2026-11-02T17:49:32.509Z
 summary: >-
   The board can group columns and sections by Type (Feature, Fix, Chore;
   all three columns always shown), added as one field definition. Each
@@ -14,6 +14,7 @@ summary: >-
   task to reuse.
 areas: [web]
 related: [KA49brVl7A9Y9n6egeoFp]
+pr: 27
 ---
 
 ## Definition
