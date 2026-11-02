@@ -2,15 +2,18 @@
 title: Polish how the card subtitle items look
 version: 6
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T21:19:00.585Z
+status: finished
+updatedAt: 2026-11-02T21:19:38.735Z
 createdAt: 2026-11-02T21:13:29.968Z
 summary: >-
-  Improve how the card subtitle's items are drawn: areas as small chips,
-  Created and Updated with the time of day as well as the date, and the
-  status as a pill with its coloured dot centred next to its name.
+  Card subtitle items look polished: each area is a chip, the status is a
+  pill with its dot centred on its name, and Created and Updated show the
+  date and the time of day in the viewer's locale (hover still says which
+  time). The chips and the pill share one 16px chip style, so cards are no
+  taller; checked in both layouts and themes.
 areas: [web]
 related: [W0sOFkLWlZpslcEl8bIyU, qiefWEAOkVmyHw32jtUpy]
+pr: 35
 ---
 
 ## Definition
