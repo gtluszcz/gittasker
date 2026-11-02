@@ -1,9 +1,10 @@
 ---
 title: Choose what task cards show in their subtitle
-version: 5
+version: 6
 type: feature
-status: finished
-updatedAt: 2026-11-02T21:03:54.196Z
+status: in_progress
+updatedAt: 2026-11-02T21:10:24.089Z
+createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
   An eye button next to the layout switcher opens a multi-select menu
   (Type, Id, Status, Updated, PR, Areas, Worktree) of what task cards show
