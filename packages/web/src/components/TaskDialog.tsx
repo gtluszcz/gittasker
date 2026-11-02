@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { MouseEvent, ReactNode, RefObject } from 'react'
+import { formatTime } from '@monorepo/web/src/boardFields'
 import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
 import { Markdown } from '@monorepo/web/src/components/Markdown'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
@@ -300,21 +301,12 @@ function PullRequest({
   )
 }
 
-// A task's time (`createdAt`, `updatedAt`), formatted; the exact ISO time
-// shows on hover.
+// A task's time (`createdAt`, `updatedAt`), formatted (`formatTime`); the
+// exact ISO time shows on hover.
 function Time({ iso }: { iso: string }) {
   return (
     <time dateTime={iso} title={iso}>
       {formatTime(iso)}
     </time>
   )
-}
-
-// An ISO time in the viewer's locale and time zone, e.g. "Oct 25, 2026,
-// 12:15 PM"
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
 }

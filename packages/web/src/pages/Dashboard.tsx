@@ -21,8 +21,13 @@ import type {
   BoardField,
   GroupMark,
 } from '@monorepo/web/src/boardGrouping'
-import { useBoardGrouping, useBoardLayout } from '@monorepo/web/src/boardLayout'
+import {
+  useBoardGrouping,
+  useBoardLayout,
+  useCardSubtitle,
+} from '@monorepo/web/src/boardLayout'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
+import { cardSubtitle, SUBTITLE_ITEMS } from '@monorepo/web/src/cardSubtitle'
 import { ResetButton } from '@monorepo/web/src/components/BoardFilters'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
@@ -37,7 +42,6 @@ import type {
 } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
-import { typeIcon, typeLabel } from '@monorepo/web/src/taskStatus'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 const connectionLabel: Record<ConnectionStatus, string> = {
@@ -693,7 +697,7 @@ function TaskCard({
         <span className="block text-[15px] leading-snug text-label">
           {task.content.title}
         </span>
-        <TaskMeta task={task} />
+        <TaskSubtitle task={task} />
       </button>
     </li>
   )
@@ -724,7 +728,7 @@ function BrokenTasks({ tasks }: { tasks: readonly BrokenProjectTask[] }) {
             <p className="text-[15px] leading-snug text-system-red">
               {task.error}
             </p>
-            <TaskMeta task={task} />
+            <BrokenTaskMeta task={task} />
           </li>
         ))}
       </ul>
@@ -732,32 +736,52 @@ function BrokenTasks({ tasks }: { tasks: readonly BrokenProjectTask[] }) {
   )
 }
 
-// How many of the id's characters a card shows (the full id on hover and
-// in the task dialog)
-const SHORT_ID_LENGTH = 8
-
-// A card's subtitle: for a task, its type's icon (the same as the Type
-// groups') and the start of its id; for an unreadable file, which has no
-// type, the full id. Then the worktree the shown copy came from (its
-// folder's name; the full path on hover).
-function TaskMeta({ task }: { task: ParsedProjectTask | BrokenProjectTask }) {
-  const parsed = 'content' in task
+// A task card's subtitle: the items chosen with the toolbar's eye button
+// that the task has a value for (`cardSubtitle`), or nothing at all. The
+// `start` items never get cut short: they wrap onto more lines when the
+// card is too narrow for them. The `end` items (the worktree) sit on the
+// right and take what's left, cut short when it's not enough; the grid
+// keeps them at least 3rem wide.
+function TaskSubtitle({ task }: { task: ParsedProjectTask }) {
+  const { subtitle } = useCardSubtitle()
+  const shown = cardSubtitle(task, subtitle)
+  if (shown === undefined) return null
+  const startItems = (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {shown.start.map(({ id, value }) => (
+        <span key={id} className="flex items-center whitespace-nowrap">
+          {SUBTITLE_ITEMS[id].render(value)}
+        </span>
+      ))}
+    </span>
+  )
   return (
-    <span className="mt-1 flex items-center justify-between gap-3 text-xs text-label-secondary">
-      {parsed ? (
-        // Never cut short: on a narrow card the folder name gives way
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span title={typeLabel[task.content.type]} className="flex">
-            <Mark mark={{ kind: 'icon', ...typeIcon[task.content.type] }} />
-            <span className="sr-only">{typeLabel[task.content.type]}</span>
-          </span>
-          <span className="font-mono" title={task.task.id}>
-            {task.task.id.slice(0, SHORT_ID_LENGTH)}
+    <span className="mt-1 block text-xs text-label-secondary">
+      {shown.end.length === 0 ? (
+        startItems
+      ) : (
+        <span className="grid grid-cols-[auto_minmax(3rem,1fr)] items-start gap-3">
+          {startItems}
+          <span className="flex min-w-0 justify-end gap-2">
+            {shown.end.map(({ id, value }) => (
+              <span key={id} className="min-w-0 truncate">
+                {SUBTITLE_ITEMS[id].render(value)}
+              </span>
+            ))}
           </span>
         </span>
-      ) : (
-        <span className="truncate font-mono">{task.task.id}</span>
       )}
+    </span>
+  )
+}
+
+// An unreadable file's subtitle, whatever the eye button chose: its full
+// id (it has no type), then the worktree the shown copy came from (its
+// folder's name; the full path on hover), the part cut short
+function BrokenTaskMeta({ task }: { task: BrokenProjectTask }) {
+  return (
+    <span className="mt-1 flex items-center justify-between gap-3 text-xs text-label-secondary">
+      <span className="truncate font-mono">{task.task.id}</span>
       <span className="truncate" title={task.worktreePath}>
         {folderName(task.worktreePath)}
       </span>

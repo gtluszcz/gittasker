@@ -1,16 +1,21 @@
 ---
 title: Choose what task cards show in their subtitle
-version: 5
+version: 6
 type: feature
-status: backlog
-updatedAt: 2026-11-02T20:37:02.953Z
+status: finished
+updatedAt: 2026-11-02T21:12:12.885Z
+createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
-  Add an eye button next to the layout switcher that opens a multi-select
-  dropdown of the items a task card's subtitle can show (type, short id,
-  status, updated date, worktree, PR, areas), so the user picks what cards
-  show; items are defined once each so more can be added.
+  An eye button next to the layout switcher opens a multi-select menu
+  (Type, Id, Status, Created, Updated, PR, Areas, Worktree) of what task
+  cards show under their title, updating every card at once; each item is
+  one entry in SUBTITLE_ITEMS (Status and Type reuse the grouping fields'
+  labels and marks), the default is the old subtitle (Type, Id, Worktree)
+  and the choice is React state, never stored. Created was added after
+  format version 6 brought createdAt (the user's later decision).
 areas: [web]
 related: [c5kJe6iod6bhJiHCYgu6Q, Zh3VKwlGLJCExbslLfuFg]
+pr: 33
 ---
 
 ## Definition
@@ -100,3 +105,115 @@ dense or detailed as needed, without changing code.
 - Adding an item is one definition; the report shows it (e.g. with a
   temporary item, removed afterwards).
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Done: an eye button next to the layout switcher opens a multi-select
+menu of the card subtitle's items, and every card shows the ones that
+are on. Each item is one definition, shown below with a temporary item.
+The default is the subtitle cards had before. After review, the branch
+was rebased onto format version 6 (createdAt, task qiefWEAOkVmyHw32jtUpy)
+and got a Created item (below).
+
+### What was done
+
+- An eye button right after the layout switcher (a new `Eye` icon, in
+  the SF Symbols style, hand-drawn) opens the shared dropdown in its
+  `many` mode: Type, Id, Status, Updated, PR, Areas and Worktree, each
+  with a check mark. Toggling one changes every card at once, and the
+  menu stays open until Escape, Tab or a click outside.
+- Each subtitle item is one definition in one list: its name in the
+  menu, how it reads a task (no value means the card leaves it out) and
+  how it's drawn, plus where it sits (left, never cut short and wrapping
+  onto more lines on a narrow card; or right, cut short, the worktree).
+  The menu and the cards both work from that list. Status and Type use
+  the grouping fields' labels and marks.
+- Updated shows the day as the Day groups write it ("2 Nov 2026" in the
+  viewer's locale) with the full time on hover; the full-time formatter
+  the task dialog used is now shared rather than copied.
+- Start: Type, Id and Worktree, today's subtitle. The choice is React
+  state in the root component (like the layout and grouping), so
+  navigating keeps it and a reload starts from the default.
+- With nothing chosen, or no chosen item with a value, a card shows just
+  its title. Unreadable-file cards keep their line (full id, worktree).
+- Tests of the item list's logic (which items a task shows, their order
+  whatever the order chosen, items without a value left out, start and
+  end split, nothing at all) and of the list and the default.
+- `AGENTS.md` describes the eye button, the subtitle items and how to
+  add one.
+- Checked in headless Chrome against a standalone server on port 3140
+  (stopped afterwards): default, the open menu, all items on, all off,
+  only the worktree with the menu closed by Escape, vertical layout in
+  dark, horizontal in light. An unreadable task file another worktree
+  had at the time kept its full-id-and-worktree line with every item on.
+- `yarn lint --force` and `yarn test --force` pass.
+
+### Created item and rebase (second round)
+
+- **The user's decision** (via the orchestrator, after PR #34 brought
+  `createdAt` in format version 6): "rebase #33 and add a createdAt
+  subtitle option". This overrides the definition's "no created date for
+  now".
+- Rebased onto `main` with #34. One conflict, in the task dialog: #34
+  added a Created row and a small time component using the dialog's own
+  date-time formatter, which this branch had moved to the board fields
+  module so cards share it. Resolved by keeping #34's time component and
+  its Created row, using the moved formatter, and dropping the
+  dialog's copy. `AGENTS.md` merged without conflict (both texts kept).
+  This branch's test fixture moved to version 6 with a `createdAt`. The
+  other worker's task file (qiefWEAOkVmyHw32jtUpy) is exactly `main`'s.
+- **Created** is one new subtitle item, right before Updated, off by
+  default. It's drawn like Updated by one shared component: the day in
+  the viewer's locale and time zone, and on hover which date it is and
+  the time ("Created …" / "Updated …"), since the two look alike. The
+  item-list test and `AGENTS.md`'s card subtitle text cover it.
+- **Migrated tasks all show Nov 20, 2025** (20 Nov 2025 in an en-GB
+  locale): every task from before version 6 reads the migration constant
+  as its `createdAt`, so Created only tells tasks apart for version 6
+  files.
+- This task file was upgraded to version 6 with the migration constant,
+  as the task-files skill says.
+- Checked again in headless Chrome (port 3140, stopped afterwards):
+  Created is listed between Status and Updated, off at the start, and
+  shows on every card when turned on. `yarn lint --force` and
+  `yarn test --force` pass.
+
+### Adding an item: one definition
+
+To show it, a temporary Related item (how many related tasks a task
+lists) was added to the list of subtitle items, and nothing else:
+
+```tsx
+  related: defineSubtitleItem({
+    name: 'Related',
+    valueOf: (task) =>
+      task.content.related.length > 0 ? task.content.related.length : undefined,
+    render: (count) => `${String(count)} related`,
+    place: 'start',
+  }),
+```
+
+`yarn lint` passed, the menu listed Related between Areas and Worktree,
+and turning it on showed "2 related" on cards that list tasks and
+nothing on the others. It was then removed (never committed). The one
+test that pins the item list's order would need the new id too; that's
+the test's job, not wiring.
+
+### Decisions
+
+- Items sit 8px apart (today's icon-to-id gap was 6px), so the more
+  items there are, the easier they are to tell apart. The default
+  subtitle otherwise looks as before.
+- The left items wrap onto more lines when a card is too narrow, rather
+  than overflowing; the worktree keeps at least 3rem, and is the part cut
+  short.
+- PR is plain text "#16" (with "Pull request #16" on hover): the card is
+  one button, so it can't hold the link; the task dialog has it.
+- Areas are comma-separated plain text (hover: "Areas: …"), lighter than
+  the dialog's pills on a small line.
+- The menu has no marks for Status and Type: an item names what's shown,
+  not one of its values.
+- The temporary item was shown in this report rather than committed and
+  reverted, so the branch has no commit with a failing test.
