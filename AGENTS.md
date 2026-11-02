@@ -574,6 +574,20 @@ yarn test
   `export` and `( … )` groups are not supported.
 - **`tsx` runs packages without `"type": "module"` as CommonJS**, so top-level
   `await` fails there. `server/src/index.ts` uses `.then()` for that reason.
+- **Type check in `lint`:** a `tsconfig.json` with only `references`
+  (`"files": []`, as in `web` and the root) checks nothing under `tsc -p`,
+  and passes. Those two run `tsc -b --noEmit`, which checks every
+  referenced config; the other packages' configs list their files and use
+  `tsc -p tsconfig.json --noEmit`. `tsc -b` writes `.tsbuildinfo` files,
+  so each referenced config sets `tsBuildInfoFile` under `node_modules/.tmp`
+  (the configs' `noEmit` makes it re-check everything on every run anyway).
+- **Turbo's `lint` cache** (`turbo.json`): a package's `lint` depends on
+  the `transit` task (no script; `dependsOn: ["^transit"]`), so its hash
+  covers the files of the workspace packages it depends on, and its
+  `inputs` add the root `eslint.config.ts` and `packages/eslint/src`, which
+  every package's ESLint uses. A package that imports another workspace
+  package must list it in its `package.json`, or a change there won't
+  re-run its lint. `yarn lint --force` skips the cache.
 - **Electron bundles:** esbuild builds `packages/app/dist/main.cjs`,
   `preload.electron.cjs` and `server.cjs` (from `src/server.electron.ts`, via
   the `server=` entry name) in one `build:main`. `server.cjs` includes the
