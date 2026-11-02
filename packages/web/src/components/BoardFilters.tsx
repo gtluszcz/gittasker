@@ -50,6 +50,8 @@ export function BoardFilters<Id extends string>({
   const [editing, setEditing] = useState<Editing<Id> | undefined>(undefined)
   const filterButton = useRef<HTMLButtonElement>(null)
   const addable = unfilteredFields(fieldIds, filters)
+  // The field picked for a new filter, if any
+  const adding = editing?.from === 'button' ? editing.field : undefined
   const close = () => {
     setEditing(undefined)
   }
@@ -91,7 +93,7 @@ export function BoardFilters<Id extends string>({
           Filter
         </button>
         {editing?.from === 'button' &&
-          (editing.field === undefined ? (
+          (adding === undefined ? (
             <FieldList
               key="fields"
               ids={addable}
@@ -102,8 +104,8 @@ export function BoardFilters<Id extends string>({
             />
           ) : (
             <GroupPicker
-              key={editing.field}
-              field={fields[editing.field]}
+              key={adding}
+              field={fields[adding]}
               tasks={tasks}
               initial={[]}
               submitLabel="Add"
@@ -111,7 +113,7 @@ export function BoardFilters<Id extends string>({
                 setEditing({ from: 'button', field: undefined })
               }}
               onSubmit={(groups) => {
-                apply(editing.field, groups)
+                apply(adding, groups)
               }}
             />
           ))}
