@@ -2,8 +2,8 @@
 title: Choose what the board's columns and sections group by
 version: 5
 type: feature
-status: finished
-updatedAt: 2026-11-02T17:16:00.426Z
+status: in_progress
+updatedAt: 2026-11-02T17:19:31.194Z
 summary: >-
   The board toolbar has Columns (Status | Day) and Sections (Day | Status |
   None) selectors in the layout switcher's row; the columns' field is
