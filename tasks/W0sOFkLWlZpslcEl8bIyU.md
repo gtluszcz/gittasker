@@ -2,8 +2,8 @@
 title: Choose what task cards show in their subtitle
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T20:37:02.953Z
+status: in_progress
+updatedAt: 2026-11-02T20:54:39.564Z
 summary: >-
   Add an eye button next to the layout switcher that opens a multi-select
   dropdown of the items a task card's subtitle can show (type, short id,
