@@ -2,17 +2,17 @@
 title: Choose what task cards show in their subtitle
 version: 6
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T21:10:24.089Z
+status: finished
+updatedAt: 2026-11-02T21:12:12.885Z
 createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
   An eye button next to the layout switcher opens a multi-select menu
-  (Type, Id, Status, Updated, PR, Areas, Worktree) of what task cards show
-  under their title, updating every card at once; each item is one entry
-  in SUBTITLE_ITEMS (Status and Type reuse the grouping fields' labels and
-  marks), the default is the old subtitle (Type, Id, Worktree) and the
-  choice is React state, never stored. No created date (the user's
-  decision).
+  (Type, Id, Status, Created, Updated, PR, Areas, Worktree) of what task
+  cards show under their title, updating every card at once; each item is
+  one entry in SUBTITLE_ITEMS (Status and Type reuse the grouping fields'
+  labels and marks), the default is the old subtitle (Type, Id, Worktree)
+  and the choice is React state, never stored. Created was added after
+  format version 6 brought createdAt (the user's later decision).
 areas: [web]
 related: [c5kJe6iod6bhJiHCYgu6Q, Zh3VKwlGLJCExbslLfuFg]
 pr: 33
@@ -113,7 +113,9 @@ dense or detailed as needed, without changing code.
 Done: an eye button next to the layout switcher opens a multi-select
 menu of the card subtitle's items, and every card shows the ones that
 are on. Each item is one definition, shown below with a temporary item.
-The default is the subtitle cards had before.
+The default is the subtitle cards had before. After review, the branch
+was rebased onto format version 6 (createdAt, task qiefWEAOkVmyHw32jtUpy)
+and got a Created item (below).
 
 ### What was done
 
@@ -147,6 +149,36 @@ The default is the subtitle cards had before.
   dark, horizontal in light. An unreadable task file another worktree
   had at the time kept its full-id-and-worktree line with every item on.
 - `yarn lint --force` and `yarn test --force` pass.
+
+### Created item and rebase (second round)
+
+- **The user's decision** (via the orchestrator, after PR #34 brought
+  `createdAt` in format version 6): "rebase #33 and add a createdAt
+  subtitle option". This overrides the definition's "no created date for
+  now".
+- Rebased onto `main` with #34. One conflict, in the task dialog: #34
+  added a Created row and a small time component using the dialog's own
+  date-time formatter, which this branch had moved to the board fields
+  module so cards share it. Resolved by keeping #34's time component and
+  its Created row, using the moved formatter, and dropping the
+  dialog's copy. `AGENTS.md` merged without conflict (both texts kept).
+  This branch's test fixture moved to version 6 with a `createdAt`. The
+  other worker's task file (qiefWEAOkVmyHw32jtUpy) is exactly `main`'s.
+- **Created** is one new subtitle item, right before Updated, off by
+  default. It's drawn like Updated by one shared component: the day in
+  the viewer's locale and time zone, and on hover which date it is and
+  the time ("Created …" / "Updated …"), since the two look alike. The
+  item-list test and `AGENTS.md`'s card subtitle text cover it.
+- **Migrated tasks all show Nov 20, 2025** (20 Nov 2025 in an en-GB
+  locale): every task from before version 6 reads the migration constant
+  as its `createdAt`, so Created only tells tasks apart for version 6
+  files.
+- This task file was upgraded to version 6 with the migration constant,
+  as the task-files skill says.
+- Checked again in headless Chrome (port 3140, stopped afterwards):
+  Created is listed between Status and Updated, off at the start, and
+  shows on every card when turned on. `yarn lint --force` and
+  `yarn test --force` pass.
 
 ### Adding an item: one definition
 
@@ -185,8 +217,3 @@ the test's job, not wiring.
   not one of its values.
 - The temporary item was shown in this report rather than committed and
   reverted, so the branch has no commit with a failing test.
-
-### Follow-ups
-
-- A Created item, once task files have a created date (the user left it
-  out for now): one more subtitle item.

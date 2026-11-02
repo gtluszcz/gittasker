@@ -260,8 +260,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   `SUBTITLE_ITEMS`** (shown in task W0sOFkLWlZpslcEl8bIyU's report with a
   temporary item). The items, in the card's order: Type (the type's icon,
   its name on hover), Id (first 8 characters, monospace, the full id on
-  hover), Status (dot and name), Updated (the day as `formatDay` writes
-  it, the time on hover), PR (`#16`, plain text: the card is a button),
+  hover), Status (dot and name), Created and Updated (`createdAt` and
+  `updatedAt`: the day as `formatDay` writes it, in the viewer's time
+  zone, the time on hover; both drawn by one `TaskTime` component in
+  `cardSubtitle.tsx`; migrated pre-v6 tasks all show the
+  `GITTASKER_FIRST_COMMIT_AT` day, Nov 20, 2025), PR (`#16`, plain text:
+  the card is a button),
   Areas (comma-separated) and Worktree (the folder name, the full path
   on hover; `end`). Status and Type use their `BOARD_FIELDS` entries'
   `label` and `mark`, never their own. `cardSubtitle(task, chosen)` (pure,
@@ -271,8 +275,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   Worktree, the subtitle from before it could be chosen. The choice is a
   `useState` in `Root` passed down through `CardSubtitleContext`
   (`useCardSubtitle()`, in `web/src/boardLayout.ts`), never stored, like
-  the layout. There's no created date: task files have no `createdAt`,
-  and the user chose to leave it out for now. **Grouping fields:** what
+  the layout. **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
   Type; Sections: Status | Day | Type | None; start: status columns with

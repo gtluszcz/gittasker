@@ -40,6 +40,18 @@ export function defineSubtitleItem<Value>(
   return item as unknown as SubtitleItem
 }
 
+// A task's time (`createdAt`, `updatedAt`) on a card: the day in the
+// viewer's locale and time zone, as the Day groups write it; on hover,
+// which time it is and the time of day too ("Created Oct 25, 2026, 12:15
+// PM"), since the two look alike
+function TaskTime({ what, iso }: { what: string; iso: string }) {
+  return (
+    <time dateTime={iso} title={`${what} ${formatTime(iso)}`}>
+      {formatDay(localDay(iso))}
+    </time>
+  )
+}
+
 // How many of the id's characters a card shows (the full id on hover and
 // in the task dialog)
 const SHORT_ID_LENGTH = 8
@@ -83,15 +95,18 @@ export const SUBTITLE_ITEMS = {
     ),
     place: 'start',
   }),
+  created: defineSubtitleItem({
+    name: 'Created',
+    // Tasks from before format version 6 all have the migration constant
+    // (`GITTASKER_FIRST_COMMIT_AT`), so they all show the same day
+    valueOf: (task) => task.content.createdAt,
+    render: (createdAt) => <TaskTime what="Created" iso={createdAt} />,
+    place: 'start',
+  }),
   updated: defineSubtitleItem({
     name: 'Updated',
     valueOf: (task) => task.content.updatedAt,
-    // The day, as the Day groups write it; the time too on hover
-    render: (updatedAt) => (
-      <time dateTime={updatedAt} title={`Updated ${formatTime(updatedAt)}`}>
-        {formatDay(localDay(updatedAt))}
-      </time>
-    ),
+    render: (updatedAt) => <TaskTime what="Updated" iso={updatedAt} />,
     place: 'start',
   }),
   pr: defineSubtitleItem({
