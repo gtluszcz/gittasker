@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { BOARD_FIELD_IDS, BOARD_FIELDS } from '@monorepo/web/src/boardFields'
 import type { BoardFieldId } from '@monorepo/web/src/boardFields'
 import type { BoardFilter } from '@monorepo/web/src/boardFilters'
@@ -6,6 +5,9 @@ import { chooseColumns, chooseSections } from '@monorepo/web/src/boardGrouping'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import { useBoardGrouping, useBoardLayout } from '@monorepo/web/src/boardLayout'
 import { BoardFilters } from '@monorepo/web/src/components/BoardFilters'
+import { DropdownMenu } from '@monorepo/web/src/components/DropdownMenu'
+import type { DropdownItem } from '@monorepo/web/src/components/DropdownMenu'
+import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { RectangleSplit1x3 } from '@monorepo/web/src/components/icons/RectangleSplit1x3'
 import { RectangleSplit3x1 } from '@monorepo/web/src/components/icons/RectangleSplit3x1'
 import { SegmentedControl } from '@monorepo/web/src/components/SegmentedControl'
@@ -14,9 +16,9 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // The row above the board, on the project page: the controls that change
 // what the board shows. The filters at the left end (their chips wrap onto
-// more lines), the grouping selectors and the layout switcher on the
-// right, in one row (it wraps only when the window is too narrow for
-// them). Add new board controls here.
+// more lines), the grouping selectors (dropdowns) and the layout switcher
+// on the right, in one row (it wraps only when the window is too narrow
+// for them). Add new board controls here.
 export function BoardToolbar({
   tasks,
   filters,
@@ -45,35 +47,23 @@ export function BoardToolbar({
   )
 }
 
-// A selector with its name in front, as quiet text
-function Labeled({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span aria-hidden className="text-[13px] text-label-secondary">
-        {label}
-      </span>
-      {children}
-    </div>
-  )
-}
-
-// No sections, in the Sections selector. The space keeps it apart from
-// every field id (a key of `BOARD_FIELDS`, a plain word).
+// No sections, in the Sections menu. The space keeps it apart from every
+// field id (a key of `BOARD_FIELDS`, a plain word).
 const NONE = ' none'
 
-// The Columns and Sections selectors: every field of `BOARD_FIELDS` in
-// both, plus None in Sections. The field the columns use is disabled in
-// Sections; choosing the sections' field in Columns swaps the two
-// (`chooseColumns`).
+// The Columns and Sections selectors, as dropdowns (`DropdownMenu`): every
+// field of `BOARD_FIELDS` in both, plus None in Sections. The field the
+// columns use is disabled in Sections; choosing the sections' field in
+// Columns swaps the two (`chooseColumns`).
 function GroupingSelectors() {
   const { grouping, setGrouping } = useBoardGrouping()
-  const columnOptions = BOARD_FIELD_IDS.map(
-    (id): SegmentedOption<BoardFieldId> => ({
+  const columnItems = BOARD_FIELD_IDS.map(
+    (id): DropdownItem<BoardFieldId> => ({
       value: id,
       label: BOARD_FIELDS[id].name,
     })
   )
-  const sectionOptions: SegmentedOption<BoardFieldId | typeof NONE>[] = [
+  const sectionItems: DropdownItem<BoardFieldId | typeof NONE>[] = [
     ...BOARD_FIELD_IDS.map((id) => ({
       value: id,
       label: BOARD_FIELDS[id].name,
@@ -84,26 +74,60 @@ function GroupingSelectors() {
   ]
   return (
     <>
-      <Labeled label="Columns">
-        <SegmentedControl
-          label="Columns"
-          options={columnOptions}
-          value={grouping.columns}
-          onChange={(id) => {
+      <DropdownMenu
+        label="Columns"
+        trigger={
+          <SelectorText
+            name="Columns"
+            value={BOARD_FIELDS[grouping.columns].name}
+          />
+        }
+        triggerLabel={undefined}
+        items={columnItems}
+        selection={{
+          mode: 'one',
+          value: grouping.columns,
+          onChange: (id) => {
             setGrouping(chooseColumns(grouping, id))
-          }}
-        />
-      </Labeled>
-      <Labeled label="Sections">
-        <SegmentedControl
-          label="Sections"
-          options={sectionOptions}
-          value={grouping.sections ?? NONE}
-          onChange={(id) => {
+          },
+        }}
+        align="end"
+      />
+      <DropdownMenu
+        label="Sections"
+        trigger={
+          <SelectorText
+            name="Sections"
+            value={
+              grouping.sections === null
+                ? 'None'
+                : BOARD_FIELDS[grouping.sections].name
+            }
+          />
+        }
+        triggerLabel={undefined}
+        items={sectionItems}
+        selection={{
+          mode: 'one',
+          value: grouping.sections ?? NONE,
+          onChange: (id) => {
             setGrouping(chooseSections(grouping, id === NONE ? null : id))
-          }}
-        />
-      </Labeled>
+          },
+        }}
+        align="end"
+      />
+    </>
+  )
+}
+
+// A selector's button: its name, as quiet text, the current choice and a
+// chevron ("Columns: Status", then the chevron)
+function SelectorText({ name, value }: { name: string; value: string }) {
+  return (
+    <>
+      <span className="text-label-secondary">{name}:</span>
+      {value}
+      <Chevron direction="down" className="size-3 text-label-secondary" />
     </>
   )
 }

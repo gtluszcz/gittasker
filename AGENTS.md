@@ -326,11 +326,38 @@ filesystem ──▶ server ──(websocket)──▶ web
   picker). Controls that change what the board shows go there, in that
   one row (it wraps only when the window is too narrow): the filters at
   the left end (below), and on the right the Columns and
-  Sections selectors (above, Grouping fields), each with its name in
-  front, then the layout switcher. Those are `SegmentedControl`s
-  (`web/src/components/SegmentedControl.tsx`, shared with the theme
-  picker; text or icon segments, and a segment can be `disabled`, dimmed
-  with a tooltip). **Filters** (`web/src/boardFilters.ts`, the logic,
+  Sections selectors (above, Grouping fields), then the layout switcher.
+  Columns and Sections are dropdowns (`DropdownMenu`, below; the user's
+  decision, so they stay the same size however many fields there are):
+  a button with the selector's name and its choice ("Columns: Status"
+  and a chevron) opening a menu of the fields, plus None in Sections,
+  the current one checked; in Sections the columns' field is disabled
+  (tooltip "Used by the columns"). The layout switcher stays a
+  `SegmentedControl` (`web/src/components/SegmentedControl.tsx`, shared
+  with the theme picker; text or icon segments, and a segment can be
+  `disabled`, dimmed with a tooltip). **Dropdowns:** every dropdown
+  panel is a `Popover` (`web/src/components/Popover.tsx`): a trigger and,
+  while open, a panel under it, lined up with the trigger's start or
+  `end` (for triggers at the right end of a row); Escape or a press
+  outside dismisses it, and when it closes with the focus inside, the
+  focus goes back to the trigger. It also has the shared classes for a
+  panel row and a trigger button. The filters' panels are popovers with
+  the dialog role; `DropdownMenu`
+  (`web/src/components/DropdownMenu.tsx`) builds the ARIA menu button
+  pattern on one: `items` (`value`, `label`, an optional `mark`, a
+  `GroupMark` drawn by `Mark`, and `disabled` with a `disabledTitle`
+  tooltip) and a `selection`, either `mode: 'one'` (`menuitemradio`, a
+  check mark on the current item; a pick applies it and closes) or
+  `mode: 'many'` (`menuitemcheckbox`, check marks; a pick toggles the
+  item and the menu stays open; `onChange` gets the values in the
+  items' order). `triggerLabel` names a trigger that shows only an
+  icon. Keyboard: Enter, Space or an arrow on the button opens it with
+  the focus on the checked item (otherwise the first, or the last with
+  the up arrow); the arrows (wrapping), Home, End and a typed letter
+  move, skipping disabled items (`web/src/menuNavigation.ts`, tested);
+  Enter or Space picks; Escape closes it back to the button; Tab closes
+  it and moves on. Build new dropdowns on these, not another popover.
+  **Filters** (`web/src/boardFilters.ts`, the logic,
   and `web/src/components/BoardFilters.tsx`, the controls): a Filter
   button (it opens a popover: the fields with no filter yet, then the
   picked field's values as checkboxes with their marks, and Add, disabled
@@ -376,7 +403,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
   `RectangleSplit3x1`, `Xmark`, `LadybugFill`, `WrenchFill`,
-  `LineHorizontal3Decrease` (the Filter button);
+  `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
+  menus);
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
   badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web

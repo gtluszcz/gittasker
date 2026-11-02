@@ -3,7 +3,7 @@ title: Choose the board's columns and sections from dropdowns
 version: 5
 type: feature
 status: in_progress
-updatedAt: 2026-11-02T20:40:18.802Z
+updatedAt: 2026-11-02T20:48:37.648Z
 summary: >-
   Replace the Columns and Sections segmented controls in the board toolbar
   with dropdown selectors, keeping their rules (the columns' field
@@ -82,3 +82,83 @@ size however many fields there are.
   and keyboard, in both themes.
 - Every grouping combination can be reached as before.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Columns and Sections are now dropdown buttons ("Columns: Status" with a
+chevron) opening a menu of the fields, built on a shared dropdown that the
+filters' panel was turned into. The rules (disabled columns' field in
+Sections, the swap in Columns) are unchanged, and the filters behave as
+before. Checked by mouse and keyboard in a browser, in both themes.
+
+### What was done
+
+- The filters' popover became the app's shared dropdown panel (`Popover`):
+  the same surface, dismissal (Escape, a press outside) and focus return,
+  plus an option to line the panel up with the trigger's right edge and
+  to give it a width. The filters use it unchanged, as a dialog, with the
+  shared row and trigger-button styles.
+- A `DropdownMenu` on top of it, the ARIA menu button pattern, ready for
+  the card subtitle task (W0sOFkLWlZpslcEl8bIyU): items with a label, an
+  optional group mark, and disabled items with a tooltip; a single-choice
+  mode (`menuitemradio`, a check mark on the current item, a pick applies
+  it and closes) and a multi-select mode (`menuitemcheckbox`, a pick
+  toggles the item and the menu stays open); an accessible name and
+  tooltip for an icon-only trigger.
+- Keyboard: Enter, Space or the arrows on the button open the menu with
+  the focus on the checked item (otherwise the first, the last with the up
+  arrow); arrows (wrapping), Home, End and a typed letter move, skipping
+  disabled items; Enter or Space picks; Escape closes with the focus back
+  on the button; Tab closes and moves on. The focus logic is a pure module
+  with unit tests.
+- Columns and Sections use it, aligned to the right end of the toolbar, so
+  their menus stay inside the window; the layout switcher stays a
+  segmented control. A new `Checkmark` icon, drawn in the app's SF
+  Symbols style.
+- `AGENTS.md` describes the dropdown selectors, the shared `Popover` and
+  `DropdownMenu`, and the new icon.
+
+### Testing
+
+- `yarn lint --force` and `yarn test --force` pass (the new navigation
+  tests included).
+- In headless Chromium (Playwright, from a scratch folder, not added to
+  the repo) against a standalone server on port 3130, stopped afterwards:
+  every keyboard and mouse behaviour above, the swap (Columns Day with Day
+  sections gives Status sections), Day disabled in Sections with its
+  tooltip and not choosable by click or typed letter, every combination
+  reachable, only one menu open at a time, a second click on the button
+  closing it, and the filters (add, edit by chip, Escape back to the chip,
+  Reset) as before, with no console errors. Screenshots in light and dark
+  and at 600 px width, where the right-hand controls still fit on one
+  row (under the Filter button) and the menus stay in the window.
+- The multi-select mode, which nothing uses yet, was checked with a
+  temporary menu in the toolbar (toggling by click, Enter and Space, the
+  menu staying open, values in item order, disabled items skipped), then
+  removed.
+
+### Decisions
+
+- No field has a mark of its own (marks belong to a field's groups, e.g.
+  each status's dot), so the buttons and items show the field's name
+  only, not the "● Status" of the definition's example. Items accept a
+  mark, for menus whose items have one (the subtitle task's Status and
+  Type).
+- The multi-select mode draws check marks, like macOS menus, not boxes:
+  a filled box would need a white-on-blue colour the theme doesn't have.
+  The indicator is in one place in `DropdownMenu` if the next task wants
+  boxes.
+- Disabled items are `aria-disabled` rather than `disabled`, so their
+  tooltip shows in every browser; a click on one does nothing.
+- Menu role (menu button pattern) rather than listbox, since the next task
+  needs a checkbox menu that stays open, which menus support.
+- The menus are aligned to the trigger's right edge and are as wide as
+  their longest item (at least 160 px); the filters' panel keeps its
+  width and left alignment.
+
+### Follow-ups
+
+- None needed. The card subtitle task (W0sOFkLWlZpslcEl8bIyU) can build
+  its eye button on `DropdownMenu` in `many` mode with `triggerLabel`.
