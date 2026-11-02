@@ -8,6 +8,9 @@ export type SegmentedOption<T extends string> = {
   // Shown instead of the label (which then is the tooltip and the name for
   // screen readers)
   icon?: ReactNode
+  // Shown dimmed, and can't be chosen (`disabledTitle` says why)
+  disabled?: boolean
+  disabledTitle?: string
 }
 
 // An Apple-style segmented control. Native radio buttons (visually hidden)
@@ -33,16 +36,23 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => (
         <label
           key={option.value}
-          title={option.icon === undefined ? undefined : option.label}
+          title={
+            option.disabled === true
+              ? option.disabledTitle
+              : option.icon === undefined
+                ? undefined
+                : option.label
+          }
           // `min-h-[1.5em]`: as tall as a text segment's line, so icon
           // segments are the same height as text ones
-          className={`relative flex min-h-[1.5em] cursor-default items-center rounded-[7px] py-0.5 text-label select-none has-checked:bg-grouped-secondary has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-system-blue dark:has-checked:bg-system-gray/60 ${option.icon === undefined ? 'px-3' : 'px-2.5'}`}
+          className={`relative flex min-h-[1.5em] cursor-default items-center rounded-[7px] py-0.5 text-label select-none has-checked:bg-grouped-secondary has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-system-blue has-disabled:text-label-tertiary dark:has-checked:bg-system-gray/60 ${option.icon === undefined ? 'px-3' : 'px-2.5'}`}
         >
           <input
             type="radio"
             name={name}
             value={option.value}
             checked={value === option.value}
+            disabled={option.disabled}
             onChange={() => {
               onChange(option.value)
             }}

@@ -222,32 +222,63 @@ filesystem ──▶ server ──(websocket)──▶ web
   result keeps its reference until the worktrees change; a selector passed
   to `useProjectSelector` must be memoized like this, or React loops):
   `selectProjectTasks` (each task once, the Latest snapshot rule, with the
-  worktree its copy came from), `selectBoard` (one column per status in
-  `TASK_STATUSES` order, newest `updatedAt` first, then by id, each
-  column's tasks also grouped by the local day of their `updatedAt`
-  (`days`, `groupByDay`), plus the unparsable files, by id) and `selectBoardTasksById` (the board's tasks
-  by id). Status labels and colors, and type labels, are in
-  `web/src/taskStatus.ts`. The
+  worktree its copy came from), `selectBoardTasks` (the parsed tasks,
+  newest `updatedAt` first, then by id, plus the unparsable files, by id)
+  and `selectBoardTasksById` (the board's tasks by id). Status labels and
+  colors, and type labels, are in `web/src/taskStatus.ts`. The
   dashboard is **one kanban board for the
-  whole project**, never split by worktree: five status columns (all shown,
-  with counts; the board scrolls sideways when narrow; an empty column
-  collapses to a sideways strip, and its chevron overrides that by hand,
-  kept in the board's React state and never saved; a column set by hand
-  shows a lock next to its chevron, whose space slides open and shut,
-  and a click on the lock makes the column automatic again), wide rounded
-  cards with the title, the id and the worktree's folder name, and broken
-  task files as error cards in a strip above the board. **Day groups:**
-  inside every column (both layouts), the cards are grouped by the
-  calendar day of their `updatedAt` in the viewer's time zone, newest day
-  first, so the cards' order is unchanged. Each group starts with a small,
-  quiet date label in the viewer's locale with the year (`dateStyle:
-  'medium'`, e.g. "Oct 25, 2026"; never "Today", so it can't go stale
-  overnight), even when the column has only one day; in the vertical
-  layout the label spans the full width. Counts are cards, not groups; a
-  collapsed column shows no labels; the broken-files strip isn't grouped.
-  Version 1 and 2 files all fall on the migration constant's day. The
-  web's Vitest config pins `TZ` (`Europe/Warsaw`), so day tests don't
-  depend on the machine. **Task dialog**
+  whole project**, never split by worktree: columns (with counts; the
+  board scrolls sideways when narrow; an empty column collapses to a
+  sideways strip, and its chevron overrides that by hand, kept in the
+  board's React state per field and group and never saved; a column set
+  by hand shows a lock next to its chevron, whose space slides open and
+  shut, and a click on the lock makes the column automatic again), each
+  optionally split into sections, wide rounded cards with the title, the
+  id and the worktree's folder name, and broken task files as error cards
+  in a strip above the board (never grouped). **Grouping fields:** what
+  the columns and the sections group by is chosen in the board toolbar
+  (Columns: Status | Day; Sections: Day | Status | None; start: status
+  columns with day sections). Each field is defined **once**, in
+  `BOARD_FIELDS` (`web/src/boardFields.ts`): its name, `groupsOf(task)`
+  (the groups a task falls in; a list, so a field with several values per
+  task fits; never empty, or the task isn't on the board, so a task with
+  no value gets a group of its own, e.g. "No area"), the groups' order (fixed `groups`, which as
+  columns are all shown even when empty, or `compare` for open-ended
+  groups, shown only with tasks), `label(group)` and an optional
+  `accent(group)` (a dot color class). The order is top to bottom
+  (sections, and columns in the vertical layout); `reverseHorizontally:
+  true` reverses it for columns side by side, for a field read like a
+  timeline, and the board then starts scrolled to the right end (when it
+  opens, switches to those columns or to the horizontal layout), so the
+  first groups are in view. `web/src/boardGrouping.ts` knows no
+  field: `groupBoard(tasks, columns, sections, layout)` (sections never
+  include empty groups; tasks keep their order everywhere), and `chooseColumns` /
+  `chooseSections`, the selector rules (the columns' field is disabled in
+  Sections; choosing the sections' field in Columns swaps the two, the
+  user's decision). The Dashboard and the toolbar read everything from the
+  field definitions, so **adding a field is one entry in `BOARD_FIELDS`**,
+  nothing else (its tests: `boardGrouping.vi.test.ts` uses made-up fields
+  and checks every pair of fields). The choice is a `useState` in `Root`
+  passed down through `BoardGroupingContext` (`useBoardGrouping()`, in
+  `web/src/boardLayout.ts`), never stored, like the layout. **Status**
+  (fixed groups in `TASK_STATUSES` order, each with its status color):
+  all five columns always shown; as sections, one per status with tasks
+  there, its label with the status dot. **Day** (the calendar day of
+  `updatedAt` in the viewer's time zone, `localDay`; later days are
+  higher and further right, the user's review decision): as columns, one
+  per day with tasks, oldest on the left and newest on the right in the
+  horizontal layout (`reverseHorizontally`), newest at the top in the
+  vertical one (never empty, so never collapsed on their own; the chevron
+  still collapses one by hand), the header the date; as sections, newest
+  at the top, a small, quiet date label per day. Day labels are in
+  the viewer's locale with the year (`formatDay`, `dateStyle: 'medium'`,
+  e.g. "Oct 25, 2026"; never "Today", so it can't go stale overnight).
+  Section labels show even when a column has only one section; in the
+  vertical layout they span the full width. Counts are cards, not
+  sections; a collapsed column shows no sections. Version 1 and 2 files
+  all fall on the migration constant's day. The web's Vitest config pins
+  `TZ` (`Europe/Warsaw`), so day tests don't depend on the machine.
+  **Task dialog**
   (`web/src/components/TaskDialog.tsx`): every task card (both layouts) is
   one button that opens the task's details in a native modal `<dialog>`
   (`showModal()`) over almost the whole window; broken-file cards open
@@ -272,10 +303,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/BoardToolbar.tsx`): a row right below the project
   page's header, above the broken-files strip and the columns, its
   controls on the right (it scrolls with the page, clear of the theme
-  picker). Controls that change what the board shows go there; the first
-  and only one so far is the layout switcher, a `SegmentedControl`
+  picker). Controls that change what the board shows go there, in that
+  one row (it wraps only when the window is too narrow): the Columns and
+  Sections selectors (above, Grouping fields), each with its name in
+  front, then the layout switcher. All are `SegmentedControl`s
   (`web/src/components/SegmentedControl.tsx`, shared with the theme
-  picker) with icon segments. **Two layouts:** horizontal (the default;
+  picker; text or icon segments, and a segment can be `disabled`, dimmed
+  with a tooltip). **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
   page scrolls down). In vertical, an empty column collapses to a short

@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
+import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
 
-// How the kanban board lays out its status columns: side by side, left to
+// How the kanban board lays out its columns: side by side, left to
 // right, or stacked, top to bottom
 export type BoardLayout = 'horizontal' | 'vertical'
 
@@ -21,6 +23,26 @@ export function useBoardLayout(): BoardLayoutState {
   const state = useContext(BoardLayoutContext)
   if (state === undefined) {
     throw new Error('useBoardLayout needs the BoardLayoutContext of Root')
+  }
+  return state
+}
+
+export type BoardGroupingState = {
+  grouping: BoardGrouping<BoardFieldId>
+  setGrouping: (grouping: BoardGrouping<BoardFieldId>) => void
+}
+
+// What the board's columns and sections group by, chosen in the board
+// toolbar. Like the layout: state in `Root`, never stored, so navigating
+// keeps it and a reload starts at `DEFAULT_GROUPING` (`boardFields.ts`).
+export const BoardGroupingContext = createContext<
+  BoardGroupingState | undefined
+>(undefined)
+
+export function useBoardGrouping(): BoardGroupingState {
+  const state = useContext(BoardGroupingContext)
+  if (state === undefined) {
+    throw new Error('useBoardGrouping needs the BoardGroupingContext of Root')
   }
   return state
 }

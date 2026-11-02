@@ -1,7 +1,14 @@
 import { Outlet } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
-import { BoardLayoutContext } from '@monorepo/web/src/boardLayout'
+import { DEFAULT_GROUPING } from '@monorepo/web/src/boardFields'
+import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
+import {
+  BoardGroupingContext,
+  BoardLayoutContext,
+} from '@monorepo/web/src/boardLayout'
 import type {
+  BoardGroupingState,
   BoardLayout,
   BoardLayoutState,
 } from '@monorepo/web/src/boardLayout'
@@ -17,17 +24,24 @@ const themes: readonly SegmentedOption<Theme>[] = [
 ]
 
 // The root route's component: every page, with the theme picker on top.
-// The theme and the board layout are this component's state only, never
-// stored anywhere (the user's decision): they last as long as the window,
-// so navigating keeps them and a reload starts at Auto and horizontal
-// again. Pages read them through React contexts from here (the board
-// layout: `BoardLayoutContext`).
+// The theme, the board layout and the board's grouping are this
+// component's state only, never stored anywhere (the user's decision): they
+// last as long as the window, so navigating keeps them and a reload starts
+// at Auto, horizontal and status columns with day sections again. Pages
+// read them through React contexts from here (`BoardLayoutContext`,
+// `BoardGroupingContext`).
 export function Root() {
   const [theme, setTheme] = useState<Theme>('auto')
   const [layout, setLayout] = useState<BoardLayout>('horizontal')
   const boardLayout = useMemo<BoardLayoutState>(
     () => ({ layout, setLayout }),
     [layout]
+  )
+  const [grouping, setGrouping] =
+    useState<BoardGrouping<BoardFieldId>>(DEFAULT_GROUPING)
+  const boardGrouping = useMemo<BoardGroupingState>(
+    () => ({ grouping, setGrouping }),
+    [grouping]
   )
 
   // `index.css` reads `data-theme` on `<html>`: none means Auto (the
@@ -44,7 +58,9 @@ export function Root() {
   return (
     <>
       <BoardLayoutContext value={boardLayout}>
-        <Outlet />
+        <BoardGroupingContext value={boardGrouping}>
+          <Outlet />
+        </BoardGroupingContext>
       </BoardLayoutContext>
       <ThemePicker theme={theme} onChange={setTheme} />
     </>
