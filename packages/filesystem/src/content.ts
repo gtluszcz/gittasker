@@ -107,13 +107,43 @@ export type ContentV5 = ContentVersion<{
   description: string
 }>
 
+// Format version 6: adds when the task file was created.
+export type ContentV6 = ContentVersion<{
+  version: 6
+  title: string
+  status: Status
+  // As in version 3.
+  updatedAt: string
+  // As in version 4.
+  summary: string
+  areas: string[]
+  related: string[]
+  pr: number | null
+  // As in version 5.
+  type: Type
+  // When the file was created, as `new Date().toISOString()` gives it (UTC,
+  // milliseconds, `Z`): the file's first `updatedAt`, never changed
+  // afterwards. Required. Tasks migrated from older versions get
+  // `GITTASKER_FIRST_COMMIT_AT`. Not checked against `updatedAt`.
+  createdAt: string
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
 // Only the user decides to change the format. Changes go in a new version;
 // the one exception so far is `cancelled`, added to version 2's `STATUSES` by
 // the user's one-off decision.
-export type Versions = [ContentV1, ContentV2, ContentV3, ContentV4, ContentV5]
+export type Versions = [
+  ContentV1,
+  ContentV2,
+  ContentV3,
+  ContentV4,
+  ContentV5,
+  ContentV6,
+]
 
 // A task file in the latest format version, parsed.
 export type Content = Latest<Versions>
@@ -244,6 +274,15 @@ export function parseV5(raw: RawContent): ContentV5 | Error {
   }
 }
 
+export function parseV6(raw: RawContent): ContentV6 | Error {
+  const v5 = parseV5(raw)
+  if (v5 instanceof Error) return v5
+  const createdAt = parseTime('createdAt', raw.frontmatter['createdAt'])
+  if (createdAt instanceof Error) return createdAt
+
+  return { ...v5, version: 6, createdAt }
+}
+
 // Version 1 had no status. Tasks written before version 2 are treated as done.
 export function migrateV1(content: ContentV1): ContentV2 {
   return {
@@ -304,18 +343,43 @@ export function migrateV4(content: ContentV4): ContentV5 {
   }
 }
 
+// When gittasker's first commit ("Init repository", d70af68) was made,
+// chosen by the user. Files before version 6 didn't record when they were
+// created, so they migrate with this time: no task is older than the repo.
+// A fixed value keeps the migration pure (it's never read from git).
+export const GITTASKER_FIRST_COMMIT_AT = '2025-11-20T09:19:47.000Z'
+
+// Version 5 had no `createdAt`; it gets `GITTASKER_FIRST_COMMIT_AT`.
+export function migrateV5(content: ContentV5): ContentV6 {
+  return {
+    version: 6,
+    title: content.title,
+    status: content.status,
+    updatedAt: content.updatedAt,
+    summary: content.summary,
+    areas: content.areas,
+    related: content.related,
+    pr: content.pr,
+    type: content.type,
+    createdAt: GITTASKER_FIRST_COMMIT_AT,
+    description: content.description,
+  }
+}
+
 export const PARSERS: Parsers<Versions> = [
   parseV1,
   parseV2,
   parseV3,
   parseV4,
   parseV5,
+  parseV6,
 ]
 export const MIGRATIONS: Migrations<Versions> = [
   migrateV1,
   migrateV2,
   migrateV3,
   migrateV4,
+  migrateV5,
 ]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
@@ -436,18 +500,22 @@ function parseType(type: unknown): Type | Error {
   return type
 }
 
-// Required in version 3: exactly what `new Date().toISOString()` gives, so
-// the text and the time it stands for can't disagree.
+// Required in version 3.
 function parseUpdatedAt(updatedAt: unknown): string | Error {
-  if (updatedAt === undefined || updatedAt === null) {
-    return new Error('Missing updatedAt')
-  }
-  if (typeof updatedAt !== 'string' || !isIsoTime(updatedAt)) {
+  return parseTime('updatedAt', updatedAt)
+}
+
+// A required time (`updatedAt`, `createdAt`): exactly what
+// `new Date().toISOString()` gives, so the text and the time it stands for
+// can't disagree.
+function parseTime(name: string, time: unknown): string | Error {
+  if (time === undefined || time === null) return new Error(`Missing ${name}`)
+  if (typeof time !== 'string' || !isIsoTime(time)) {
     return new Error(
-      `Invalid updatedAt: ${JSON.stringify(updatedAt)} (expected e.g. 2026-10-25T10:42:07.123Z)`
+      `Invalid ${name}: ${JSON.stringify(time)} (expected e.g. 2026-10-25T10:42:07.123Z)`
     )
   }
-  return updatedAt
+  return time
 }
 
 function parseSummary(summary: unknown): string | Error {

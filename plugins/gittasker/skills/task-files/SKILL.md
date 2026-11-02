@@ -26,9 +26,10 @@ the user; don't fix it yourself.
 ## Scanning tasks: frontmatter first
 
 The frontmatter is written so that an agent can work from it alone: it says
-what each task is, what kind of work it is, where it stands, what came out of it, which areas it
-touched, which tasks it's connected to and its PR. **When you need an
-overview of the tasks** (what exists, what's open, what touched an area,
+what each task is, what kind of work it is, where it stands, when it was
+created and last edited, what came out of it, which areas it touched,
+which tasks it's connected to and its PR. **When you need an overview of
+the tasks** (what exists, what's open, what touched an area,
 what a task led to), print every task's frontmatter and work from that:
 
 ```bash
@@ -107,15 +108,16 @@ Never make up an id by hand or derive it from the title.
 ## File format
 
 A task file is Markdown with YAML frontmatter. The current format version is
-**5**; always write it for new tasks.
+**6**; always write it for new tasks.
 
 ```markdown
 ---
 title: Short imperative summary of the task
-version: 5
+version: 6
 type: feature
 status: to_do
 updatedAt: 2026-10-25T10:42:07.123Z
+createdAt: 2026-10-24T16:03:51.408Z
 summary: >-
   One or two sentences: what the task is for while it's open, what came out
   of it once it's finished.
@@ -145,8 +147,8 @@ What the task achieves and why.
   `fix` task's title starts with "Fix" ("Fix displaying past card
   attempts"), so fixes stand out in a list of titles.
 - `version`: the task file format version, not a revision counter. Don't
-  bump it when you edit the task (the one exception: upgrading v2, v3 or v4
-  to v5, below).
+  bump it when you edit the task (the one exception: upgrading v2, v3, v4
+  or v5 to v6, below).
 - `type`: what kind of work the task is. Required since version 5; it must
   be one of:
   - `feature`: adds or changes what the product does.
@@ -181,6 +183,14 @@ What the task achieves and why.
   wins over every other copy of the task. Otherwise the dashboard uses
   `updatedAt` to pick the newest copy of a task across worktrees, so a stale
   `updatedAt` can make an old copy win.
+- `createdAt`: when the task file was created. Required since version 6.
+  **Set it once, when you create the file**, to the same value as that
+  first `updatedAt`, and never change it afterwards. Same form as
+  `updatedAt` (UTC, milliseconds, `Z`, unquoted, from the commands above);
+  any other form makes the file unreadable on the dashboard. Tasks from
+  older versions are read with `createdAt` `2025-11-20T09:19:47.000Z` (the
+  time of gittasker's first commit), the value they get when upgraded
+  (below).
 - `summary`: required since version 4. One or two sentences for an agent
   scanning the tasks (above), specific enough to act on: name the
   behaviour, commands and decisions, not "improved the UI", and no paths
@@ -240,11 +250,14 @@ file (summary, definition and report):
 
 ## Older versions
 
-**Upgrade a version 2, 3 or 4 task to version 5 when you edit it.** In the
-same edit, set `version: 5` and add `type`, chosen from the task's
-definition (above); a v2 or v3 file also gets `updatedAt` with the current
-time (a v2 file has none) and `summary`, `areas`, `related` and `pr` from
-the task's definition and report. This is the only upgrade allowed:
+**Upgrade a version 2, 3, 4 or 5 task to version 6 when you edit it.** In
+the same edit, set `version: 6` and add `createdAt` with exactly
+`2025-11-20T09:19:47.000Z`, the value the dashboard already shows for
+older tasks (never the current time, nor a date guessed from git history).
+A v2, v3 or v4 file also gets `type`, chosen from the task's definition
+(above); a v2 or v3 file also gets `updatedAt` with the current time (a v2
+file has none) and `summary`, `areas`, `related` and `pr` from the task's
+definition and report. This is the only upgrade allowed:
 otherwise **never upgrade an existing task file's version**. A version 1 task (no `status`)
 stays version 1 and has no status or `updatedAt` to update; the dashboard
 shows it as `finished`.
@@ -262,10 +275,10 @@ How to decide which tasks to create, and what goes in a definition, is in
 `managing-tasks`. The file itself:
 
 1. Generate a fresh id with the command above.
-2. Write `tasks/<id>.md` with the version 5 frontmatter: `type` for the
-   kind of work, `updatedAt` set to the current time, `summary` stating the
-   goal, `status` as decided, and `areas` and `related` as far as you know
-   them.
+2. Write `tasks/<id>.md` with the version 6 frontmatter: `type` for the
+   kind of work, `updatedAt` and `createdAt` both set to the current time
+   (one value), `summary` stating the goal, `status` as decided, and
+   `areas` and `related` as far as you know them.
 3. Write the definition below it, with the definition template in
    `managing-tasks`. Leave out `## Report`; the agent who takes the task
    writes it.

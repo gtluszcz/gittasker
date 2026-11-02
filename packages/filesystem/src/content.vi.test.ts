@@ -3,10 +3,12 @@ import {
   type ContentVersion,
   type Format,
   type GenericContent,
+  GITTASKER_FIRST_COMMIT_AT,
   migrate,
   migrateV1,
   migrateV3,
   migrateV4,
+  migrateV5,
   type Migrations,
   parseContent,
   parseRaw,
@@ -18,18 +20,113 @@ function expectError(result: GenericContent | Error, message: string | RegExp) {
   expect((result as Error).message).toMatch(message)
 }
 
+// The `createdAt` every task migrated from before version 6 gets: when the
+// repo's first commit was made.
+const FIRST_COMMIT_AT = '2025-11-20T09:19:47.000Z'
+
 // What a task migrated from before version 4 has in the fields for agents,
-// and the type every task migrated from before version 5 gets.
+// the type every task migrated from before version 5 gets, and the
+// `createdAt` of every task migrated from before version 6.
 const NO_AGENT_FIELDS = {
   summary: '',
   areas: [],
   related: [],
   pr: null,
   type: 'feature',
+  createdAt: FIRST_COMMIT_AT,
 }
 
 describe('parseContent', () => {
-  it('parses a version 5 task', () => {
+  it('parses a version 6 task', () => {
+    const text = [
+      '---',
+      'title: Parse task files',
+      'version: 6',
+      'status: finished',
+      'updatedAt: 2026-10-25T10:42:07.123Z',
+      'summary: Task files are parsed in filesystem.',
+      'areas: [filesystem, server]',
+      'related: [abc, def]',
+      'pr: 16',
+      'type: chore',
+      'createdAt: 2026-10-20T08:01:02.003Z',
+      '---',
+      '',
+      'Do the thing.',
+      '',
+    ].join('\n')
+
+    expect(parseContent(text)).toEqual({
+      title: 'Parse task files',
+      version: 6,
+      status: 'finished',
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      summary: 'Task files are parsed in filesystem.',
+      areas: ['filesystem', 'server'],
+      related: ['abc', 'def'],
+      pr: 16,
+      type: 'chore',
+      createdAt: '2026-10-20T08:01:02.003Z',
+      description: 'Do the thing.',
+    })
+  })
+
+  it('does not compare createdAt with updatedAt', () => {
+    expect(
+      parseContent(
+        '---\ntitle: A\nversion: 6\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: 2026-12-01T00:00:00.000Z\n---\n'
+      )
+    ).toMatchObject({
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      createdAt: '2026-12-01T00:00:00.000Z',
+    })
+  })
+
+  it('fails on a version 6 task without a valid createdAt', () => {
+    const v6 =
+      '---\ntitle: A\nversion: 6\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\n'
+    expectError(parseContent(`${v6}---\n`), 'Missing createdAt')
+    expectError(parseContent(`${v6}createdAt:\n---\n`), 'Missing createdAt')
+    for (const createdAt of [
+      '2026-10-25',
+      '2026-10-25T10:42:07Z',
+      '2026-10-25T10:42:07.123+00:00',
+      '2026-10-25 10:42:07.123Z',
+      '2026-02-30T10:42:07.123Z',
+      'yesterday',
+      "'2026-10-25T10:42:07.123Z '",
+      '1761389000000',
+      '[2026-10-25T10:42:07.123Z]',
+    ]) {
+      expectError(
+        parseContent(`${v6}createdAt: ${createdAt}\n---\n`),
+        /^Invalid createdAt: .* \(expected e\.g\. 2026-10-25T10:42:07\.123Z\)$/
+      )
+    }
+  })
+
+  it('accepts a quoted createdAt', () => {
+    expect(
+      parseContent(
+        '---\ntitle: A\nversion: 6\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: "2026-10-20T08:01:02.003Z"\n---\n'
+      )
+    ).toMatchObject({ version: 6, createdAt: '2026-10-20T08:01:02.003Z' })
+  })
+
+  it('checks the version 5 fields in a version 6 task', () => {
+    const v6 =
+      '---\ntitle: A\nversion: 6\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\ncreatedAt: 2026-10-20T08:01:02.003Z\n'
+    expectError(parseContent(`${v6}summary: S\n---\n`), 'Missing type')
+    expectError(parseContent(`${v6}type: fix\n---\n`), 'Missing summary')
+    expectError(
+      parseContent(
+        '---\ntitle: A\nversion: 6\nstatus: to_do\nsummary: S\ntype: fix\ncreatedAt: 2026-10-20T08:01:02.003Z\n---\n'
+      ),
+      'Missing updatedAt'
+    )
+  })
+
+  it('parses a version 5 task with the first commit as createdAt', () => {
     const text = [
       '---',
       'title: Parse task files',
@@ -49,7 +146,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 5,
+      version: 6,
       status: 'finished',
       updatedAt: '2026-10-25T10:42:07.123Z',
       summary: 'Task files are parsed in filesystem.',
@@ -57,8 +154,17 @@ describe('parseContent', () => {
       related: ['abc', 'def'],
       pr: 16,
       type: 'chore',
+      createdAt: FIRST_COMMIT_AT,
       description: 'Do the thing.',
     })
+  })
+
+  it('ignores a createdAt in a version 5 task', () => {
+    expect(
+      parseContent(
+        '---\ntitle: A\nversion: 5\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: not a time\n---\n'
+      )
+    ).toMatchObject({ version: 6, createdAt: FIRST_COMMIT_AT })
   })
 
   it('parses each type', () => {
@@ -66,7 +172,7 @@ describe('parseContent', () => {
       '---\ntitle: A\nversion: 5\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\n'
     for (const type of ['feature', 'chore', 'fix']) {
       expect(parseContent(`${v5}type: ${type}\n---\n`)).toMatchObject({
-        version: 5,
+        version: 6,
         type,
       })
     }
@@ -110,7 +216,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 5,
+      version: 6,
       status: 'finished',
       updatedAt: '2026-10-25T10:42:07.123Z',
       summary: 'Task files are parsed in filesystem.',
@@ -118,6 +224,7 @@ describe('parseContent', () => {
       related: ['abc', 'def'],
       pr: 16,
       type: 'feature',
+      createdAt: FIRST_COMMIT_AT,
       description: 'Do the thing.',
     })
   })
@@ -168,7 +275,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 5,
+      version: 6,
       status: 'in_progress',
       updatedAt: '2026-10-25T10:42:07.123Z',
       ...NO_AGENT_FIELDS,
@@ -188,7 +295,7 @@ describe('parseContent', () => {
         parseContent(`---\ntitle: A\nversion: 2\nstatus: ${status}\n---\n`)
       ).toEqual({
         title: 'A',
-        version: 5,
+        version: 6,
         status,
         updatedAt: '2026-10-25T09:59:31.862Z',
         ...NO_AGENT_FIELDS,
@@ -197,10 +304,10 @@ describe('parseContent', () => {
     }
   })
 
-  it('migrates a version 1 task to version 5 as a finished feature', () => {
+  it('migrates a version 1 task to version 6 as a finished feature', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---\nBody\n')).toEqual({
       title: 'A',
-      version: 5,
+      version: 6,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       ...NO_AGENT_FIELDS,
@@ -212,7 +319,7 @@ describe('parseContent', () => {
     expect(
       parseContent('---\ntitle: A\nversion: 1\nstatus: to_do\n---\n')
     ).toMatchObject({
-      version: 5,
+      version: 6,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
     })
@@ -221,7 +328,7 @@ describe('parseContent', () => {
   it('parses an empty body', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---')).toEqual({
       title: 'A',
-      version: 5,
+      version: 6,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       ...NO_AGENT_FIELDS,
@@ -234,7 +341,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'A',
-      version: 5,
+      version: 6,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       ...NO_AGENT_FIELDS,
@@ -283,8 +390,8 @@ describe('parseContent', () => {
 
   it('fails on an unknown version', () => {
     expectError(
-      parseContent('---\ntitle: A\nversion: 6\n---\n'),
-      'Unknown version: 6'
+      parseContent('---\ntitle: A\nversion: 7\n---\n'),
+      'Unknown version: 7'
     )
     expectError(
       parseContent('---\ntitle: A\nversion: 0\n---\n'),
@@ -352,6 +459,44 @@ describe('migrateV1', () => {
       status: 'finished',
       description: 'Definition',
     })
+  })
+})
+
+describe('migrateV5', () => {
+  it('keeps every field and dates the task to the first commit', () => {
+    expect(
+      migrateV5({
+        version: 5,
+        title: 'Old',
+        status: 'to_do',
+        updatedAt: '2026-10-25T10:42:07.123Z',
+        summary: 'S',
+        areas: ['web'],
+        related: ['abc'],
+        pr: 16,
+        type: 'fix',
+        description: 'Definition',
+      })
+    ).toEqual({
+      version: 6,
+      title: 'Old',
+      status: 'to_do',
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      summary: 'S',
+      areas: ['web'],
+      related: ['abc'],
+      pr: 16,
+      type: 'fix',
+      createdAt: FIRST_COMMIT_AT,
+      description: 'Definition',
+    })
+  })
+
+  it("uses the first commit's time (2025-11-20T10:19:47+01:00)", () => {
+    expect(GITTASKER_FIRST_COMMIT_AT).toBe(FIRST_COMMIT_AT)
+    expect(new Date('2025-11-20T10:19:47+01:00').toISOString()).toBe(
+      GITTASKER_FIRST_COMMIT_AT
+    )
   })
 })
 
