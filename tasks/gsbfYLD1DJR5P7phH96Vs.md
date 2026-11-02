@@ -2,8 +2,8 @@
 title: Polish how the card subtitle items look
 version: 6
 type: feature
-status: backlog
-updatedAt: 2026-11-02T21:13:29.968Z
+status: in_progress
+updatedAt: 2026-11-02T21:15:12.974Z
 createdAt: 2026-11-02T21:13:29.968Z
 summary: >-
   Improve how the card subtitle's items are drawn: areas as small chips,
