@@ -1,3 +1,4 @@
+import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // How the board breaks the tasks down: into columns by one field, and each
@@ -20,6 +21,12 @@ export type BoardField<Group extends string = string> = {
   label: (group: Group) => string
   // A Tailwind background class for the dot before the label, if any
   accent?: (group: Group) => string
+  // The groups' order (below) is top to bottom: sections, and columns in
+  // the vertical layout. `true` puts columns side by side (the horizontal
+  // layout) in the reverse order, for a field read like a timeline: later
+  // days are higher, but further right. The board then starts scrolled to
+  // the right end, so the first groups (the latest) are in view.
+  reverseHorizontally?: boolean
 } & (
   | {
       // A fixed set of groups, in order. As columns, every one of them is
@@ -54,22 +61,27 @@ export type BoardColumn = BoardGroup & {
 }
 
 // Groups `tasks` into columns by `columns`, and each column into sections
-// by `sections` (if any). Tasks keep their given order inside every column
-// and section (the board passes them newest `updatedAt` first, then by id).
-// Columns of a field with fixed groups include the empty ones; sections
-// never do.
+// by `sections` (if any), with the columns in their order for `layout`
+// (`reverseHorizontally`). Tasks keep their given order inside every
+// column and section (the board passes them newest `updatedAt` first, then
+// by id). Columns of a field with fixed groups include the empty ones;
+// sections never do.
 export function groupBoard(
   tasks: readonly ParsedProjectTask[],
   columns: BoardField,
-  sections: BoardField | undefined
+  sections: BoardField | undefined,
+  layout: BoardLayout
 ): readonly BoardColumn[] {
-  return groupTasks(tasks, columns, true).map((column) => ({
+  const board = groupTasks(tasks, columns, true).map((column) => ({
     ...column,
     sections:
       sections === undefined
         ? undefined
         : groupTasks(column.tasks, sections, false),
   }))
+  return layout === 'horizontal' && columns.reverseHorizontally === true
+    ? board.reverse()
+    : board
 }
 
 function groupTasks(

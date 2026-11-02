@@ -2,14 +2,16 @@
 title: Choose what the board's columns and sections group by
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T17:19:31.194Z
+status: finished
+updatedAt: 2026-11-02T17:22:34.368Z
 summary: >-
   The board toolbar has Columns (Status | Day) and Sections (Day | Status |
   None) selectors in the layout switcher's row; the columns' field is
   disabled in Sections and picking the sections' field in Columns swaps
   the two. Every combination works in both layouts, live, with hand
-  collapse per field and group. Grouping fields are defined once each in
+  collapse per field and group. Day columns run oldest to newest left to
+  right (starting scrolled to the newest) and newest at the top when
+  stacked; day sections are newest at the top. Grouping fields are defined once each in
   a field list that the board and toolbar read generically, so adding
   one (type, area) is one new entry; the grouping is tested with made-up
   fields and every pair of fields.
@@ -149,7 +151,10 @@ layout switcher, and the board can show status columns with day sections
 kind of column with no sections, in both layouts and both themes. The day
 sections of BplElNJemc9NMRKf3rJNI were generalized rather than
 duplicated: the board now groups by "grouping fields", each defined once,
-and nothing outside the field list knows which fields exist.
+and nothing outside the field list knows which fields exist. After the
+user's review on PR #26, later days are further right and higher: day
+columns go oldest to newest left to right, and newest at the top when
+stacked.
 
 ### What was done
 
@@ -159,9 +164,12 @@ and nothing outside the field list knows which fields exist.
   are all shown as columns even when empty, or a `compare` for
   open-ended groups, shown only when they have tasks), `label(group)`
   for column headers and section labels, and an optional `accent(group)`
-  (the dot colour). Status (fixed, status order, status colours) and Day
-  (local day of `updatedAt`, newest first, "Oct 25, 2026" labels) are
-  the two entries.
+  (the dot colour). The order is top to bottom (sections, and columns in
+  the vertical layout); a field can set `reverseHorizontally` to put its
+  columns side by side in the reverse order. Status (fixed, status order,
+  status colours, same order in both layouts) and Day (local day of
+  `updatedAt`, newest at the top, reversed side by side, "Oct 25, 2026"
+  labels) are the two entries.
 - **Generic grouping.** One pure function groups the tasks into columns
   by one field and each column into sections by another (or none).
   Tasks keep their order (newest `updatedAt` first, then by id)
@@ -183,6 +191,17 @@ and nothing outside the field list knows which fields exist.
   is kept per field and group, so day columns' hand settings are apart
   from status columns' and both survive switching back and forth. Day
   columns are never empty, so they never collapse on their own.
+- **Review fix: direction of days (PR #26 review).** The user asked for
+  later days on the right in day columns, and higher within a column.
+  Day columns in the horizontal layout now go oldest (left) to newest
+  (right). The board starts scrolled to the right end when it opens,
+  when it switches to day columns, and when it switches to the
+  horizontal layout. Stacked day columns and day sections stay newest at
+  the top, and status columns keep their order in every layout. All of
+  this comes from the `reverseHorizontally` flag on the day field: the
+  grouping function takes the layout and reverses a flagged field's
+  columns, and the board scrolls to the end for a flagged field. Nothing
+  names `day` outside its definition.
 - **State.** The choice lives in `Root` next to the layout and theme,
   shared through a React context, never stored: navigating keeps it, a
   reload starts at status columns with day sections.
@@ -230,14 +249,22 @@ made-up ones), then I removed them again.
   task is on the board, each column holds exactly its group's tasks in
   the given order, sections are never empty and between them hold the
   column's tasks, each in order. The selector rules (swap, disabled,
-  None) have their own tests. The status and day fields have tests from
-  project state to board for both directions and for no sections (the
-  day tests moved here from the old selector tests).
+  None) have their own tests. The pair test runs in both layouts and
+  checks that a field with `reverseHorizontally` has its columns
+  reversed only side by side. A separate test checks that sections keep
+  the field's order. The status and day fields have tests from project
+  state to board for both directions and for no sections, including day
+  columns oldest first side by side and newest first stacked, and status
+  columns in the same order in both layouts (the day tests moved here
+  from the old selector tests).
 - In headless Chrome against a standalone server on this repo: all
   combinations in both layouts, light and dark; collapsing a day column
   by hand, switching to status columns and back (the setting stays); and
   a live edit of a task file moved its card to another section and back
-  without a reload.
+  without a reload. After the review fix, in a narrow window: day columns
+  oldest to newest left to right, scrolled to the right end after
+  switching to them, after switching back to horizontal and after a
+  reload; stacked newest first; status columns still start at the left.
 - `yarn lint` and `yarn test --force` pass.
 
 ### Key findings
@@ -266,6 +293,16 @@ made-up ones), then I removed them again.
   like the other column headers).
 - The `<time>` element of the old day labels was dropped: labels are
   plain text from the field's `label`, so every field draws the same way.
+- **Day columns side by side start scrolled to the right end** (the
+  orchestrator's default for the review fix), so the newest days are in
+  view: when the board opens, switches to day columns, or switches to
+  the horizontal layout. A day column that appears live (a new day)
+  doesn't scroll the board.
+- **Stacked day columns are newest at the top** (the orchestrator's
+  default, following "later days higher").
+- The direction is a field flag, `reverseHorizontally`, rather than two
+  separate orders per axis. The field's order already reads top to
+  bottom, and a timeline field only needs to flip it side by side.
 - Grouping is applied in the dashboard with `useMemo` instead of a
   selector per field pair, so the project selector stays independent of
   the toolbar choice.
@@ -274,3 +311,5 @@ made-up ones), then I removed them again.
 
 - When more fields are added, Sections may get too wide for a segmented
   control; switch both selectors to pop-up menus then.
+- If the user wants it, keep the board scrolled to the right end when a
+  new day column appears live while it was already scrolled there.

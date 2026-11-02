@@ -87,24 +87,30 @@ describe('the board fields', () => {
     expect(DEFAULT_GROUPING).toEqual({ columns: 'status', sections: 'day' })
   })
 
-  it('make status columns (all five) with local day sections, newest first', () => {
-    expect(
-      summary(groupBoard(tasks, BOARD_FIELDS.status, BOARD_FIELDS.day))
-    ).toEqual([
-      { column: 'backlog: ', sections: [] },
-      {
-        column: 'to_do: a a0 b d',
-        sections: ['2026-11-02: a a0', '2026-11-01: b', '2026-10-31: d'],
-      },
-      { column: 'in_progress: c', sections: ['2026-11-01: c'] },
-      { column: 'finished: e', sections: ['2026-11-02: e'] },
-      { column: 'cancelled: ', sections: [] },
-    ])
-  })
+  for (const layout of ['horizontal', 'vertical'] as const) {
+    it(`make status columns (all five, in order) with local day sections, newest first, ${layout}`, () => {
+      expect(
+        summary(
+          groupBoard(tasks, BOARD_FIELDS.status, BOARD_FIELDS.day, layout)
+        )
+      ).toEqual([
+        { column: 'backlog: ', sections: [] },
+        {
+          column: 'to_do: a a0 b d',
+          sections: ['2026-11-02: a a0', '2026-11-01: b', '2026-10-31: d'],
+        },
+        { column: 'in_progress: c', sections: ['2026-11-01: c'] },
+        { column: 'finished: e', sections: ['2026-11-02: e'] },
+        { column: 'cancelled: ', sections: [] },
+      ])
+    })
+  }
 
-  it('make day columns (only days with tasks) with status sections in board order', () => {
+  it('make day columns (only days with tasks) with status sections in board order, newest at the top when stacked', () => {
     expect(
-      summary(groupBoard(tasks, BOARD_FIELDS.day, BOARD_FIELDS.status))
+      summary(
+        groupBoard(tasks, BOARD_FIELDS.day, BOARD_FIELDS.status, 'vertical')
+      )
     ).toEqual([
       {
         column: '2026-11-02: a a0 e',
@@ -118,8 +124,28 @@ describe('the board fields', () => {
     ])
   })
 
-  it('keep newest first, then by id, with no sections', () => {
-    expect(summary(groupBoard(tasks, BOARD_FIELDS.day, undefined))).toEqual([
+  it('put day columns side by side oldest first, so the newest is on the right', () => {
+    expect(
+      summary(
+        groupBoard(tasks, BOARD_FIELDS.day, BOARD_FIELDS.status, 'horizontal')
+      )
+    ).toEqual([
+      { column: '2026-10-31: d', sections: ['to_do: d'] },
+      {
+        column: '2026-11-01: b c',
+        sections: ['to_do: b', 'in_progress: c'],
+      },
+      {
+        column: '2026-11-02: a a0 e',
+        sections: ['to_do: a a0', 'finished: e'],
+      },
+    ])
+  })
+
+  it('keep tasks newest first, then by id, with no sections', () => {
+    expect(
+      summary(groupBoard(tasks, BOARD_FIELDS.day, undefined, 'vertical'))
+    ).toEqual([
       { column: '2026-11-02: a a0 e', sections: undefined },
       { column: '2026-11-01: b c', sections: undefined },
       { column: '2026-10-31: d', sections: undefined },

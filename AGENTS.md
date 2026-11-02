@@ -245,9 +245,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   no value gets a group of its own, e.g. "No area"), the groups' order (fixed `groups`, which as
   columns are all shown even when empty, or `compare` for open-ended
   groups, shown only with tasks), `label(group)` and an optional
-  `accent(group)` (a dot color class). `web/src/boardGrouping.ts` knows no
-  field: `groupBoard(tasks, columns, sections)` (sections never include
-  empty groups; tasks keep their order everywhere), and `chooseColumns` /
+  `accent(group)` (a dot color class). The order is top to bottom
+  (sections, and columns in the vertical layout); `reverseHorizontally:
+  true` reverses it for columns side by side, for a field read like a
+  timeline, and the board then starts scrolled to the right end (when it
+  opens, switches to those columns or to the horizontal layout), so the
+  first groups are in view. `web/src/boardGrouping.ts` knows no
+  field: `groupBoard(tasks, columns, sections, layout)` (sections never
+  include empty groups; tasks keep their order everywhere), and `chooseColumns` /
   `chooseSections`, the selector rules (the columns' field is disabled in
   Sections; choosing the sections' field in Columns swaps the two, the
   user's decision). The Dashboard and the toolbar read everything from the
@@ -259,10 +264,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   (fixed groups in `TASK_STATUSES` order, each with its status color):
   all five columns always shown; as sections, one per status with tasks
   there, its label with the status dot. **Day** (the calendar day of
-  `updatedAt` in the viewer's time zone, `localDay`, newest first): as
-  columns, one per day with tasks (never empty, so never collapsed on
-  their own; the chevron still collapses one by hand), the header the
-  date; as sections, a small, quiet date label per day. Day labels are in
+  `updatedAt` in the viewer's time zone, `localDay`; later days are
+  higher and further right, the user's review decision): as columns, one
+  per day with tasks, oldest on the left and newest on the right in the
+  horizontal layout (`reverseHorizontally`), newest at the top in the
+  vertical one (never empty, so never collapsed on their own; the chevron
+  still collapses one by hand), the header the date; as sections, newest
+  at the top, a small, quiet date label per day. Day labels are in
   the viewer's locale with the year (`formatDay`, `dateStyle: 'medium'`,
   e.g. "Oct 25, 2026"; never "Today", so it can't go stale overnight).
   Section labels show even when a column has only one section; in the

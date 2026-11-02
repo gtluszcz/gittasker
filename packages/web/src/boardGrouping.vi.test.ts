@@ -89,7 +89,7 @@ const summary = (groups: readonly BoardGroup[]) =>
 
 describe('groupBoard', () => {
   it('makes a column for every fixed group, in their order', () => {
-    const columns = groupBoard(tasks, letter, undefined)
+    const columns = groupBoard(tasks, letter, undefined, 'horizontal')
     expect(summary(columns)).toEqual(['c: ', 'a: t1 t3 t4', 'b: t2 t5'])
     expect(columns.map(({ sections }) => sections)).toEqual([
       undefined,
@@ -99,7 +99,7 @@ describe('groupBoard', () => {
   })
 
   it('makes columns only for open-ended groups with tasks, in order', () => {
-    expect(summary(groupBoard(tasks, digit, undefined))).toEqual([
+    expect(summary(groupBoard(tasks, digit, undefined, 'horizontal'))).toEqual([
       '3: t5',
       '2: t2 t3',
       '1: t1 t4',
@@ -107,13 +107,13 @@ describe('groupBoard', () => {
   })
 
   it('makes sections only for groups with tasks, fixed or not', () => {
-    const byDigit = groupBoard(tasks, digit, letter)
+    const byDigit = groupBoard(tasks, digit, letter, 'horizontal')
     expect(byDigit.map(({ sections }) => summary(sections ?? []))).toEqual([
       ['b: t5'],
       ['a: t3', 'b: t2'],
       ['a: t1 t4'],
     ])
-    const byLetter = groupBoard(tasks, letter, digit)
+    const byLetter = groupBoard(tasks, letter, digit, 'horizontal')
     expect(byLetter.map(({ sections }) => summary(sections ?? []))).toEqual([
       [],
       ['2: t3', '1: t1 t4'],
@@ -122,13 +122,13 @@ describe('groupBoard', () => {
   })
 
   it('puts a task with several groups in each, once', () => {
-    expect(summary(groupBoard(tasks, tags, undefined))).toEqual([
+    expect(summary(groupBoard(tasks, tags, undefined, 'horizontal'))).toEqual([
       '-: t3 t5',
       'x: t1 t2',
       'y: t2 t4',
     ])
-    const sections = groupBoard(tasks, letter, tags).map(({ sections }) =>
-      summary(sections ?? [])
+    const sections = groupBoard(tasks, letter, tags, 'horizontal').map(
+      ({ sections }) => summary(sections ?? [])
     )
     expect(sections).toEqual([
       [],
@@ -137,15 +137,35 @@ describe('groupBoard', () => {
     ])
   })
 
+  it('reverses only columns side by side, for a field that asks', () => {
+    const reversed: BoardField = { ...digit, reverseHorizontally: true }
+    const columns = (layout: 'horizontal' | 'vertical') =>
+      groupBoard(tasks, reversed, letter, layout)
+    expect(summary(columns('vertical'))).toEqual([
+      '3: t5',
+      '2: t2 t3',
+      '1: t1 t4',
+    ])
+    expect(summary(columns('horizontal'))).toEqual([
+      '1: t1 t4',
+      '2: t2 t3',
+      '3: t5',
+    ])
+    // Sections keep the field's order, in either layout
+    expect(
+      summary(
+        groupBoard(tasks, letter, reversed, 'horizontal')[2]?.sections ?? []
+      )
+    ).toEqual(['3: t5', '2: t2'])
+  })
+
   it('reflects a changed task after grouping again', () => {
     const changed = tasks.map((t) =>
       t.task.id === 't5' ? task('t5', 'c/1') : t
     )
-    expect(summary(groupBoard(changed, letter, undefined))).toEqual([
-      'c: t5',
-      'a: t1 t3 t4',
-      'b: t2',
-    ])
+    expect(
+      summary(groupBoard(changed, letter, undefined, 'horizontal'))
+    ).toEqual(['c: t5', 'a: t1 t3 t4', 'b: t2'])
   })
 
   // Every ordered pair of different fields, made-up and real alike: what
@@ -165,31 +185,43 @@ describe('groupBoard', () => {
   for (const [columnsName, columns] of fields) {
     for (const [sectionsName, sections] of fields) {
       if (columnsName === sectionsName) continue
-      it(`keeps every task, in order, for ${columnsName} columns with ${sectionsName} sections`, () => {
-        const board = groupBoard(tasks, columns, sections)
-        // Every task is on the board
-        const shown = new Set(ids(board.flatMap(({ tasks }) => tasks)))
-        expect([...shown].sort()).toEqual(ids(tasks).sort())
-        expect(new Set(board.map(({ group }) => group)).size).toBe(board.length)
-        for (const column of board) {
-          // A column holds exactly its group's tasks, in the given order…
-          expect(ids(column.tasks)).toEqual(
-            inGroup(tasks, columns, column.group)
+      for (const layout of ['horizontal', 'vertical'] as const) {
+        it(`keeps every task, in order, for ${columnsName} columns with ${sectionsName} sections, ${layout}`, () => {
+          const board = groupBoard(tasks, columns, sections, layout)
+          // Columns in the field's order, reversed side by side if it asks
+          const order = groupBoard(tasks, columns, sections, 'vertical').map(
+            ({ group }) => group
           )
-          // …and its sections, none empty, all of them between them, each
-          // in the given order
-          const inSections = column.sections ?? []
-          expect(inSections.every(({ tasks }) => tasks.length > 0)).toBe(true)
-          expect(
-            [...new Set(ids(inSections.flatMap(({ tasks }) => tasks)))].sort()
-          ).toEqual(ids(column.tasks).sort())
-          for (const section of inSections) {
-            expect(ids(section.tasks)).toEqual(
-              inGroup(column.tasks, sections, section.group)
-            )
+          if (layout === 'horizontal' && columns.reverseHorizontally === true) {
+            order.reverse()
           }
-        }
-      })
+          expect(board.map(({ group }) => group)).toEqual(order)
+          // Every task is on the board
+          const shown = new Set(ids(board.flatMap(({ tasks }) => tasks)))
+          expect([...shown].sort()).toEqual(ids(tasks).sort())
+          expect(new Set(board.map(({ group }) => group)).size).toBe(
+            board.length
+          )
+          for (const column of board) {
+            // A column holds exactly its group's tasks, in the given order…
+            expect(ids(column.tasks)).toEqual(
+              inGroup(tasks, columns, column.group)
+            )
+            // …and its sections, none empty, all of them between them, each
+            // in the given order
+            const inSections = column.sections ?? []
+            expect(inSections.every(({ tasks }) => tasks.length > 0)).toBe(true)
+            expect(
+              [...new Set(ids(inSections.flatMap(({ tasks }) => tasks)))].sort()
+            ).toEqual(ids(column.tasks).sort())
+            for (const section of inSections) {
+              expect(ids(section.tasks)).toEqual(
+                inGroup(column.tasks, sections, section.group)
+              )
+            }
+          }
+        })
+      }
     }
   }
 })

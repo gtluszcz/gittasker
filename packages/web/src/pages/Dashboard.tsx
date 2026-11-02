@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { Link } from '@tanstack/react-router'
 import { BOARD_FIELDS } from '@monorepo/web/src/boardFields'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
@@ -45,12 +52,13 @@ export function Dashboard() {
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
   const tasksById = useProjectSelector(selectBoardTasksById)
   const { grouping } = useBoardGrouping()
+  const { layout } = useBoardLayout()
   const columnField = BOARD_FIELDS[grouping.columns]
   const sectionField =
     grouping.sections === null ? undefined : BOARD_FIELDS[grouping.sections]
   const columns = useMemo(
-    () => groupBoard(tasks, columnField, sectionField),
-    [tasks, columnField, sectionField]
+    () => groupBoard(tasks, columnField, sectionField, layout),
+    [tasks, columnField, sectionField, layout]
   )
   // The task shown in the dialog, and the card that opened it (where the
   // focus goes back to). Only the id: the task itself is read live, so the
@@ -148,6 +156,17 @@ function Board({
   onOpenTask: (taskId: string) => void
 }) {
   const { layout } = useBoardLayout()
+  // Columns reversed side by side (`reverseHorizontally`, e.g. days: the
+  // latest on the right) start scrolled to the right end, so the latest
+  // are in view: when the board opens, and when it switches to those
+  // columns or to the horizontal layout. Before paint, so it doesn't jump.
+  const scroller = useRef<HTMLDivElement>(null)
+  const startAtEnd =
+    layout === 'horizontal' && columnField.reverseHorizontally === true
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (startAtEnd && element !== null) element.scrollLeft = element.scrollWidth
+  }, [startAtEnd, columnFieldId])
   const [collapsedByHand, setCollapsedByHand] = useState<
     // By column key (field and group). `undefined`: automatic (never set,
     // or unlocked)
@@ -171,6 +190,7 @@ function Board({
 
   return (
     <div
+      ref={scroller}
       className={
         layout === 'horizontal'
           ? // Five columns (or one per day) don't fit a narrow window: the

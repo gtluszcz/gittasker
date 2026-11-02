@@ -21,8 +21,11 @@ export const BOARD_FIELDS = {
     name: 'Day',
     // The calendar day the task was last updated, in the viewer's time zone
     groupsOf: (task) => [localDay(task.content.updatedAt)],
-    // Newest day first; days with no tasks get no group
+    // Newest day first (at the top); days with no tasks get no group
     compare: (a, b) => (a < b ? 1 : a > b ? -1 : 0),
+    // Side by side, oldest on the left and newest on the right (the user's
+    // decision), the board starting scrolled to the right end
+    reverseHorizontally: true,
     label: formatDay,
   }),
 }
