@@ -2,17 +2,19 @@
 title: Add createdAt to task files in format version 6
 version: 6
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T21:01:14.436Z
+status: finished
+updatedAt: 2026-11-02T21:03:55.402Z
 createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
-  Add a required createdAt to the task file format as version 6, set once
-  when a task is created; older files migrate with a fixed constant, the
-  time of gittasker's first commit (2025-11-20T09:19:47.000Z). Update the
-  parser, the wire types, the task-files skill and the docs, and show the
-  created time in the task dialog.
+  Task file format version 6 adds a required createdAt (exact toISOString
+  form, set once at creation, not compared with updatedAt); versions 1 to 5
+  migrate with GITTASKER_FIRST_COMMIT_AT, 2025-11-20T09:19:47.000Z. The wire
+  type carries it, the task dialog shows a Created row before Updated, and
+  the task-files skill and AGENTS.md describe v6 and the new rule: an edited
+  v2 to v5 file is upgraded to v6 with createdAt set to the constant.
 areas: [filesystem, server, web, repo]
 related: [MP6ff9NtCIxfxBLKD4kDu, n3oQU25X0jawyZ5plu73w, W0sOFkLWlZpslcEl8bIyU]
+pr: 34
 ---
 
 ## Definition
@@ -103,10 +105,11 @@ for it after leaving a created date out of the card subtitle picker
 
 ### Summary
 
-In progress. The filesystem parser reads format version 6 (`createdAt`)
-and migrates versions 1 to 5 with the first-commit constant; this file is
-the first one written as version 6. Next: the wire type, the task dialog,
-the skill and the docs.
+Finished (PR #34). Task files have format version 6 with a required
+`createdAt`; older files migrate with the time of gittasker's first
+commit. The task dialog shows it, and the `task-files` skill and
+`AGENTS.md` describe the format and the new upgrade rule. This file is the
+first one written as version 6.
 
 ### What was done
 
@@ -118,7 +121,28 @@ the skill and the docs.
   malformed `createdAt`, a `createdAt` later than `updatedAt` (accepted),
   a `createdAt` in a v5 file (ignored) and every older version migrating
   with the constant.
+- The wire type for a task's content carries `createdAt` for every task;
+  the server passes the parsed content through as before.
+- Task dialog: a "Created" row right before "Updated", formatted the same
+  way (locale date and time, the exact ISO time on hover).
+- `task-files` skill: version 6 in the example and field list, `createdAt`
+  set once at creation to the same value as the first `updatedAt`, and the
+  upgrade rule (an edited v2 to v5 file becomes v6 with `createdAt`
+  `2025-11-20T09:19:47.000Z`, never the current time). `working-on-tasks`
+  names the new upgrade. `claude plugin validate .` passes (only the
+  expected `version` warning).
+- `AGENTS.md`: v6 in the format versions history, with the constant and
+  this repo's upgrade policy, and the dialog's new row.
 - This task file upgraded to version 6, with the constant as `createdAt`.
+- Checks: `yarn lint --force` and `yarn test --force` pass. Not checked in
+  a browser or against a running server (the worktree sandbox refuses to
+  start the server, which runs git); the dialog change is one row and is
+  type-checked.
+
+### Key findings
+
+- `createdAt` in a version 5 file is ignored, as any unknown field is: the
+  v5 parser doesn't read it, and the migration sets the constant.
 
 ### Decisions
 
@@ -127,3 +151,12 @@ the skill and the docs.
 - `updatedAt` and `createdAt` share one time parser, so their error
   messages match (`Missing createdAt`, `Invalid createdAt: … (expected e.g.
   …)`).
+- "Created" comes before "Updated" in the dialog (chronological order).
+- The skill gives the constant's literal value, since other projects
+  using the plugin get the same migration value from gittasker's parser.
+
+### Follow-ups
+
+- A "Created" item in the card subtitle picker (after
+  W0sOFkLWlZpslcEl8bIyU is in).
+- Sorting or grouping the board by created date.
