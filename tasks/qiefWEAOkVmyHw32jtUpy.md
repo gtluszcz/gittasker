@@ -2,8 +2,8 @@
 title: Add createdAt to task files in format version 6
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T20:57:02.353Z
+status: in_progress
+updatedAt: 2026-11-02T20:59:08.135Z
 summary: >-
   Add a required createdAt to the task file format as version 6, set once
   when a task is created; older files migrate with a fixed constant, the
