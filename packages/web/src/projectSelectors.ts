@@ -23,7 +23,7 @@ export type ParsedProjectTask = ProjectTask & { content: TaskContentDto }
 // A task whose winning copy can't be parsed
 export type BrokenProjectTask = ProjectTask & { error: string }
 
-// The board's columns, in order. The same list as `STATUSES` in
+// Every status, in the board's order. The same list as `STATUSES` in
 // `packages/filesystem/src/content.ts`, which is Node code, so not imported.
 export const TASK_STATUSES: readonly TaskStatusDto[] = [
   'backlog',
@@ -33,22 +33,12 @@ export const TASK_STATUSES: readonly TaskStatusDto[] = [
   'cancelled',
 ]
 
-// One calendar day's tasks in a column: `day` is the day of their
-// `updatedAt` in the viewer's time zone, as `YYYY-MM-DD`
-export type BoardDay = {
-  day: string
+// The tasks the board shows, before it groups them (`groupBoard` in
+// `boardGrouping.ts`, by the fields chosen in the toolbar)
+export type BoardTasks = {
+  // Tasks whose winning copy parsed: newest `updatedAt` first, then by id
   tasks: readonly ParsedProjectTask[]
-}
-
-export type Board = {
-  columns: readonly {
-    status: TaskStatusDto
-    // Newest `updatedAt` first, then by id
-    tasks: readonly ParsedProjectTask[]
-    // The same tasks in the same order, grouped by day (`groupByDay`)
-    days: readonly BoardDay[]
-  }[]
-  // Tasks with no status to put them in a column
+  // Tasks with no content to group them by, by id
   broken: readonly BrokenProjectTask[]
 }
 
@@ -109,69 +99,28 @@ export const selectProjectTasks = createSelector(
   }
 )
 
-// The calendar day of an ISO time in the viewer's time zone, as
-// `YYYY-MM-DD` (the dialog shows `updatedAt` in that time zone too)
-export function localDay(iso: string): string {
-  const date = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-// Groups tasks sorted newest `updatedAt` first into one group per local day
-// (`localDay`), newest day first, each day's tasks in their given order. So
-// the tasks' overall order doesn't change: a group starts wherever the day
-// does.
-export function groupByDay(
-  tasks: readonly ParsedProjectTask[]
-): readonly BoardDay[] {
-  const days: { day: string; tasks: ParsedProjectTask[] }[] = []
-  for (const task of tasks) {
-    const day = localDay(task.content.updatedAt)
-    const last = days[days.length - 1]
-    if (last?.day === day) last.tasks.push(task)
-    else days.push({ day, tasks: [task] })
-  }
-  return days
-}
-
-// The tasks by status, one column per status (every status, even with no
-// tasks), newest `updatedAt` first in each, then by id, and grouped by local
-// day; broken files apart, by id.
-export const selectBoard = createSelector(
+// The project's tasks for the board: the parsed ones, newest `updatedAt`
+// first, then by id, and the broken files apart, by id. The board groups
+// them by the fields chosen in the toolbar (`groupBoard`), outside this
+// selector, so switching fields doesn't depend on the project's state.
+export const selectBoardTasks = createSelector(
   [selectProjectTasks],
-  (tasks): Board => {
-    const byStatus = new Map<TaskStatusDto, ParsedProjectTask[]>(
-      TASK_STATUSES.map((status) => [status, []])
-    )
+  (projectTasks): BoardTasks => {
+    const tasks: ParsedProjectTask[] = []
     const broken: BrokenProjectTask[] = []
-    for (const projectTask of tasks) {
+    for (const projectTask of projectTasks) {
       const { content } = projectTask.task
-      if (content.ok) {
-        byStatus
-          .get(content.value.status)
-          ?.push({ ...projectTask, content: content.value })
-      } else {
-        broken.push({ ...projectTask, error: content.error })
-      }
+      if (content.ok) tasks.push({ ...projectTask, content: content.value })
+      else broken.push({ ...projectTask, error: content.error })
     }
-    return {
-      columns: TASK_STATUSES.map((status) => {
-        const tasks = byStatus.get(status) ?? []
-        return { status, tasks, days: groupByDay(tasks) }
-      }),
-      broken,
-    }
+    return { tasks, broken }
   }
 )
 
 // The tasks on the board (those whose winning copy parsed), by id: the task
 // dialog reads its task and the related ones from here, so it stays live.
 export const selectBoardTasksById = createSelector(
-  [selectBoard],
-  (board): ReadonlyMap<string, ParsedProjectTask> =>
-    new Map(
-      board.columns.flatMap(({ tasks }) =>
-        tasks.map((task) => [task.task.id, task] as const)
-      )
-    )
+  [selectBoardTasks],
+  ({ tasks }): ReadonlyMap<string, ParsedProjectTask> =>
+    new Map(tasks.map((task) => [task.task.id, task] as const))
 )

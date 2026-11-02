@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import type { TaskStatusDto } from '@monorepo/server/src/messages'
-import { useBoardLayout } from '@monorepo/web/src/boardLayout'
+import { BOARD_FIELDS } from '@monorepo/web/src/boardFields'
+import { groupBoard } from '@monorepo/web/src/boardGrouping'
+import type { BoardColumn, BoardField } from '@monorepo/web/src/boardGrouping'
+import { useBoardGrouping, useBoardLayout } from '@monorepo/web/src/boardLayout'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
@@ -9,18 +11,15 @@ import { LockFill } from '@monorepo/web/src/components/icons/LockFill'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import {
-  selectBoard,
+  selectBoardTasks,
   selectBoardTasksById,
 } from '@monorepo/web/src/projectSelectors'
 import type {
-  Board as BoardData,
-  BoardDay,
   BrokenProjectTask,
   ParsedProjectTask,
 } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
-import { statusDot, statusLabel } from '@monorepo/web/src/taskStatus'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 const connectionLabel: Record<ConnectionStatus, string> = {
@@ -39,11 +38,20 @@ const connectionDot: Record<ConnectionStatus, string> = {
 
 // `/projects/$projectId`. The route's loader has waited for the first
 // snapshot; from here on the store's live state is shown: one board for the
-// whole project, each task once (its newest copy, `selectBoard`).
+// whole project, each task once (its newest copy, `selectBoardTasks`),
+// grouped into columns and sections by the fields chosen in the toolbar.
 export function Dashboard() {
   const { project, status, error } = useProject()
-  const board = useProjectSelector(selectBoard)
+  const { tasks, broken } = useProjectSelector(selectBoardTasks)
   const tasksById = useProjectSelector(selectBoardTasksById)
+  const { grouping } = useBoardGrouping()
+  const columnField = BOARD_FIELDS[grouping.columns]
+  const sectionField =
+    grouping.sections === null ? undefined : BOARD_FIELDS[grouping.sections]
+  const columns = useMemo(
+    () => groupBoard(tasks, columnField, sectionField),
+    [tasks, columnField, sectionField]
+  )
   // The task shown in the dialog, and the card that opened it (where the
   // focus goes back to). Only the id: the task itself is read live, so the
   // dialog follows edits to its file, and closes if it leaves the board.
@@ -83,11 +91,18 @@ export function Dashboard() {
         <p className="mb-5 text-[13px] text-system-red">{error.message}</p>
       )}
 
-      {board.broken.length > 0 && <BrokenTasks tasks={board.broken} />}
+      {broken.length > 0 && <BrokenTasks tasks={broken} />}
 
       {/* Keyed by project: the columns' hand settings start over for
           another project */}
-      <Board key={project.id} columns={board.columns} onOpenTask={onOpenTask} />
+      <Board
+        key={project.id}
+        columns={columns}
+        columnFieldId={grouping.columns}
+        columnField={columnField}
+        sectionField={sectionField}
+        onOpenTask={onOpenTask}
+      />
 
       <TaskDialog
         task={openTask && tasksById.get(openTask.id)}
@@ -109,24 +124,34 @@ export function Dashboard() {
 }
 
 // The columns, in the layout chosen in the board toolbar: side by side
-// (horizontal) or stacked (vertical). An empty column collapses to a strip
-// on its own (narrow, or short when vertical), and expands again when a
-// task arrives. Its chevron sets it by hand instead, and a hand setting
-// sticks while the page is open, in both layouts, shown by a lock next to
-// the chevron; the lock's click makes the column automatic again. Not saved
+// (horizontal) or stacked (vertical). An empty column (only a field with
+// fixed groups, such as status, has them) collapses to a strip on its own
+// (narrow, or short when vertical), and expands again when a task arrives.
+// Its chevron sets it by hand instead, and a hand setting sticks while the
+// page is open, in both layouts, shown by a lock next to the chevron; the
+// lock's click makes the column automatic again. Hand settings are kept per
+// field and group, so each field's columns keep their own. Not saved
 // anywhere (the user's rule): React state, gone on reload or another
 // project.
 function Board({
   columns,
+  columnFieldId,
+  columnField,
+  sectionField,
   onOpenTask,
 }: {
-  columns: BoardData['columns']
+  columns: readonly BoardColumn[]
+  // The columns' field, and its id (which keeps hand settings apart)
+  columnFieldId: string
+  columnField: BoardField
+  sectionField: BoardField | undefined
   onOpenTask: (taskId: string) => void
 }) {
   const { layout } = useBoardLayout()
   const [collapsedByHand, setCollapsedByHand] = useState<
-    // `undefined`: automatic (never set, or unlocked)
-    Partial<Record<TaskStatusDto, boolean | undefined>>
+    // By column key (field and group). `undefined`: automatic (never set,
+    // or unlocked)
+    Partial<Record<string, boolean | undefined>>
   >({})
   // The column whose chevron or lock was just clicked: the chevron of its
   // visible state gets the focus, since the clicked button is hidden now
@@ -134,11 +159,11 @@ function Board({
   // counts the clicks, so every click asks again. Only in the layout it was
   // clicked in: after a switch, the focus stays on the switcher.
   const [focus, setFocus] = useState<
-    { status: TaskStatusDto; layout: BoardLayout; request: number } | undefined
+    { column: string; layout: BoardLayout; request: number } | undefined
   >(undefined)
-  const requestFocus = (status: TaskStatusDto) => {
+  const requestFocus = (column: string) => {
     setFocus((current) => ({
-      status,
+      column,
       layout,
       request: (current?.request ?? 0) + 1,
     }))
@@ -148,49 +173,52 @@ function Board({
     <div
       className={
         layout === 'horizontal'
-          ? // Five columns don't fit a narrow window: the board scrolls
-            // sideways instead of squeezing the cards. `-mt-1 pt-1`: room
-            // for the columns' `-mt-1` (see `Column`) inside the scroller
+          ? // Five columns (or one per day) don't fit a narrow window: the
+            // board scrolls sideways instead of squeezing the cards.
+            // `-mt-1 pt-1`: room for the columns' `-mt-1` (see `Column`)
+            // inside the scroller
             '-mx-6 -mt-1 flex flex-1 gap-4 overflow-x-auto px-6 pt-1 pb-4'
           : // Full width, one under the other: the page scrolls down
             'flex flex-col gap-4 pb-4'
       }
     >
-      {columns.map(({ status, tasks, days }) => {
-        const byHand = collapsedByHand[status]
-        const collapsed = byHand ?? tasks.length === 0
+      {columns.map((column) => {
+        const key = `${columnFieldId}:${column.group}`
+        const byHand = collapsedByHand[key]
+        const collapsed = byHand ?? column.tasks.length === 0
         const props = {
-          status,
-          tasks,
-          days,
+          label: columnField.label(column.group),
+          accent: columnField.accent?.(column.group),
+          column,
+          sectionField,
           collapsed,
           byHand: byHand !== undefined,
           onOpenTask,
           focusRequest:
-            focus?.status === status && focus.layout === layout
+            focus?.column === key && focus.layout === layout
               ? focus.request
               : undefined,
           onToggle: () => {
             setCollapsedByHand((current) => ({
               ...current,
-              [status]: !collapsed,
+              [key]: !collapsed,
             }))
-            requestFocus(status)
+            requestFocus(key)
           },
           onUnlock: () => {
             setCollapsedByHand((current) => ({
               ...current,
-              [status]: undefined,
+              [key]: undefined,
             }))
-            requestFocus(status)
+            requestFocus(key)
           },
         }
         // Keyed by layout too: a switch mounts new columns, so it jumps
         // instead of animating from one layout's sizes to the other's
         return layout === 'horizontal' ? (
-          <Column key={`horizontal-${status}`} {...props} />
+          <Column key={`horizontal-${key}`} {...props} />
         ) : (
-          <VerticalColumn key={`vertical-${status}`} {...props} />
+          <VerticalColumn key={`vertical-${key}`} {...props} />
         )
       })}
     </div>
@@ -198,10 +226,12 @@ function Board({
 }
 
 type ColumnProps = {
-  status: TaskStatusDto
-  tasks: readonly ParsedProjectTask[]
-  // The same tasks grouped by the day they were updated
-  days: readonly BoardDay[]
+  // The column's group, as its field shows it
+  label: string
+  accent: string | undefined
+  // Its tasks, and its sections if the board has them
+  column: BoardColumn
+  sectionField: BoardField | undefined
   collapsed: boolean
   // Set by hand (the chevron), not automatic: the lock shows
   byHand: boolean
@@ -284,14 +314,15 @@ const lockSlot = {
   y: { shown: 'grid-rows-[1fr]', hidden: 'grid-rows-[0fr]' },
 } as const
 
-// One status column of the horizontal layout. Both states are always
+// One column of the horizontal layout. Both states are always
 // rendered: the full column and, on top of it, the collapsed strip.
 // `data-collapsed` picks which one shows; the `.board-column` block in
 // `index.css` animates between them.
 function Column({
-  status,
-  tasks,
-  days,
+  label,
+  accent,
+  column,
+  sectionField,
   collapsed,
   byHand,
   focusRequest,
@@ -299,7 +330,6 @@ function Column({
   onUnlock,
   onOpenTask,
 }: ColumnProps) {
-  const label = statusLabel[status]
   const { collapseButton, expandButton } = useChevronFocus(
     focusRequest,
     collapsed
@@ -323,7 +353,7 @@ function Column({
         className={`board-column-body min-w-64 pt-1 ${collapsed ? 'absolute inset-x-0 top-0' : ''}`}
       >
         <h2 className="mb-2 flex items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
-          <span className={`size-2.5 rounded-full ${statusDot[status]}`} />
+          <Accent accent={accent} />
           {label}
           <button
             ref={collapseButton}
@@ -342,10 +372,14 @@ function Column({
             axis="x"
           />
           <span className="ml-auto font-normal tabular-nums">
-            {tasks.length}
+            {column.tasks.length}
           </span>
         </h2>
-        <DayGroups days={days} onOpenTask={onOpenTask} />
+        <ColumnTasks
+          column={column}
+          sectionField={sectionField}
+          onOpenTask={onOpenTask}
+        />
       </div>
 
       {/* The collapsed strip: as tall as the board, the title sideways */}
@@ -372,28 +406,27 @@ function Column({
             axis="y"
           />
         </div>
-        <span
-          className={`size-2.5 shrink-0 rounded-full ${statusDot[status]}`}
-        />
+        <Accent accent={accent} />
         <span className="whitespace-nowrap [writing-mode:vertical-rl]">
           {label}
         </span>
-        <span className="font-normal tabular-nums">{tasks.length}</span>
+        <span className="font-normal tabular-nums">{column.tasks.length}</span>
       </div>
     </section>
   )
 }
 
-// One status column of the vertical layout: as wide as the board, its
+// One column of the vertical layout: as wide as the board, its
 // cards in a responsive grid. Like `Column`, both states are rendered: the
 // full section and, on top, the collapsed strip, one header row tall with
 // the title horizontal. The section is a one-row grid whose row animates
 // between `1fr` and `0fr` (the `.board-column` block in `index.css`); its
 // minimum height keeps the strip's row.
 function VerticalColumn({
-  status,
-  tasks,
-  days,
+  label,
+  accent,
+  column,
+  sectionField,
   collapsed,
   byHand,
   focusRequest,
@@ -401,7 +434,6 @@ function VerticalColumn({
   onUnlock,
   onOpenTask,
 }: ColumnProps) {
-  const label = statusLabel[status]
   const { collapseButton, expandButton } = useChevronFocus(
     focusRequest,
     collapsed
@@ -420,7 +452,7 @@ function VerticalColumn({
         className="board-column-body min-h-0 overflow-hidden"
       >
         <h2 className="flex h-10 items-center gap-2 px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase">
-          <span className={`size-2.5 rounded-full ${statusDot[status]}`} />
+          <Accent accent={accent} />
           {label}
           <button
             ref={collapseButton}
@@ -439,11 +471,15 @@ function VerticalColumn({
             axis="x"
           />
           <span className="ml-auto font-normal tabular-nums">
-            {tasks.length}
+            {column.tasks.length}
           </span>
         </h2>
         {/* One card per row, full width, like a list */}
-        <DayGroups days={days} onOpenTask={onOpenTask} />
+        <ColumnTasks
+          column={column}
+          sectionField={sectionField}
+          onOpenTask={onOpenTask}
+        />
       </div>
 
       {/* The collapsed strip: one header row, the title horizontal, laid
@@ -452,9 +488,7 @@ function VerticalColumn({
         inert={!collapsed}
         className={`board-column-strip absolute inset-x-0 top-0 flex h-10 items-center gap-2 rounded-xl bg-grouped-secondary px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
-        <span
-          className={`size-2.5 shrink-0 rounded-full ${statusDot[status]}`}
-        />
+        <Accent accent={accent} />
         {label}
         <button
           ref={expandButton}
@@ -472,49 +506,78 @@ function VerticalColumn({
           onUnlock={onUnlock}
           axis="x"
         />
-        <span className="ml-auto font-normal tabular-nums">{tasks.length}</span>
+        <span className="ml-auto font-normal tabular-nums">
+          {column.tasks.length}
+        </span>
       </div>
     </section>
   )
 }
 
-// A column's cards, under a small date label per day they were updated
-// (newest day first), in both layouts. The label is the day in the
-// viewer's locale and time zone, e.g. "Oct 25, 2026", never "Today", so it
-// doesn't go stale overnight. Quiet on purpose: it separates the days, and
-// mustn't compete with the card titles.
-function DayGroups({
-  days,
+// A column's cards: one list or, when the board has sections, one list
+// per section (only the sections with tasks, in their field's order), each
+// under a small label, in both layouts (in the vertical one the label
+// spans the full width). The label is quiet on purpose: it separates the
+// sections, and mustn't compete with the card titles. A collapsed column
+// shows none of this.
+function ColumnTasks({
+  column,
+  sectionField,
   onOpenTask,
 }: {
-  days: readonly BoardDay[]
+  column: BoardColumn
+  sectionField: BoardField | undefined
   onOpenTask: (taskId: string) => void
 }) {
+  if (column.sections === undefined || sectionField === undefined) {
+    return <TaskCards tasks={column.tasks} onOpenTask={onOpenTask} />
+  }
   return (
     <div className="space-y-4">
-      {days.map(({ day, tasks }) => (
-        <div key={day}>
-          <h3 className="mb-1.5 px-4 text-xs text-label-secondary tabular-nums">
-            <time dateTime={day}>{formatDay(day)}</time>
+      {column.sections.map((section) => (
+        <div key={section.group}>
+          <h3 className="mb-1.5 flex items-center gap-1.5 px-4 text-xs text-label-secondary tabular-nums">
+            <Accent accent={sectionField.accent?.(section.group)} small />
+            {sectionField.label(section.group)}
           </h3>
-          <ul className="space-y-2">
-            {tasks.map((task) => (
-              <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
-            ))}
-          </ul>
+          <TaskCards tasks={section.tasks} onOpenTask={onOpenTask} />
         </div>
       ))}
     </div>
   )
 }
 
-// A `YYYY-MM-DD` day (`localDay`) as the viewer's locale writes it, with
-// the year: "Oct 25, 2026" in English
-function formatDay(day: string): string {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number)
-  return new Date(year, month - 1, date).toLocaleDateString(undefined, {
-    dateStyle: 'medium',
-  })
+function TaskCards({
+  tasks,
+  onOpenTask,
+}: {
+  tasks: readonly ParsedProjectTask[]
+  onOpenTask: (taskId: string) => void
+}) {
+  return (
+    <ul className="space-y-2">
+      {tasks.map((task) => (
+        <TaskCard key={task.task.id} task={task} onOpen={onOpenTask} />
+      ))}
+    </ul>
+  )
+}
+
+// The colored dot before a group's label, for a field that has one
+// (`BoardField.accent`, e.g. the status colors)
+function Accent({
+  accent,
+  small = false,
+}: {
+  accent: string | undefined
+  small?: boolean
+}) {
+  if (accent === undefined) return null
+  return (
+    <span
+      className={`shrink-0 rounded-full ${small ? 'size-2' : 'size-2.5'} ${accent}`}
+    />
+  )
 }
 
 // A card is one button that opens the task dialog. `data-task-card`

@@ -3,12 +3,16 @@ title: Choose what the board's columns and sections group by
 version: 5
 type: feature
 status: in_progress
-updatedAt: 2026-11-02T17:06:17.398Z
+updatedAt: 2026-11-02T17:14:59.664Z
 summary: >-
-  Add two selectors to the board toolbar, Columns and Sections, so the user
-  can switch the board from status columns with day sections to day
-  columns with status sections (or no sections), in both layouts. Built so
-  that more fields to group by can be added later with little work.
+  The board toolbar has Columns (Status | Day) and Sections (Day | Status |
+  None) selectors in the layout switcher's row; the columns' field is
+  disabled in Sections and picking the sections' field in Columns swaps
+  the two. Every combination works in both layouts, live, with hand
+  collapse per field and group. Grouping fields are defined once each in
+  a field list that the board and toolbar read generically, so adding
+  one (type, area) is one new entry; the grouping is tested with made-up
+  fields and every pair of fields.
 areas: [web]
 related: [BplElNJemc9NMRKf3rJNI, wkSsgh5zllCPz63davoV1]
 ---
@@ -133,3 +137,139 @@ per status, to see what happened on each day.
   definition, nothing else. The grouping logic is covered by tests that
   don't depend on which two fields are used.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Done. The board's toolbar has Columns and Sections selectors next to the
+layout switcher, and the board can show status columns with day sections
+(the default, as before), day columns with status sections, or either
+kind of column with no sections, in both layouts and both themes. The day
+sections of BplElNJemc9NMRKf3rJNI were generalized rather than
+duplicated: the board now groups by "grouping fields", each defined once,
+and nothing outside the field list knows which fields exist.
+
+### What was done
+
+- **Grouping fields.** A field is one entry in the web's board field list
+  (`BOARD_FIELDS`): its name in the selectors, `groupsOf(task)` (the
+  groups a task falls in), the groups' order (a fixed list, whose groups
+  are all shown as columns even when empty, or a `compare` for
+  open-ended groups, shown only when they have tasks), `label(group)`
+  for column headers and section labels, and an optional `accent(group)`
+  (the dot colour). Status (fixed, status order, status colours) and Day
+  (local day of `updatedAt`, newest first, "Oct 25, 2026" labels) are
+  the two entries.
+- **Generic grouping.** One pure function groups the tasks into columns
+  by one field and each column into sections by another (or none).
+  Tasks keep their order (newest `updatedAt` first, then by id)
+  everywhere; sections never include empty groups. The previous
+  day-specific selector and day-groups component were replaced by this,
+  and the project selector now only returns the parsed and broken tasks
+  (the grouping is applied with `useMemo` in the dashboard, so switching
+  fields doesn't depend on the project's state).
+- **Selector rules** are two small pure functions: choosing a field in
+  Columns that the sections use swaps the two; in Sections, the columns'
+  field is disabled (and choosing it changes nothing).
+- **Toolbar.** "Columns" and "Sections" segmented controls, each with its
+  name in front as quiet text, in the same row as the layout switcher,
+  on its left. The segmented control gained disabled segments (dimmed,
+  with a "Used by the columns" tooltip).
+- **Board.** Columns, strips and section labels are drawn from the field
+  (label, accent dot only when the field has one, count). Day columns
+  have no colour; status sections have a small status dot. Hand collapse
+  is kept per field and group, so day columns' hand settings are apart
+  from status columns' and both survive switching back and forth. Day
+  columns are never empty, so they never collapse on their own.
+- **State.** The choice lives in `Root` next to the layout and theme,
+  shared through a React context, never stored: navigating keeps it, a
+  reload starts at status columns with day sections.
+- **Docs.** AGENTS.md describes the grouping fields, the selectors, how
+  to add a field, and the toolbar row.
+
+### Adding a third field
+
+Adding `type` is this one entry in the field list (plus importing
+`typeLabel` in the same file); nothing else changes, and it then appears
+in both selectors and works with every other field in both layouts:
+
+```ts
+  type: defineField({
+    name: 'Type',
+    groupsOf: (task) => [task.content.type],
+    groups: ['feature', 'fix', 'chore'],
+    label: (type) => typeLabel[type],
+  }),
+```
+
+A field with several values per task, such as `areas`, is also one entry:
+a task is shown in each of its groups, and a task with no value needs a
+group of its own:
+
+```ts
+  area: defineField({
+    name: 'Area',
+    groupsOf: (task) =>
+      task.content.areas.length > 0 ? task.content.areas : [''],
+    compare: (a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)),
+    label: (area) => (area === '' ? 'No area' : area),
+  }),
+```
+
+I checked this: with both entries added temporarily, the types checked and
+all tests passed (including every pair of the four real fields and the
+made-up ones), then I removed them again.
+
+### How it was tested
+
+- Unit tests for the generic grouping use made-up fields only (fixed
+  groups, open-ended groups, several groups per task), and one test runs
+  for every ordered pair of different fields, made-up and real: every
+  task is on the board, each column holds exactly its group's tasks in
+  the given order, sections are never empty and between them hold the
+  column's tasks, each in order. The selector rules (swap, disabled,
+  None) have their own tests. The status and day fields have tests from
+  project state to board for both directions and for no sections (the
+  day tests moved here from the old selector tests).
+- In headless Chrome against a standalone server on this repo: all
+  combinations in both layouts, light and dark; collapsing a day column
+  by hand, switching to status columns and back (the setting stays); and
+  a live edit of a task file moved its card to another section and back
+  without a reload.
+- `yarn lint` and `yarn test --force` pass.
+
+### Key findings
+
+- A multi-valued field returning no group for a task would drop that task
+  from the board. The pair test caught this with a draft `area` field, so
+  the contract is now explicit: `groupsOf` never returns an empty list,
+  and a field gives tasks with no value a group of their own.
+
+### Decisions
+
+- **Toolbar placement (the user's instruction: same row as the layout
+  switcher, left end or next to the switcher):** on the right, next to
+  the switcher, in the order Columns, Sections, layout. The toolbar
+  already keeps its controls on the right, and the three controls all
+  change how the board is shown, so they read as one group. The row
+  wraps only when the window is too narrow for it.
+- Segmented controls for both selectors, with text segments. With two or
+  three fields they fit easily. With five or more, Sections would get
+  wide; then a pop-up menu would be the next step (a follow-up below).
+- Hand-collapse settings are kept per field and group (e.g. `day:2026-11-02`,
+  `status:backlog`), so each field's columns keep their own settings, as
+  the definition's default asks.
+- Column headers keep the uppercase style for every field, so a day
+  column reads "OCT 25, 2026" (the same date format as the labels, styled
+  like the other column headers).
+- The `<time>` element of the old day labels was dropped: labels are
+  plain text from the field's `label`, so every field draws the same way.
+- Grouping is applied in the dashboard with `useMemo` instead of a
+  selector per field pair, so the project selector stays independent of
+  the toolbar choice.
+
+### Follow-ups
+
+- When more fields are added, Sections may get too wide for a segmented
+  control; switch both selectors to pop-up menus then.
