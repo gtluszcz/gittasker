@@ -222,9 +222,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   result keeps its reference until the worktrees change; a selector passed
   to `useProjectSelector` must be memoized like this, or React loops):
   `selectProjectTasks` (each task once, the Latest snapshot rule, with the
-  worktree its copy came from), `selectBoardTasks` (the parsed tasks,
-  newest `updatedAt` first, then by id, plus the unparsable files, by id)
-  and `selectBoardTasksById` (the board's tasks by id). Status labels and
+  worktree its copy came from) and `selectBoardTasks` (the parsed tasks,
+  newest `updatedAt` first, then by id, plus the unparsable files, by id;
+  the Dashboard filters them, below, outside the selectors). Status labels and
   colors, and type labels, order (`TASK_TYPES`) and icons, are in
   `web/src/taskStatus.ts`. The
   dashboard is **one kanban board for the
@@ -313,18 +313,52 @@ filesystem ──▶ server ──(websocket)──▶ web
   scrolls. The X, a click on the backdrop and Escape close it, and the
   focus goes back to the card. The dashboard keeps only the open task's
   id (React state, never stored or put in the URL) and reads the task
-  live through `selectBoardTasksById`, so file edits show while it's
-  open, and it closes if the task leaves the board. **Board toolbar**
+  live from the shown tasks by id (after the filters), so file edits show
+  while it's open, and it closes if the task leaves the board or stops
+  matching the filters; a related task the filters hide is plain text,
+  like an id not on the board. **Board toolbar**
   (`web/src/components/BoardToolbar.tsx`): a row right below the project
   page's header, above the broken-files strip and the columns, its
   controls on the right (it scrolls with the page, clear of the theme
   picker). Controls that change what the board shows go there, in that
-  one row (it wraps only when the window is too narrow): the Columns and
+  one row (it wraps only when the window is too narrow): the filters at
+  the left end (below), and on the right the Columns and
   Sections selectors (above, Grouping fields), each with its name in
-  front, then the layout switcher. All are `SegmentedControl`s
+  front, then the layout switcher. Those are `SegmentedControl`s
   (`web/src/components/SegmentedControl.tsx`, shared with the theme
   picker; text or icon segments, and a segment can be `disabled`, dimmed
-  with a tooltip). **Two layouts:** horizontal (the default;
+  with a tooltip). **Filters** (`web/src/boardFilters.ts`, the logic,
+  and `web/src/components/BoardFilters.tsx`, the controls): a Filter
+  button (it opens a popover: the fields with no filter yet, then the
+  picked field's values as checkboxes with their marks, and Add, disabled
+  until one is checked; Escape or a press outside cancels), one chip per
+  filter ("Status: ● To do, ● In progress", cut with an ellipsis, the
+  tooltip has it all; a click opens the same values to change them, with
+  Apply; its `Xmark` removes it) and Reset (only with filters). The chips
+  wrap onto more lines. One filter per field; values within a filter are
+  OR, filters are AND; a task with several groups matches by any. A
+  filter's dimensions are the grouping fields (`BOARD_FIELDS`), its
+  values their groups: fixed groups all listed, open-ended ones only
+  those the project's tasks have (plus any already picked), in the
+  field's order. Nothing in the filter code or the toolbar names a
+  field, so a new `BOARD_FIELDS` entry gets filters for free (shown with
+  a temporary Area field, then removed; `boardFilters.vi.test.ts` uses
+  made-up fields and checks every real field). Room left, not built: a
+  filter is `{ field, condition }`, and the one condition kind is
+  `oneOf` (picked groups); another way to pick (e.g. a date range) would
+  be another kind, with its picker in `BoardFilters`; a field offered
+  only as a filter would be one more id in the list the toolbar passes
+  to `BoardFilters` (`fieldIds`), kept out of the grouping selectors.
+  The Dashboard applies them: `filterTasks` gives the shown tasks (the
+  board, its counts and the task dialog all use only those; the
+  broken-files strip isn't filtered), and `restrictField` narrows the
+  columns' and sections' fields to the filter's groups, so the columns a
+  filter excludes are hidden, not shown empty (they come back with their
+  hand collapse setting when the filter goes). When no task matches, the
+  board is hidden (kept mounted) behind "No tasks match the filters" and
+  a Reset. Filters are the Dashboard's React state, kept per project
+  (another project, or a reload, starts with none), never stored or put
+  in the URL. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
   page scrolls down). In vertical, an empty column collapses to a short
@@ -338,7 +372,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
-  `RectangleSplit3x1`, `Xmark`, `LadybugFill`, `WrenchFill`;
+  `RectangleSplit3x1`, `Xmark`, `LadybugFill`, `WrenchFill`,
+  `LineHorizontal3Decrease` (the Filter button);
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
   badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web

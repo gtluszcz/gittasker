@@ -8,6 +8,13 @@ import {
 } from 'react'
 import { Link } from '@tanstack/react-router'
 import { BOARD_FIELDS } from '@monorepo/web/src/boardFields'
+import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import {
+  filterOf,
+  filterTasks,
+  restrictField,
+} from '@monorepo/web/src/boardFilters'
+import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
 import type {
   BoardColumn,
@@ -16,16 +23,14 @@ import type {
 } from '@monorepo/web/src/boardGrouping'
 import { useBoardGrouping, useBoardLayout } from '@monorepo/web/src/boardLayout'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
+import { ResetButton } from '@monorepo/web/src/components/BoardFilters'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { LockFill } from '@monorepo/web/src/components/icons/LockFill'
 import { Mark } from '@monorepo/web/src/components/Mark'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
-import {
-  selectBoardTasks,
-  selectBoardTasksById,
-} from '@monorepo/web/src/projectSelectors'
+import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import type {
   BrokenProjectTask,
   ParsedProjectTask,
@@ -48,23 +53,69 @@ const connectionDot: Record<ConnectionStatus, string> = {
   failed: 'bg-system-red',
 }
 
+const NO_FILTERS: readonly BoardFilter<BoardFieldId>[] = []
+
 // `/projects/$projectId`. The route's loader has waited for the first
 // snapshot; from here on the store's live state is shown: one board for the
 // whole project, each task once (its newest copy, `selectBoardTasks`),
-// grouped into columns and sections by the fields chosen in the toolbar.
+// only those matching the toolbar's filters, grouped into columns and
+// sections by the fields chosen in the toolbar.
 export function Dashboard() {
   const { project, status, error } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
-  const tasksById = useProjectSelector(selectBoardTasksById)
   const { grouping } = useBoardGrouping()
   const { layout } = useBoardLayout()
-  const columnField = BOARD_FIELDS[grouping.columns]
-  const sectionField =
-    grouping.sections === null ? undefined : BOARD_FIELDS[grouping.sections]
-  const columns = useMemo(
-    () => groupBoard(tasks, columnField, sectionField, layout),
-    [tasks, columnField, sectionField, layout]
+  // The filters, for the project they were set on: React state only, never
+  // stored (the user's default), so another project, or a reload, starts
+  // with none
+  const [filterState, setFilterState] = useState<{
+    projectId: string
+    filters: readonly BoardFilter<BoardFieldId>[]
+  }>()
+  const filters =
+    project !== undefined && filterState?.projectId === project.id
+      ? filterState.filters
+      : NO_FILTERS
+  const projectId = project?.id
+  const setFilters = useCallback(
+    (filters: readonly BoardFilter<BoardFieldId>[]) => {
+      if (projectId !== undefined) setFilterState({ projectId, filters })
+    },
+    [projectId]
   )
+  // Everything below shows only the tasks that match: the board, its
+  // counts and the task dialog (`tasksById`)
+  const shownTasks = useMemo(
+    () => filterTasks(tasks, filters, BOARD_FIELDS),
+    [tasks, filters]
+  )
+  const tasksById = useMemo(
+    () => new Map(shownTasks.map((task) => [task.task.id, task] as const)),
+    [shownTasks]
+  )
+  // A filtered field groups only by the groups its filter keeps, so the
+  // columns it excludes are hidden, not shown empty
+  const columnFilter = filterOf(filters, grouping.columns)
+  const sectionFilter =
+    grouping.sections === null
+      ? undefined
+      : filterOf(filters, grouping.sections)
+  const columnField = useMemo(
+    () => restrictField(BOARD_FIELDS[grouping.columns], columnFilter),
+    [grouping.columns, columnFilter]
+  )
+  const sectionField = useMemo(
+    () =>
+      grouping.sections === null
+        ? undefined
+        : restrictField(BOARD_FIELDS[grouping.sections], sectionFilter),
+    [grouping.sections, sectionFilter]
+  )
+  const columns = useMemo(
+    () => groupBoard(shownTasks, columnField, sectionField, layout),
+    [shownTasks, columnField, sectionField, layout]
+  )
+  const noMatches = filters.length > 0 && shownTasks.length === 0
   // The task shown in the dialog, and the card that opened it (where the
   // focus goes back to). Only the id: the task itself is read live, so the
   // dialog follows edits to its file, and closes if it leaves the board.
@@ -99,17 +150,30 @@ export function Dashboard() {
           {connectionLabel[status]}
         </span>
       </header>
-      <BoardToolbar />
+      <BoardToolbar
+        tasks={tasks}
+        filters={filters}
+        onFiltersChange={setFilters}
+      />
       {error !== undefined && (
         <p className="mb-5 text-[13px] text-system-red">{error.message}</p>
       )}
 
       {broken.length > 0 && <BrokenTasks tasks={broken} />}
 
+      {noMatches && (
+        <NoMatches
+          onReset={() => {
+            setFilters(NO_FILTERS)
+          }}
+        />
+      )}
       {/* Keyed by project: the columns' hand settings start over for
-          another project */}
+          another project. Hidden, not removed, when no task matches, so
+          they're kept for when the filters change */}
       <Board
         key={project.id}
+        hidden={noMatches}
         columns={columns}
         columnFieldId={grouping.columns}
         columnField={columnField}
@@ -136,6 +200,18 @@ export function Dashboard() {
   )
 }
 
+// In place of the board when the filters leave no task, with a way out
+function NoMatches({ onReset }: { onReset: () => void }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 pb-16 text-center">
+      <p className="text-[17px] text-label-secondary">
+        No tasks match the filters
+      </p>
+      <ResetButton onReset={onReset} />
+    </div>
+  )
+}
+
 // The columns, in the layout chosen in the board toolbar: side by side
 // (horizontal) or stacked (vertical). An empty column (only a field with
 // fixed groups, such as status, has them) collapses to a strip on its own
@@ -147,12 +223,14 @@ export function Dashboard() {
 // anywhere (the user's rule): React state, gone on reload or another
 // project.
 function Board({
+  hidden,
   columns,
   columnFieldId,
   columnField,
   sectionField,
   onOpenTask,
 }: {
+  hidden: boolean
   columns: readonly BoardColumn[]
   // The columns' field, and its id (which keeps hand settings apart)
   columnFieldId: string
@@ -196,6 +274,7 @@ function Board({
   return (
     <div
       ref={scroller}
+      hidden={hidden}
       className={
         layout === 'horizontal'
           ? // Five status columns (or one per day) don't fit a narrow window: the
