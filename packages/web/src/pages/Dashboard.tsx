@@ -37,6 +37,7 @@ import type {
 } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
+import { typeIcon, typeLabel } from '@monorepo/web/src/taskStatus'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 const connectionLabel: Record<ConnectionStatus, string> = {
@@ -731,12 +732,32 @@ function BrokenTasks({ tasks }: { tasks: readonly BrokenProjectTask[] }) {
   )
 }
 
-// The id, and the worktree the shown copy came from (its folder's name; the
-// full path on hover)
+// How many of the id's characters a card shows (the full id on hover and
+// in the task dialog)
+const SHORT_ID_LENGTH = 8
+
+// A card's subtitle: for a task, its type's icon (the same as the Type
+// groups') and the start of its id; for an unreadable file, which has no
+// type, the full id. Then the worktree the shown copy came from (its
+// folder's name; the full path on hover).
 function TaskMeta({ task }: { task: ParsedProjectTask | BrokenProjectTask }) {
+  const parsed = 'content' in task
   return (
-    <span className="mt-1 flex items-baseline justify-between gap-3 text-xs text-label-secondary">
-      <span className="truncate font-mono">{task.task.id}</span>
+    <span className="mt-1 flex items-center justify-between gap-3 text-xs text-label-secondary">
+      {parsed ? (
+        // Never cut short: on a narrow card the folder name gives way
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span title={typeLabel[task.content.type]} className="flex">
+            <Mark mark={{ kind: 'icon', ...typeIcon[task.content.type] }} />
+            <span className="sr-only">{typeLabel[task.content.type]}</span>
+          </span>
+          <span className="font-mono" title={task.task.id}>
+            {task.task.id.slice(0, SHORT_ID_LENGTH)}
+          </span>
+        </span>
+      ) : (
+        <span className="truncate font-mono">{task.task.id}</span>
+      )}
       <span className="truncate" title={task.worktreePath}>
         {folderName(task.worktreePath)}
       </span>
