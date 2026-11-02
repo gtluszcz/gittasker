@@ -2,15 +2,19 @@
 title: Fix yarn lint skipping the type check of the web package and the root
 version: 5
 type: fix
-status: in_progress
-updatedAt: 2026-11-02T18:33:36.683Z
+status: finished
+updatedAt: 2026-11-02T18:34:21.867Z
 summary: >-
-  yarn lint's TypeScript step type-checks nothing in the web package and in
-  the repo root, because their tsconfig only references other configs, so
-  type errors pass lint and are caught only by the web build. Make lint
-  fail on a type error there, as it does in the other packages.
+  yarn lint now type-checks the web package and the root with
+  `tsc -b --noEmit` (their references-only tsconfig made `tsc -p` check
+  nothing), and Turbo's lint hash now covers the workspace packages a
+  package depends on (a script-less `transit` task) plus the root ESLint
+  config and the ESLint config package, so a cached lint can't hide a
+  type error caused elsewhere. Deliberate errors in a web source file, a
+  web config and a root file each fail `yarn lint --force`.
 areas: [web, repo]
 related: [U960ZmVbpr4Od7RTmpbqh]
+pr: 31
 ---
 
 ## Definition
