@@ -2,14 +2,18 @@
 title: Group each board column's tasks by the day they were updated
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T14:16:36.241Z
+status: finished
+updatedAt: 2026-11-02T14:17:07.426Z
 summary: >-
-  Inside every status column of the kanban board, group the cards by the
-  calendar day of their updatedAt, with a small date label above each
-  day's cards, in both the horizontal and the vertical layout.
+  Every status column of the board, in both layouts, now groups its cards
+  by the local calendar day of updatedAt, newest day first, under a small
+  quiet date label in the viewer's locale (dateStyle medium, e.g. "Oct 25,
+  2026", no Today/Yesterday); card order and counts are unchanged. The
+  grouping is pure, tested selector logic, with TZ pinned in the web's
+  Vitest config.
 areas: [web]
 related: [DoRZimJcK0L0y2FVX317e, wkSsgh5zllCPz63davoV1, Ty2fFZjgmfhgvo86ebvhA]
+pr: 25
 ---
 
 ## Definition
@@ -94,9 +98,9 @@ glance.
 
 ### Summary
 
-Implemented: every status column, in both layouts, groups its cards under a
-small date label per local day of `updatedAt`, newest day first. Lint and
-tests pass; PR to come.
+Done: every status column, in both layouts, groups its cards under a small
+date label per local day of `updatedAt`, newest day first. Lint and tests
+pass; PR #25 is open for review.
 
 ### What was done
 
