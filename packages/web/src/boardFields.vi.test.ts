@@ -166,7 +166,6 @@ describe('the board fields', () => {
       'Status',
       'Day',
       'Type',
-      'Area',
     ])
   })
 

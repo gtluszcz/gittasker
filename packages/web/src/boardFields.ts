@@ -42,19 +42,7 @@ export const BOARD_FIELDS = {
     label: (type) => typeLabel[type],
     mark: (type) => ({ kind: 'icon', ...typeIcon[type] }),
   }),
-  // TEMPORARY, to show that filters need no change for a new field
-  area: defineField({
-    name: 'Area',
-    // Several per task; tasks with none get a group of their own
-    groupsOf: (task) =>
-      task.content.areas.length > 0 ? task.content.areas : [NO_AREA],
-    compare: (a, b) =>
-      Number(a === NO_AREA) - Number(b === NO_AREA) || (a < b ? -1 : 1),
-    label: (area) => (area === NO_AREA ? 'No area' : area),
-  }),
 }
-
-const NO_AREA = ' none'
 
 export type BoardFieldId = keyof typeof BOARD_FIELDS
 
