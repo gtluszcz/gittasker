@@ -2,8 +2,8 @@
 title: Choose what the board's columns and sections group by
 version: 5
 type: feature
-status: backlog
-updatedAt: 2026-11-02T17:03:58.529Z
+status: in_progress
+updatedAt: 2026-11-02T17:06:17.398Z
 summary: >-
   Add two selectors to the board toolbar, Columns and Sections, so the user
   can switch the board from status columns with day sections to day
