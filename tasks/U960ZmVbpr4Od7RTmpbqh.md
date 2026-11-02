@@ -2,15 +2,20 @@
 title: Filter the board's tasks by status, type and day
 version: 5
 type: feature
-status: in_progress
-updatedAt: 2026-11-02T18:06:05.779Z
+status: finished
+updatedAt: 2026-11-02T18:07:17.112Z
 summary: >-
-  Add filters to the board toolbar: pick a field (status, type, day) from a
-  dropdown, then the values to keep; each filter becomes a chip with an X
-  to remove it, and a Reset button clears them all. Every field the board
-  can group by is offered, so new fields get filters for free.
+  The board toolbar's left end has filters: a Filter button (pick a
+  grouping field, then several values with their marks, Add), one chip per
+  filter (click to change, X to remove) and Reset. OR within a filter, AND
+  across; the board, counts and task dialog show only matching tasks, the
+  excluded columns of a filtered field are hidden, and "No tasks match the
+  filters" shows when none do. Filters know no field (dimensions are the
+  grouping fields; shown with a temporary Area field), are kept per
+  project and never stored.
 areas: [web]
 related: [KA49brVl7A9Y9n6egeoFp, BMUN33ZUZpUOTgKpmjAsM]
+pr: 28
 ---
 
 ## Definition
