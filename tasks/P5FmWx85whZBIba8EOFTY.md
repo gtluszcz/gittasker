@@ -2,8 +2,8 @@
 title: Fix yarn lint skipping the type check of the web package and the root
 version: 5
 type: fix
-status: backlog
-updatedAt: 2026-11-02T18:25:57.518Z
+status: in_progress
+updatedAt: 2026-11-02T18:27:44.779Z
 summary: >-
   yarn lint's TypeScript step type-checks nothing in the web package and in
   the repo root, because their tsconfig only references other configs, so
