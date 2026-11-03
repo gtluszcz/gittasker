@@ -5,7 +5,7 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "yarn turbo run test --log-order=grouped",
+    "test": "yarn turbo run test --log-order=grouped --continue=dependencies-successful",
     "lint": "yarn turbo run lint lint:root --log-order=grouped --output-logs=new-only",
     "lint:root": "yarn lint:root:ts && yarn lint:root:eslint",
     "lint:root:ts": "tsc -b --noEmit",

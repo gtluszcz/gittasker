@@ -3,7 +3,7 @@ title: Fix yarn test replaying cached passes after changes in other packages
 version: 6
 type: fix
 status: in_progress
-updatedAt: 2026-11-03T08:30:10.067Z
+updatedAt: 2026-11-03T08:33:19.218Z
 createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
   Turbo's test cache for a package only looks at that package's own files,
@@ -68,3 +68,68 @@ use `yarn test --force`.
   and fail the affected web or app tests; the report shows it, and the
   change is reverted. A change in web alone reruns only web's tests.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+`yarn test` now reruns a package's tests when a workspace package it
+depends on changes, the same way `yarn lint` does since
+P5FmWx85whZBIba8EOFTY, and a failing package no longer cancels the
+others. `yarn lint --force` and `yarn test --force` pass.
+
+### What was done
+
+- Turbo's `test` task now depends on the existing `transit` task, so its
+  cache key covers the files of every workspace package the package
+  depends on, directly or not (including the shared tsconfig package),
+  and lists the root Vitest config as an extra input.
+- The root `test` script runs Turbo with
+  `--continue=dependencies-successful`.
+- `AGENTS.md`: the Running tests item describes the new cache behaviour
+  (it no longer says changes in other packages don't count); the Gotchas
+  item on Turbo's lint cache now covers both caches. The orchestrator's
+  `yarn test --force` rule is kept: it's about not trusting a worker's
+  replayed results, not about this gap.
+
+### Key findings
+
+- Before this change, a failing package's tests also **cancelled** the
+  other packages' tests still running (Turbo's default `--continue=never`):
+  in the first probe below, without the flag, `app`'s tests were killed
+  when `web`'s failed (`Tasks: 2 successful, 4 total`). The definition
+  asks that a failure not stop the others, hence the flag.
+- Probes, each on a warm cache and reverted afterwards (none committed):
+  - Breaking `isFinalCloseCode` in `server` (every close code final):
+    `filesystem` replayed from cache; `server`, `web` and `app` reran;
+    `web` failed ("reconnects a second after the connection drops"),
+    `app` still ran and passed, exit code 1. Reverting it brought back
+    the original hashes: all four replayed from cache.
+  - A comment added in `web` only: `filesystem` and `server` replayed;
+    `web` and `app` reran.
+  - A comment in `filesystem`: all four reran.
+  - A change to the root Vitest config, or to the shared tsconfig's
+    `base.json`: all four reran.
+- Turbo only schedules `test` in packages with a `test` script, so the
+  `eslint` and `tsconfig` packages add no test tasks (their `transit` is
+  a no-op).
+
+### Decisions
+
+- A change in `web` also reruns `app`'s tests, because `app` lists `web`
+  in its `package.json` (its preload uses the web's `Native` type, and
+  its build copies the web build). This follows the definition's
+  Behaviour (every package that depends on the changed one) and the lint
+  cache, over the Done when's "reruns only web's tests"; excluding it
+  would need a per-package Turbo config naming dependencies by hand,
+  which goes stale. `filesystem` and `server` still replay.
+- `--continue=dependencies-successful` rather than `always`: the only
+  dependencies are the script-less `transit` tasks, so both behave the
+  same today, and this one won't run a task whose real dependency failed
+  if one is ever added.
+
+### Follow-ups
+
+- `yarn lint` has the same cancel-on-first-failure behaviour (Turbo's
+  default); it could get `--continue=dependencies-successful` too, so one
+  package's lint errors don't hide another's.
