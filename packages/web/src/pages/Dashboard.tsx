@@ -672,11 +672,19 @@ function TaskCards({
   )
 }
 
-// A card is one button that opens the task dialog. `data-task-card`
-// finds it again to give it the focus back when the dialog closes. The
-// hover and pressed tints are an overlay (`before:`), over the card's own
-// background; the focus ring is inset, since the horizontal layout's
-// columns clip what sticks out.
+// A card opens the task dialog when clicked. It can't be one button, since
+// its subtitle has buttons of its own (the id copies it) and a button
+// can't hold buttons. So the title is the card's button, the one the
+// keyboard and screen readers use (it's named by the title), and a click
+// anywhere else on the card opens the dialog too, except on the subtitle's
+// buttons (a mouse convenience, the "redundant click" card pattern). The
+// title button draws the card's focus ring around the whole card (an
+// inset `after:` overlay that lets clicks through; the horizontal
+// layout's columns clip what sticks out). `data-task-card` finds it again
+// to give it the focus back when the dialog closes. The hover and pressed
+// tints are an overlay (`before:`) over the card's own background, left
+// off while the pointer is on one of the subtitle's buttons, which have
+// their own.
 function TaskCard({
   task,
   onOpen,
@@ -684,21 +692,28 @@ function TaskCard({
   task: ParsedProjectTask
   onOpen: (taskId: string) => void
 }) {
+  const open = () => {
+    onOpen(task.task.id)
+  }
   return (
-    <li>
+    <li
+      onClick={(event) => {
+        // The title button opens it itself, the others do something else
+        if (event.target instanceof Element && event.target.closest('button'))
+          return
+        open()
+      }}
+      className="relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill"
+    >
       <button
         type="button"
         data-task-card={task.task.id}
-        onClick={() => {
-          onOpen(task.task.id)
-        }}
-        className="relative block w-full rounded-xl bg-grouped-secondary px-4 py-3 text-left before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:before:bg-fill-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue active:before:bg-fill"
+        onClick={open}
+        className="block w-full text-left text-[15px] leading-snug text-label outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-system-blue"
       >
-        <span className="block text-[15px] leading-snug text-label">
-          {task.content.title}
-        </span>
-        <TaskSubtitle task={task} />
+        {task.content.title}
       </button>
+      <TaskSubtitle task={task} />
     </li>
   )
 }

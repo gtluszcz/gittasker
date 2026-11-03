@@ -16,6 +16,14 @@ const native: Native = {
   },
   // A browser can't open local files
   openPath: null,
+  // The Clipboard API exists only in a secure context (HTTPS or
+  // `localhost`): over plain HTTP from another host there's no way to copy
+  copyToClipboard: (text) =>
+    window.isSecureContext
+      ? navigator.clipboard.writeText(text)
+      : Promise.reject(
+          new Error('The clipboard needs a secure context (HTTPS or localhost)')
+        ),
 }
 
 window.native = native

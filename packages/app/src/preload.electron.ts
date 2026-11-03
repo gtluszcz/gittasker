@@ -13,6 +13,10 @@ const native: Native = {
     ipcRenderer.invoke(IpcChannel.openExternal, url) as Promise<void>,
   openPath: (path) =>
     ipcRenderer.invoke(IpcChannel.openPath, path) as Promise<void>,
+  // Electron's `clipboard` isn't available to a sandboxed preload, so the
+  // main process writes it
+  copyToClipboard: (text) =>
+    ipcRenderer.invoke(IpcChannel.copyToClipboard, text) as Promise<void>,
 }
 
 contextBridge.exposeInMainWorld('native', native)

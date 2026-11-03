@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   shell,
@@ -117,6 +118,15 @@ ipcMain.handle(IpcChannel.openPath, async (_event, path: unknown) => {
   // `shell.openPath` resolves with an error message instead of rejecting
   const error = await shell.openPath(file)
   if (error !== '') throw new Error(`Couldn't open ${file}: ${error}`)
+})
+
+// `window.native.copyToClipboard(text)`: plain text on the system
+// clipboard
+ipcMain.handle(IpcChannel.copyToClipboard, async (_event, text: unknown) => {
+  if (typeof text !== 'string') {
+    throw new Error(`Not a text to copy: ${String(text)}`)
+  }
+  await clipboard.writeText(text)
 })
 
 void app.whenReady().then(async () => {

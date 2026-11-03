@@ -11,4 +11,7 @@ export const IpcChannel = {
   // `window.native.openPath(path)`: resolves once the file is opened,
   // rejects for a path it won't open (`openPath.ts` has the checks)
   openPath: 'native:openPath',
+  // `window.native.copyToClipboard(text)`: resolves once the text is on
+  // the clipboard, rejects for anything but a string
+  copyToClipboard: 'native:copyToClipboard',
 } as const

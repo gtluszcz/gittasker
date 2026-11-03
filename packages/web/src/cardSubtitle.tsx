@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { BOARD_FIELDS, formatTime } from '@monorepo/web/src/boardFields'
+import { CopyId } from '@monorepo/web/src/components/CopyId'
 import { Mark } from '@monorepo/web/src/components/Mark'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
@@ -101,10 +102,12 @@ export const SUBTITLE_ITEMS = {
   id: defineSubtitleItem({
     name: 'Id',
     valueOf: (task) => task.task.id,
+    // A button that copies the full id (`CopyId`), without opening the
+    // task dialog
     render: (id) => (
-      <span className="font-mono" title={id}>
-        {id.slice(0, SHORT_ID_LENGTH)}
-      </span>
+      <CopyId id={id} title={`${id}\nClick to copy the full id`}>
+        <span className="font-mono">{id.slice(0, SHORT_ID_LENGTH)}</span>
+      </CopyId>
     ),
     place: 'start',
   }),
@@ -137,8 +140,8 @@ export const SUBTITLE_ITEMS = {
   pr: defineSubtitleItem({
     name: 'PR',
     valueOf: (task) => task.content.pr ?? undefined,
-    // Plain text: the card is a button, so it can't hold the link (the
-    // task dialog has it)
+    // Plain text: a click on the card opens the task dialog, which has the
+    // link
     render: (pr) => <span title={`Pull request #${String(pr)}`}>#{pr}</span>,
     place: 'start',
   }),
