@@ -2,8 +2,8 @@
 title: Copy a task's full id to the clipboard by clicking it
 version: 7
 type: feature
-status: to_do
-updatedAt: 2026-11-03T12:40:52.873Z
+status: in_progress
+updatedAt: 2026-11-03T12:42:42.648Z
 createdAt: 2026-11-03T12:40:52.873Z
 summary: >-
   Clicking a task's id, on a card's subtitle or in the task dialog, copies
@@ -80,3 +80,9 @@ message or another task, without selecting text by hand.
   report says how this was checked (e.g. reading the clipboard after the
   click) and has screenshots of the confirmation.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Started: reading the card, the task dialog and `window.native`.
