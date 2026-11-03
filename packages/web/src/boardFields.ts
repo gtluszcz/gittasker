@@ -77,7 +77,7 @@ export function formatDay(day: string): string {
 
 // An ISO time in the viewer's locale and time zone, with the time:
 // "Oct 25, 2026, 12:15 PM" in English (the task dialog's `createdAt` and
-// `updatedAt`, and the hover of a card's Updated date)
+// `updatedAt`, and a card's Created and Updated subtitle items)
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: 'medium',
