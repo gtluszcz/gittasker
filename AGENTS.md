@@ -39,7 +39,11 @@ them):
   out on purpose, so every commit is an update).
 - **This repo's task conventions** (what the skills leave to the project):
   `areas` are `filesystem`, `server`, `web`, `app`, and `repo` for work
-  outside the packages. The user decides which requests become tasks;
+  outside the packages. **Tags** (v7, below): there's no fixed list; the
+  tags in use are the vocabulary (the `managing-tasks` skill has the
+  command that lists them with counts), the first ones come with new
+  tasks, and every new tag needs the user's approval. The user decides
+  which requests become tasks;
   changes they ask the main session to make directly (tooling, docs,
   skills) don't need one. Work on tasks is usually done by worker agents
   that an orchestrator starts (`orchestrating-tasks`). The project's checks
@@ -62,18 +66,28 @@ them):
   upgraded to v4 when it was introduced (the user's one-off decision, v1
   files included). v5 added the required `type`: `feature`, `chore` or
   `fix` (`TYPES`; the user's request). Older files migrate as `feature`.
-  This repo's files were **not** upgraded to v5 (the user's decision). The
-  current version is **6**, which adds the required `createdAt` (the
-  user's request; same form as `updatedAt`), set once when the file is
-  created (equal to that first `updatedAt`) and never changed. It isn't
-  checked against `updatedAt`. Older files migrate with
-  `GITTASKER_FIRST_COMMIT_AT` (`2025-11-20T09:19:47.000Z`, the time of
-  this repo's first commit, chosen by the user; a constant, never read
-  from git). This repo's files are **not** upgraded in bulk: an agent that
-  edits a v2, v3, v4 or v5 file upgrades it to v6 in the same edit, with
-  `createdAt` set to that constant (and, for v2–v4, its real type; for
-  v2/v3, the v4 fields too), and v1 files stay v1. The first v6 file was
-  qiefWEAOkVmyHw32jtUpy, the task that added it.
+  This repo's files were **not** upgraded to v5 (the user's decision). v6
+  added the required `createdAt` (the user's request; same form as
+  `updatedAt`), set once when the file is created (equal to that first
+  `updatedAt`) and never changed. It isn't checked against `updatedAt`.
+  Older files migrate with `GITTASKER_FIRST_COMMIT_AT`
+  (`2025-11-20T09:19:47.000Z`, the time of this repo's first commit,
+  chosen by the user; a constant, never read from git). The first v6 file
+  was qiefWEAOkVmyHw32jtUpy, the task that added it. The current version
+  is **7**, which adds the optional `tags` (the user's request: grouping
+  tasks by the lasting part of the product they're about, chosen over
+  parent tasks because a tag never ends): a one-line list like `areas`,
+  each tag lowercase letters and digits, words joined by single hyphens
+  (`TAG_PATTERN`, e.g. `card-subtitle`), so a tag can't be spelled two
+  ways; any other tag, or a `tags` that isn't a list, makes the file
+  unparsable. A repeated tag is dropped, keeping the first. Older files
+  migrate with no tags (`tags` in a v6 file is ignored). This repo's files
+  are **not** upgraded or tagged in bulk (the user's decision): an agent
+  that edits a v2 to v6 file upgrades it to v7 in the same edit, with the
+  tags that fit, if any (and, for v2–v5, `createdAt` set to the v6
+  constant; for v2–v4, its real type; for v2/v3, the v4 fields too), and
+  v1 files stay v1. The first v7 file was UMc5Z47vJhBxKJ9Cm3lA3, the task
+  that added it, with no tags.
 - **Scan task frontmatter first:** for an overview of the tasks, agents
   print every task's frontmatter (the command is in the `task-files` skill)
   and read a task's body only when they need its details. The dashboard
@@ -266,10 +280,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   time zone, "Created …" / "Updated …" on hover; both drawn by one
   `TaskTime` component in `cardSubtitle.tsx`; migrated pre-v6 tasks all
   show the `GITTASKER_FIRST_COMMIT_AT` time, Nov 20, 2025), PR (`#16`,
-  plain text: the card is a button),
-  Areas (a chip per area, in the task's order, wrapping on a narrow card)
-  and Worktree (the folder name, the full path on hover; `end`). The
-  status pill and the area chips share one style, the `Chip` component in
+  plain text: the card is a button), Tags and Areas (a chip per tag or
+  area, in the task's order, wrapping on a narrow card, the whole list on
+  hover; both drawn by one `Chips` component) and Worktree (the folder
+  name, the full path on hover; `end`). The status pill and the tag and
+  area chips share one style, the `Chip` component in
   `cardSubtitle.tsx` (16px tall like the subtitle's line of text, so chips
   never make a card taller; `bg-fill-tertiary`, 11px text); give any new
   chip-like item that component, not a style of its own. Status and Type use their `BOARD_FIELDS` entries'
@@ -277,14 +292,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   tested) gives the chosen items the task has a value for, in
   `SUBTITLE_ITEMS` order, split by place; with none, the card shows just
   its title, no empty line. Start (`DEFAULT_SUBTITLE`): Type, Id and
-  Worktree, the subtitle from before it could be chosen. The choice is a
+  Worktree, the subtitle from before it could be chosen (Tags off). The choice is a
   `useState` in `Root` passed down through `CardSubtitleContext`
   (`useCardSubtitle()`, in `web/src/boardLayout.ts`), never stored, like
   the layout. **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
-  Type; Sections: Status | Day | Type | None; start: status columns with
-  day sections). Each field is defined **once**, in
+  Type | Tag; Sections: Status | Day | Type | Tag | None; start: status
+  columns with day sections). Each field is defined **once**, in
   `BOARD_FIELDS` (`web/src/boardFields.ts`): its name, `groupsOf(task)`
   (the groups a task falls in; a list, so a field with several values per
   task fits; never empty, or the task isn't on the board, so a task with
@@ -337,6 +352,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   `BookmarkFill` (a ribbon banner with a swallowtail notch, the user's
   design), red; Fix `LadybugFill`, orange; Chore `WrenchFill`, gray. It
   was added as one `BOARD_FIELDS` entry; nothing else names a type.
+  **Tag** (open-ended: only the tags in use, alphabetical, then "No tag"):
+  a task with several tags is in each tag's column or section, one with
+  none in "No tag" (its group is `NO_TAG`, which has a space, so it can't
+  be a real tag). The label is the tag as written; no mark. Also one
+  `BOARD_FIELDS` entry, so tag filters came with it.
   **Task dialog**
   (`web/src/components/TaskDialog.tsx`): every task card (both layouts) is
   one button that opens the task's details in a native modal `<dialog>`
@@ -349,7 +369,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   styled by the `.markdown` block in `index.css`); the narrow
   one has status, type (plain text), id, worktree, file path, created
   and updated times (`createdAt`, `updatedAt`; migrated tasks show the
-  v6 constant as created), areas, related tasks (a click shows that task in the same dialog; an id not on the
+  v6 constant as created), tags and areas (chips), related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`; a link
   to `<githubUrl>/pull/<pr>` when the project's `githubUrl` isn't `null`,
   opened with `window.native.openExternal` like the body's links, otherwise

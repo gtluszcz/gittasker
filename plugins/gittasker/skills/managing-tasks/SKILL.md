@@ -1,6 +1,6 @@
 ---
 name: managing-tasks
-description: How to manage a project's gittasker tasks for the user — turning requests into tasks, writing definitions, the backlog, follow-ups, changing finished work and cancelling. Use when the user asks for work, plans work, or asks about the state of the tasks, in a project that keeps tasks in tasks/.
+description: How to manage a project's gittasker tasks for the user — turning requests into tasks, writing definitions, choosing tags, the backlog, follow-ups, changing finished work and cancelling. Use when the user asks for work, plans work, or asks about the state of the tasks, in a project that keeps tasks in tasks/.
 ---
 
 # Managing tasks
@@ -41,8 +41,44 @@ task's body only when you need its details. Don't guess what exists.
   repo. A request that mixes kinds is usually several tasks; if it stays
   one, pick the kind of its main change. A `fix` task's title starts with
   "Fix" (`task-files`).
+- **The tags:** those in use that fit the task, and new ones only with
+  the user's approval (below, "Choosing tags").
 - **Check it with the user** when you've made choices they may want to
   change: list them briefly after writing the task.
+
+## Choosing tags
+
+A tag (`task-files`) names a lasting part of the product that a task is
+about, as the user sees it: `statistics`, `filters`, `card-subtitle`. It's
+not the kind of work (that's `type`), nor where the code is (`areas`), nor
+one feature or one piece of work: a tag never ends, so work on the same
+part of the product months later gets the same tag, and the board can show
+all of it together.
+
+**The tags in use are the vocabulary.** There's no other list of tags to
+keep in sync. Before choosing tags, print every tag in use, with how many
+tasks have it, from the frontmatter only (bodies can quote a `tags` line):
+
+```bash
+fm() { awk 'NR==1{next} /^---/{exit} {print}' "$1"; }
+for f in tasks/*.md; do fm "$f" | sed -n 's/^tags: *\[\(.*\)\] *$/\1/p' | tr ',' '\n'; done | tr -d ' ' | grep . | sort | uniq -c
+```
+
+It prints one line per tag, alphabetically, e.g. `   3 statistics`; no
+output means no task has tags yet. The tasks with one tag are a query in
+`task-files` ("Example queries").
+
+- **Give a task the tags in use that fit it**, usually one or two. A task
+  may have none, when no part of the product fits.
+- **A new tag needs the user's approval.** When no tag in use fits and the
+  task is about a part of the product that will see more work, propose a
+  new tag to the user: its name and why the tags in use don't fit. Use it
+  only once they approve it; until then, leave it out. Prefer a tag in use
+  over a near-duplicate (`stats` when `statistics` exists), and name a new
+  one after the part of the product, in the form `task-files` gives
+  (lowercase, words joined by hyphens).
+- **Only tasks you create or edit anyway get tags** (`task-files`, "Older
+  versions"). Don't edit task files just to tag them unless the user asks.
 
 ## The definition
 

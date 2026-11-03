@@ -30,9 +30,9 @@ Read the `task-files` skill first: it has the format, and the rules for
   match the code, follow the behaviour it asks for, not the steps, and
   note the mismatch in the report.
 - **Keep the status current**: set `status: in_progress` when you start and
-  `status: finished` when the work is done. If your task is version 2, 3, 4 or 5,
-  upgrade it to version 6 in that first edit (`task-files`). A version 1
-  task has no status; leave its frontmatter alone.
+  `status: finished` when the work is done. If your task is version 2 to
+  6, upgrade it to version 7 in that first edit (`task-files`). A version
+  1 task has no status; leave its frontmatter alone.
 - **Any work on a task means `in_progress`**, also on a task that's
   already `finished`. When you go back to fix something in its work
   (review feedback, a failing check, a mistake you found), first set
@@ -46,7 +46,9 @@ Read the `task-files` skill first: it has the format, and the rules for
   up if you stop.
 - **Keep the frontmatter accurate**: rewrite `summary` when the work changes
   direction, and when you finish, so it says what came out of the task.
-  Check `type`, `areas` and `related` too. When you open a PR, add its number as
+  Check `type`, `tags`, `areas` and `related` too. A tag that isn't in use
+  yet needs the user's approval (`managing-tasks`, "Choosing tags"): ask
+  your manager for it, and leave it out until it's approved. When you open a PR, add its number as
   `pr` and commit (and push) that too.
 - **Set `updatedAt` on every edit** of the file, report updates included.
 - **Continuing a relay:** if you took over from a previous agent, the report
