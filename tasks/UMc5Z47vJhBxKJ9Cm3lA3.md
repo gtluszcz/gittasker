@@ -2,8 +2,8 @@
 title: Add tags to task files in format version 7
 version: 6
 type: feature
-status: backlog
-updatedAt: 2026-11-03T09:15:20.087Z
+status: in_progress
+updatedAt: 2026-11-03T09:19:00.625Z
 createdAt: 2026-11-03T09:15:20.087Z
 summary: >-
   Task file format version 7 adds an optional tags list, naming the parts of
