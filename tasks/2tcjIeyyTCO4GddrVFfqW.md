@@ -2,16 +2,20 @@
 title: Copy a task's full id to the clipboard by clicking it
 version: 7
 type: feature
-status: in_progress
-updatedAt: 2026-11-03T12:50:55.979Z
+status: finished
+updatedAt: 2026-11-03T12:51:38.728Z
 createdAt: 2026-11-03T12:40:52.873Z
 summary: >-
-  Clicking a task's id, on a card's subtitle or in the task dialog, copies
-  the task's full id to the clipboard, with a short confirmation. Copying
-  goes through window.native, each host (Electron, browser) implementing it
-  its own way.
+  A click on a task's id (the card's Id subtitle item, the dialog's Id row)
+  copies the full id via the new window.native.copyToClipboard (Electron:
+  main-process clipboard over IPC; browser: navigator.clipboard, secure
+  context only), showing a brief "Copied" or "Couldn't copy" over the id
+  and in a live region. Cards are no longer one button: the title is the
+  card's button and a click elsewhere on the card opens the dialog too
+  (redundant click pattern), so the id can be a button of its own.
 areas: [web, app]
 related: [W0sOFkLWlZpslcEl8bIyU, gsbfYLD1DJR5P7phH96Vs]
+pr: 39
 ---
 
 ## Definition
@@ -85,7 +89,7 @@ message or another task, without selecting text by hand.
 
 ### Summary
 
-Done, PR pending: a click on a task's id, on a card's subtitle or in the
+Done, in PR #39: a click on a task's id, on a card's subtitle or in the
 task dialog's Id row, copies the full id through a new
 `window.native.copyToClipboard`, with a brief "✓ Copied" (or a red
 "Couldn't copy") over the id. Cards are no longer one button: the title
