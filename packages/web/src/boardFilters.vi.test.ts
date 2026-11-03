@@ -32,7 +32,7 @@ function task(
     worktreePath: '/repo',
     content: {
       title,
-      version: 6,
+      version: 7,
       status,
       updatedAt,
       summary: '',
@@ -41,6 +41,8 @@ function task(
       pr: null,
       type: 'feature',
       createdAt: '2025-11-20T09:19:47.000Z',
+      // Its groups of the made-up `tags` field are its real tags too
+      tags: title.split('/').slice(2),
       description: '',
     },
   }
@@ -278,8 +280,8 @@ describe('describeCondition', () => {
 // filter keeps exactly the tasks in that group, grouped under it alone
 describe('every field', () => {
   const realTasks = [
-    task('r1', 'a/1', 'to_do', '2026-11-02T10:00:00.000Z'),
-    task('r2', 'b/2', 'finished', '2026-11-01T08:00:00.000Z'),
+    task('r1', 'a/1/x/y', 'to_do', '2026-11-02T10:00:00.000Z'),
+    task('r2', 'b/2/y', 'finished', '2026-11-01T08:00:00.000Z'),
     task('r3', 'c/3', 'in_progress', '2026-10-31T23:30:00.000Z'),
   ]
   const cases = [

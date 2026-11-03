@@ -13,11 +13,12 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 function task(fields: Partial<TaskContentDto> = {}): ParsedProjectTask {
   const content: TaskContentDto = {
     title: 'A task',
-    version: 6,
+    version: 7,
     type: 'fix',
     status: 'in_progress',
     updatedAt: '2026-10-25T09:59:31.862Z',
     createdAt: '2026-10-24T16:03:51.408Z',
+    tags: [],
     summary: '',
     areas: [],
     related: [],
@@ -45,12 +46,14 @@ describe('SUBTITLE_ITEMS', () => {
       'created',
       'updated',
       'pr',
+      'tags',
       'areas',
       'worktree',
     ])
   })
 
   it('starts with the subtitle cards had before it could be chosen', () => {
+    // Tags are off to start with
     expect(DEFAULT_SUBTITLE).toEqual(['type', 'id', 'worktree'])
   })
 })
@@ -67,16 +70,20 @@ describe('cardSubtitle', () => {
   })
 
   it("shows every item a task has a value for, in the items' order", () => {
-    const shown = cardSubtitle(task({ pr: 16, areas: ['web', 'server'] }), [
-      'worktree',
-      'areas',
-      'pr',
-      'updated',
-      'created',
-      'status',
-      'id',
-      'type',
-    ])
+    const shown = cardSubtitle(
+      task({ pr: 16, tags: ['statistics', 'board'], areas: ['web', 'server'] }),
+      [
+        'worktree',
+        'areas',
+        'tags',
+        'pr',
+        'updated',
+        'created',
+        'status',
+        'id',
+        'type',
+      ]
+    )
     expect(shown).toEqual({
       start: [
         { id: 'type', value: 'fix' },
@@ -85,6 +92,7 @@ describe('cardSubtitle', () => {
         { id: 'created', value: '2026-10-24T16:03:51.408Z' },
         { id: 'updated', value: '2026-10-25T09:59:31.862Z' },
         { id: 'pr', value: 16 },
+        { id: 'tags', value: ['statistics', 'board'] },
         { id: 'areas', value: ['web', 'server'] },
       ],
       end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
@@ -92,12 +100,12 @@ describe('cardSubtitle', () => {
   })
 
   it('leaves out the items a task has no value for', () => {
-    expect(cardSubtitle(task(), ['status', 'pr', 'areas', 'worktree'])).toEqual(
-      {
-        start: [{ id: 'status', value: 'in_progress' }],
-        end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
-      }
-    )
+    expect(
+      cardSubtitle(task(), ['status', 'pr', 'tags', 'areas', 'worktree'])
+    ).toEqual({
+      start: [{ id: 'status', value: 'in_progress' }],
+      end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
+    })
   })
 
   it('has no end when the worktree is off', () => {
@@ -119,6 +127,6 @@ describe('cardSubtitle', () => {
   })
 
   it('is nothing when no chosen item has a value', () => {
-    expect(cardSubtitle(task(), ['pr', 'areas'])).toBeUndefined()
+    expect(cardSubtitle(task(), ['pr', 'tags', 'areas'])).toBeUndefined()
   })
 })

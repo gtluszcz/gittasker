@@ -42,6 +42,29 @@ export const BOARD_FIELDS = {
     label: (type) => typeLabel[type],
     mark: (type) => ({ kind: 'icon', ...typeIcon[type] }),
   }),
+  tag: defineField({
+    name: 'Tag',
+    // A task with several tags is in each of their groups; one with none
+    // in a group of its own
+    groupsOf: (task) =>
+      task.content.tags.length > 0 ? task.content.tags : [NO_TAG],
+    // Only the tags in use: alphabetical, "No tag" last
+    compare: compareTags,
+    label: (tag) => (tag === NO_TAG ? 'No tag' : tag),
+  }),
+}
+
+// The Tag field's group for tasks with no tags. It has a space, so it can
+// never be a tag (lowercase letters, digits and hyphens).
+export const NO_TAG = 'no tag'
+
+// Tags in text order (they're plain lowercase ASCII, so that's
+// alphabetical in every locale), `NO_TAG` after all of them
+function compareTags(a: string, b: string): number {
+  if (a === b) return 0
+  if (a === NO_TAG) return 1
+  if (b === NO_TAG) return -1
+  return a < b ? -1 : 1
 }
 
 export type BoardFieldId = keyof typeof BOARD_FIELDS
