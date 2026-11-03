@@ -2,8 +2,8 @@
 title: Add tags to task files in format version 7
 version: 7
 type: feature
-status: finished
-updatedAt: 2026-11-03T09:30:00.219Z
+status: in_progress
+updatedAt: 2026-11-03T09:47:05.019Z
 createdAt: 2026-11-03T09:15:20.087Z
 summary: >-
   Format version 7 adds an optional tags list (lowercase letters, digits,
