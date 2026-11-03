@@ -2,8 +2,8 @@
 title: Fix filter chips' values looking squashed together
 version: 6
 type: fix
-status: backlog
-updatedAt: 2026-11-02T21:25:09.853Z
+status: in_progress
+updatedAt: 2026-11-03T08:29:09.121Z
 createdAt: 2026-11-02T21:25:09.853Z
 summary: >-
   A filter chip's values run into each other ("Status: ● Backlog, ● To do,
