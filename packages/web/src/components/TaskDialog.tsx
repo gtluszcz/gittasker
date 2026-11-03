@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { MouseEvent, ReactNode, RefObject } from 'react'
 import { formatTime } from '@monorepo/web/src/boardFields'
+import { CopyId } from '@monorepo/web/src/components/CopyId'
 import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
 import { Markdown } from '@monorepo/web/src/components/Markdown'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
@@ -167,9 +168,9 @@ function TaskFields({
       </Field>
       <Field label="Type">{typeLabel[content.type]}</Field>
       <Field label="Id">
-        <span className="block font-mono text-[13px] break-all select-all">
-          {task.task.id}
-        </span>
+        <CopyId id={task.task.id} title="Click to copy" className="text-[13px]">
+          <span className="font-mono break-all">{task.task.id}</span>
+        </CopyId>
       </Field>
       <Field label="Worktree">
         <span title={task.worktreePath}>{folderName(task.worktreePath)}</span>

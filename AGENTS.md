@@ -277,13 +277,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   `SUBTITLE_ITEMS`** (shown in task W0sOFkLWlZpslcEl8bIyU's report with a
   temporary item). The items, in the card's order: Type (the type's icon,
   its name on hover), Id (first 8 characters, monospace, the full id on
-  hover), Status (a pill: the dot, centred on the name), Created and
+  hover; a click copies the full id, below, Copying ids), Status (a pill: the dot, centred on the name), Created and
   Updated (`createdAt` and `updatedAt`: the date and the time of day as
   `formatTime` writes them, hours and minutes in the viewer's locale and
   time zone, "Created …" / "Updated …" on hover; both drawn by one
   `TaskTime` component in `cardSubtitle.tsx`; migrated pre-v6 tasks all
   show the `GITTASKER_FIRST_COMMIT_AT` time, Nov 20, 2025), PR (`#16`,
-  plain text: the card is a button), Tags and Areas (a chip per tag or
+  plain text: a click opens the dialog, which has the link), Tags and Areas (a chip per tag or
   area, in the task's order, wrapping on a narrow card, the whole list on
   hover; both drawn by one `Chips` component) and Worktree (the folder
   name, the full path on hover; `end`). The status pill and the tag and
@@ -361,16 +361,34 @@ filesystem ──▶ server ──(websocket)──▶ web
   be a real tag). The label is the tag as written; no mark. Also one
   `BOARD_FIELDS` entry, so tag filters came with it.
   **Task dialog**
-  (`web/src/components/TaskDialog.tsx`): every task card (both layouts) is
-  one button that opens the task's details in a native modal `<dialog>`
-  (`showModal()`) over almost the whole window; broken-file cards open
-  nothing. The wide column has the title, the `summary` (left out when
+  (`web/src/components/TaskDialog.tsx`): a click on a task card (both layouts)
+  opens the task's details in a native modal `<dialog>` (`showModal()`)
+  over almost the whole window; broken-file cards open nothing. **A card
+  isn't one button** (its subtitle has buttons of its own, and a button
+  can't hold buttons): the title is the card's button (`data-task-card`;
+  keyboard and screen readers open the task with it, and it draws the
+  card's focus ring around the whole card with an `after:` overlay that
+  lets clicks through), and a click anywhere else on the card (the `li`)
+  opens it too, except on another button (the "redundant click" card
+  pattern). The card's hover and pressed tints are left off while the
+  pointer is on one of those buttons. Put any new control on a card in the
+  subtitle as a `<button>` (or a link), never a click handler on a plain
+  element, and stop its click from reaching the card if it's inside
+  something that doesn't check. **Copying ids** (`CopyId` in
+  `web/src/components/CopyId.tsx`): the card's Id item and the dialog's
+  id are buttons that copy the task's full id through
+  `window.native.copyToClipboard` (without opening the dialog, or
+  closing it); for 1.5 seconds "✓ Copied" (or a red "Couldn't copy") is
+  shown over the id, in a rounded highlight like the hover one, and a
+  live region tells screen readers. The timing is `createCopyFeedback`
+  (`web/src/copyFeedback.ts`, tested): a new click restarts it, only the
+  latest copy's outcome is shown. The wide column has the title, the `summary` (left out when
   empty) and the body as Markdown (`web/src/components/Markdown.tsx`:
   `react-markdown` + `remark-gfm`, raw HTML not rendered, web links open
   outside the app and, in Electron, repo-relative links open the file from
   the task's worktree (`root={task.worktreePath}`; see `window.native`),
   styled by the `.markdown` block in `index.css`); the narrow
-  one has status, type (plain text), id, worktree, file path, created
+  one has status, type (plain text), id (a click copies it), worktree, file path, created
   and updated times (`createdAt`, `updatedAt`; migrated tasks show the
   v6 constant as created), tags and areas (chips), related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`; a link
@@ -542,12 +560,18 @@ filesystem ──▶ server ──(websocket)──▶ web
   a safety net, every Electron window's
   `setWindowOpenHandler` denies new app windows and passes
   `http:`/`https:` URLs to the system browser, so a stray
-  `target="_blank"` or `window.open` never opens an app window. To add a
+  `target="_blank"` or `window.open` never opens an app window. And
+  `copyToClipboard(text)` (plain text; the task ids, above): Electron
+  writes it from the main process (`clipboard.writeText` over IPC; a
+  sandboxed preload has no `clipboard`, and the handler rejects anything
+  but a string), the browser with `navigator.clipboard.writeText`, which
+  only exists in a secure context (HTTPS or `localhost`), so elsewhere it
+  rejects. To add a
   function, add it to `Native` and implement it in
   both preloads. Electron-only work goes over IPC: name the channel in
   `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
   the preload and answer with `ipcMain.handle(channel, …)` in `main.ts`, as
-  `pickFolder`, `openExternal` and `openPath` do.
+  `pickFolder`, `openExternal`, `openPath` and `copyToClipboard` do.
 - **`app`**: Electron, a thin wrapper: it starts the server and opens
   windows. The main process forks the server as a **utility process**
   (`utilityProcess.fork` of `dist/server.cjs`, in both `dev` and `start`),

@@ -3,7 +3,7 @@ title: Copy a task's full id to the clipboard by clicking it
 version: 7
 type: feature
 status: in_progress
-updatedAt: 2026-11-03T12:42:42.648Z
+updatedAt: 2026-11-03T12:50:55.979Z
 createdAt: 2026-11-03T12:40:52.873Z
 summary: >-
   Clicking a task's id, on a card's subtitle or in the task dialog, copies
@@ -85,4 +85,92 @@ message or another task, without selecting text by hand.
 
 ### Summary
 
-Started: reading the card, the task dialog and `window.native`.
+Done, PR pending: a click on a task's id, on a card's subtitle or in the
+task dialog's Id row, copies the full id through a new
+`window.native.copyToClipboard`, with a brief "✓ Copied" (or a red
+"Couldn't copy") over the id. Cards are no longer one button: the title
+is the card's button and a click elsewhere on the card opens it too.
+
+### What was done
+
+- `window.native.copyToClipboard(text)`, in both hosts. Electron: the
+  preload invokes a new IPC channel and the main process writes the text
+  with Electron's `clipboard.writeText` (async in Electron 45), rejecting
+  anything but a string. Browser: `navigator.clipboard.writeText`,
+  rejecting with a clear error outside a secure context (plain HTTP from
+  another host), where the Clipboard API doesn't exist.
+- A shared copy-id button for the card's Id item and the dialog's Id row.
+  It shows the id (8 characters on cards, the full id in the dialog) and
+  copies the full id; for 1.5 s it shows "✓ Copied" or a red
+  "Couldn't copy" over the id, in the same text size, keeping the id's
+  width; a live region tells screen readers. On hover it gets a rounded,
+  chip-like highlight with room around the id (negative margins, so
+  nothing moves and cards don't get taller), a pointer cursor and a focus
+  ring of its own. Hover text: on cards the full id and "Click to copy the
+  full id", in the dialog "Click to copy". A failure is also logged to
+  the console.
+- The feedback timing is a small tested controller (copied/failed, back
+  to idle after the delay; a new click restarts it and only the latest
+  copy's outcome shows; nothing after unmount).
+- The card's new structure (see Decisions).
+- `AGENTS.md`: the new `window.native` function, the card's structure,
+  copying ids in the Card subtitle and Task dialog descriptions.
+
+### How it was checked
+
+- `yarn lint` and `yarn test --force` pass (5 new tests).
+- Browser build, standalone server on port 3190 with a temporary data
+  folder, headless Chromium (Playwright from a scratch folder, not a
+  project dependency), light and dark: clicking the card's id puts
+  `2tcjIeyyTCO4GddrVFfqW` on the clipboard (read back with
+  `navigator.clipboard.readText()`) and opens no dialog; the live region
+  says "Copied", then clears after 1.5 s; a click on the card's corner
+  and on the title open the dialog; in the dialog a click on the id copies
+  it and the dialog stays open; Escape closes it and the focus goes back
+  to the card's title. Keyboard: Tab from the card's title reaches the
+  id, Enter copies (no dialog), Shift+Tab and Enter on the title opens
+  the dialog. A host copy that rejects shows "Couldn't copy".
+- Electron (`app` built, run with `SERVER_PORT=3191`, a temporary
+  `--user-data-dir` and remote debugging on 3192, driven over CDP; not
+  `app dev`, whose Vite port 5174 was off limits): `window.native.target`
+  is `electron`; the card's id and the dialog's id both put the full id
+  on the system clipboard (read with `pbpaste`, the user's clipboard
+  restored afterwards), the card opened no dialog and the dialog stayed
+  open; `copyToClipboard(42)` is rejected by the main process.
+- Screenshots (local, not committed): the confirmation on a card and in
+  the dialog, in both themes and in Electron, the failure, the hover
+  highlight and both focus rings. The Electron ones were taken before the
+  highlight got its padding.
+
+### Decisions
+
+- **Card structure** (the user asked for one): the card is an `li`
+  holding the title as a real `<button>` (the card's keyboard and
+  screen-reader control, named by the title, focused again when the
+  dialog closes) and the subtitle, whose id is a sibling `<button>`. A
+  click anywhere else on the card (padding, subtitle text, the worktree)
+  opens the dialog through a click handler on the `li` that ignores
+  clicks on buttons: the "redundant click" card pattern (Heydon
+  Pickering, Inclusive Components, "Cards"). Mouse users get the same
+  whole-card target as before; keyboard users Tab to the title (Enter
+  opens) and then to the id (Enter copies). The title button draws the
+  focus ring around the whole card with an inset overlay that lets clicks
+  through, so it looks as before. Rejected: a stretched invisible overlay
+  button over the card, because it would swallow the subtitle's hover
+  texts (type, worktree, chips); a `div role="button"` card with nested
+  buttons, which is also invalid nesting for assistive tech.
+- The card's hover and pressed tints are left off while the pointer is on
+  the id button, which has its own highlight, so pressing the id doesn't
+  look like pressing the card. The card text is `select-none`, as the
+  old button's text effectively was.
+- Electron copies in the main process, not the preload: Electron's
+  `clipboard` module isn't available to a sandboxed preload. The browser
+  uses no `execCommand('copy')` fallback (deprecated); outside a secure
+  context the copy fails visibly instead.
+- The id's highlight (hover, pressed, feedback) is rounded like the
+  chips and has padding around the text, after the user said the id
+  didn't fit the first, tighter highlight. It stays a highlight, not a
+  chip at rest, so cards look as before until hovered.
+- The feedback text is in the subtitle's or dialog's font (not
+  monospace), with a check mark for success and the system red for a
+  failure; 1.5 s.

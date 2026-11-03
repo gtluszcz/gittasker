@@ -19,6 +19,11 @@ export type Native = {
   // worktree of a stored project, never a folder, app or script, and
   // rejects anything else
   openPath: ((path: string) => Promise<void>) | null
+  // Puts `text` on the system clipboard (plain text). Resolves once it's
+  // there, rejects if it couldn't be copied. Electron writes it from the
+  // main process, the browser build with the Clipboard API (which needs a
+  // secure context, e.g. `localhost`, and a click to copy from)
+  copyToClipboard: (text: string) => Promise<void>
 }
 
 declare global {
