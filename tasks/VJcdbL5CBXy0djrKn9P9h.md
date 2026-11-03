@@ -1,9 +1,10 @@
 ---
 title: Fix yarn test replaying cached passes after changes in other packages
-version: 5
+version: 6
 type: fix
-status: backlog
-updatedAt: 2026-11-02T20:04:17.479Z
+status: in_progress
+updatedAt: 2026-11-03T08:30:10.067Z
+createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
   Turbo's test cache for a package only looks at that package's own files,
   so after a change in server or filesystem, yarn test can replay an old
