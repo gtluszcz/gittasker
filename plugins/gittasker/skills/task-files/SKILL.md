@@ -30,7 +30,8 @@ what each task is, what kind of work it is, where it stands, when it was
 created and last edited, what came out of it, which areas it touched,
 which parts of the product it's about (its tags), which tasks it's
 connected to and its PR. **When you need an overview of the tasks** (what
-exists, what's open, what touched an area, what a task led to), print every task's frontmatter and work from that:
+exists, what's open, what touched an area, what a task led to), print
+every task's frontmatter and work from that:
 
 ```bash
 for f in tasks/*.md; do echo "# ${f#tasks/}"; awk 'NR==1{next} /^---/{exit} {print}' "$f"; done
@@ -209,16 +210,18 @@ What the task achieves and why.
   packages or top-level folders the task changes. `repo` is for work outside
   them (agent skills, root config, CI, GitHub); keeping the docs up to date
   alone doesn't count as `repo`.
-- `tags`: optional (version 7); the lasting parts of the product the task
-  is about, as a list, e.g. `tags: [statistics, card-subtitle]`. Each tag
-  is lowercase letters and digits, words joined by single hyphens; any
-  other tag (capitals, spaces, underscores, a number on its own) makes the
-  file unreadable on the dashboard. A tag is listed once. Unlike `areas`
-  (where the code is) and `type` (what kind of work), a tag says what the
-  task is about for the user, and it never ends: later work on the same
-  part of the product gets the same tag. A task may have none. Which tags
-  to give a task, and how new tags come about, is in `managing-tasks`
-  ("Choosing tags"). Tasks from older versions have none.
+- `tags`: optional (version 7); recurring themes the task belongs to (a
+  product area, a feature domain), as a list, e.g.
+  `tags: [statistics, card-subtitle]`. Each tag is lowercase letters and
+  digits, words joined by single hyphens; any other tag (capitals,
+  spaces, underscores, a number on its own) makes the file unreadable on
+  the dashboard. A tag is listed once. Unlike `areas` (where the code is)
+  and `type` (what kind of work), a tag says what the task is about for
+  the user, and it never ends: later work on the same theme gets the same
+  tag. Tags are used sparingly: only for themes several tasks share, never
+  for a one-off topic, and many tasks have none. Which tags to give a
+  task, and how new tags come about, is in `managing-tasks` ("Choosing
+  tags"). Tasks from older versions have none.
 - `related`: optional (version 4); ids of connected tasks, as a list: the
   task this one follows up on, replaces or is replaced by, or depends on.
   The summary or the definition says how they're connected. List only
@@ -269,7 +272,7 @@ file (summary, definition and report):
 ## Older versions
 
 **Upgrade a version 2, 3, 4, 5 or 6 task to version 7 when you edit it.**
-In the same edit, set `version: 7` and give it `tags` if any fit
+In the same edit, set `version: 7` and give it `tags` if any clearly fit
 (`managing-tasks`, "Choosing tags"; leave `tags` out if none do). A file
 older than version 6 also gets everything the later versions added:
 

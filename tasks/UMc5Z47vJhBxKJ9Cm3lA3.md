@@ -2,8 +2,8 @@
 title: Add tags to task files in format version 7
 version: 7
 type: feature
-status: in_progress
-updatedAt: 2026-11-03T09:47:05.019Z
+status: finished
+updatedAt: 2026-11-03T09:47:52.680Z
 createdAt: 2026-11-03T09:15:20.087Z
 summary: >-
   Format version 7 adds an optional tags list (lowercase letters, digits,
@@ -11,8 +11,9 @@ summary: >-
   one is dropped; older versions have none). The board has a Tag field
   (alphabetical, then No tag) for columns, sections and filters, cards can
   show a Tags subtitle item (off by default) and the dialog a Tags row.
-  managing-tasks has the command listing every tag in use with counts, and
-  new tags need the user's approval.
+  managing-tasks has the command listing every tag in use with counts;
+  tags are added with caution, only for recurring themes (product areas,
+  feature domains), and new tags need the user's approval.
 areas: [filesystem, server, web, repo]
 related: [qiefWEAOkVmyHw32jtUpy, U960ZmVbpr4Od7RTmpbqh, W0sOFkLWlZpslcEl8bIyU]
 pr: 38
@@ -127,8 +128,9 @@ Task files have format version 7 with an optional `tags` list. The board
 groups and filters by tag (a "Tag" field), cards can show tags in their
 subtitle, and the task dialog has a Tags row. The skills describe version
 7 and how to choose tags, and `managing-tasks` has a command printing
-every tag in use with its count. This file is the first version 7 file,
-with no tags. Finished, in PR #38.
+every tag in use with its count; after the user's review, they say tags
+are added with caution, only for recurring themes. This file is the
+first version 7 file, with no tags. Finished, in PR #38.
 
 ### What was done
 
@@ -191,6 +193,26 @@ with no tags. Finished, in PR #38.
   columns; this task's dialog with its Tags row; and a file with a
   malformed tag as an error card ("Invalid tags: "Card_Subtitle" …").
 - Checks: `yarn lint` and `yarn test --force` pass.
+
+### Review round 1
+
+- **User's decision** (PR #38): "tags should be added with caution and
+  mainly for recurring themes among tasks, product area, feature domain
+  etc."
+- `managing-tasks`, "Choosing tags": a tag is a recurring theme among the
+  tasks (a product area, a feature domain) that several tasks share or
+  will share, never a one-off topic; a new "Add tags with caution" rule
+  (tag only when a task clearly belongs to such a theme; when in doubt, no
+  tag; many tasks have none); a new tag is the exception, proposed only
+  for a theme that clearly recurs (several tasks already share it, or more
+  work is plainly coming), naming the tasks it would gather. The approval
+  rule and preferring tags in use stay.
+- `task-files`: the `tags` field says the same briefly (recurring themes,
+  used sparingly, many tasks have none), the upgrade rule gives a task
+  tags only if any clearly fit, and the "Scanning tasks" paragraph is
+  rewrapped to 80 columns.
+- `AGENTS.md`: this repo's conventions record the user's decision.
+- `claude plugin validate .` and `yarn lint` pass.
 
 ### Decisions
 

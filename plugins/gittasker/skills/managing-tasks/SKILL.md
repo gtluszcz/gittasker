@@ -48,12 +48,18 @@ task's body only when you need its details. Don't guess what exists.
 
 ## Choosing tags
 
-A tag (`task-files`) names a lasting part of the product that a task is
-about, as the user sees it: `statistics`, `filters`, `card-subtitle`. It's
-not the kind of work (that's `type`), nor where the code is (`areas`), nor
-one feature or one piece of work: a tag never ends, so work on the same
-part of the product months later gets the same tag, and the board can show
+A tag (`task-files`) names a recurring theme among the tasks, as the user
+sees it: a product area or a feature domain (`statistics`, `filters`,
+`card-subtitle`) that several tasks share or will share. It's not the
+kind of work (that's `type`), nor where the code is (`areas`), nor one
+feature, one piece of work or a one-off topic: a tag never ends, so work
+on the same theme months later gets the same tag, and the board can show
 all of it together.
+
+**Add tags with caution.** Tags are only useful while there are few of
+them and each one gathers a real group of tasks. Tag a task only when it
+clearly belongs to such a theme; **when in doubt, no tag**. Many tasks
+have none.
 
 **The tags in use are the vocabulary.** There's no other list of tags to
 keep in sync. Before choosing tags, print every tag in use, with how many
@@ -68,15 +74,16 @@ It prints one line per tag, alphabetically, e.g. `   3 statistics`; no
 output means no task has tags yet. The tasks with one tag are a query in
 `task-files` ("Example queries").
 
-- **Give a task the tags in use that fit it**, usually one or two. A task
-  may have none, when no part of the product fits.
-- **A new tag needs the user's approval.** When no tag in use fits and the
-  task is about a part of the product that will see more work, propose a
-  new tag to the user: its name and why the tags in use don't fit. Use it
-  only once they approve it; until then, leave it out. Prefer a tag in use
-  over a near-duplicate (`stats` when `statistics` exists), and name a new
-  one after the part of the product, in the form `task-files` gives
-  (lowercase, words joined by hyphens).
+- **Give a task the tags in use that clearly fit it**, rarely more than
+  one or two. No tag is the answer when none clearly fits.
+- **A new tag is the exception, and needs the user's approval.** Propose
+  one only for a theme that clearly recurs: several tasks already share
+  it, or more work on it is plainly coming. Never for a topic only this
+  task has. Tell the user its name, which tasks it would gather and why
+  the tags in use don't fit; use it only once they approve it, and until
+  then leave it out. Prefer a tag in use over a near-duplicate (`stats`
+  when `statistics` exists), and name a new one after the theme, in the
+  form `task-files` gives (lowercase, words joined by hyphens).
 - **Only tasks you create or edit anyway get tags** (`task-files`, "Older
   versions"). Don't edit task files just to tag them unless the user asks.
 

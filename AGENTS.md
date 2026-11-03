@@ -42,7 +42,10 @@ them):
   outside the packages. **Tags** (v7, below): there's no fixed list; the
   tags in use are the vocabulary (the `managing-tasks` skill has the
   command that lists them with counts), the first ones come with new
-  tasks, and every new tag needs the user's approval. The user decides
+  tasks, and every new tag needs the user's approval. Tags are added with
+  caution, mainly for recurring themes among tasks (a product area, a
+  feature domain), never for one-off topics (the user's review decision
+  on PR #38). The user decides
   which requests become tasks;
   changes they ask the main session to make directly (tooling, docs,
   skills) don't need one. Work on tasks is usually done by worker agents
