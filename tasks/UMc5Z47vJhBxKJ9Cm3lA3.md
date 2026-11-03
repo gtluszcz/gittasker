@@ -1,9 +1,9 @@
 ---
 title: Add tags to task files in format version 7
-version: 6
+version: 7
 type: feature
 status: in_progress
-updatedAt: 2026-11-03T09:19:00.625Z
+updatedAt: 2026-11-03T09:21:14.689Z
 createdAt: 2026-11-03T09:15:20.087Z
 summary: >-
   Task file format version 7 adds an optional tags list, naming the parts of
@@ -115,3 +115,35 @@ including work added long after the first tasks were finished.
 - This task's own file is upgraded to version 7 when the worker edits it
   (the first version 7 file), with no tags unless the user approves some.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+In progress. Format version 7 with `tags` is in the parser, with tests;
+this file is the first version 7 file (no tags). Next: the wire types, the
+board's Tag field, the card subtitle and the dialog, then the skills and
+`AGENTS.md`.
+
+### What was done
+
+- Format version 7 in the filesystem package: an optional `tags` list,
+  each tag lowercase letters and digits with words joined by single
+  hyphens (`card-subtitle`); any other tag (capitals, underscores,
+  spaces, a leading, trailing or double hyphen, a number, an empty text)
+  or a `tags` that isn't a list makes the file unreadable
+  (`Invalid tags: …`). A missing or empty `tags` is no tags. Versions 1 to
+  6 migrate with no tags; `tags` in a version 6 file is ignored.
+
+### Decisions
+
+- A repeated tag is dropped (keeping the first), not rejected: it's
+  harmless, and an unreadable copy of a task wins over every other copy
+  on the dashboard, so rejecting would hide the task behind an error card
+  for a typo that changes nothing.
+- Hyphens only between letters or digits (no `-board`, `board-` or
+  `card--subtitle`), so a tag still can't be spelled two ways.
+- Tags aren't trimmed: a quoted tag with spaces is malformed, not fixed.
+  Tags written as a block list (`- statistics`) or quoted parse too (it's
+  YAML), but the skills ask for the one-line form, which the queries rely
+  on.
