@@ -3,7 +3,7 @@ title: Fix filter chips' values looking squashed together
 version: 6
 type: fix
 status: in_progress
-updatedAt: 2026-11-03T08:29:09.121Z
+updatedAt: 2026-11-03T08:33:32.335Z
 createdAt: 2026-11-02T21:25:09.853Z
 summary: >-
   A filter chip's values run into each other ("Status: ● Backlog, ● To do,
@@ -64,3 +64,55 @@ remove button.
   read as separate values, in light and dark; the report shows
   screenshots of before and after.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+A filter chip's values are now spaced as separate items: each mark sits
+with its label, values with marks (Status, Type) are set apart by a gap
+alone, values without (Day) by a comma and a smaller gap, and the field's
+name and the X have more room. Checked with screenshots in light and dark;
+`yarn lint` and `yarn test --force` pass.
+
+### What was done
+
+- Chip values: a 6px gap between a mark and its label, a 10px gap between
+  values with marks and no comma ("Status: ● Backlog  ● To do  ● In
+  progress"); a value without a mark gets a comma after the previous value
+  and a 6px gap ("Day: 3 Nov 2026, 2 Nov 2026"). A field could mix both;
+  the comma goes before every value without a mark.
+- The gap after the field's name went from 4px to 6px, and the space
+  between the last value and the X from 4px to 8px.
+- The values are inline text again (the mark in a small inline box,
+  centred on the text with `vertical-align: middle`), not one inline flex
+  box per value. Before, a long list dropped its last visible value whole
+  and left a blank stretch before the "…" ("● In progress, …"); now the
+  label is cut mid-word ("● In progress…"). Height, one line, tooltip and
+  accessible name are unchanged.
+- The Filters paragraph of `AGENTS.md` describes the chip's spacing.
+
+### Key findings
+
+- `text-overflow: ellipsis` hides atomic inline boxes (`inline-flex`,
+  `inline-block`) whole, so values laid out as flex boxes can't be cut
+  mid-label; that's why the marks are small inline boxes and the labels
+  plain text.
+
+### Decisions
+
+- No comma between values that have marks: the gap and the marks
+  themselves separate them, and dropping the comma is what removes the
+  "run of text" look. Days keep commas, with a gap smaller than between
+  marked values (a 10px gap after a comma looked too loose).
+- Kept the existing small dot (8px) and 16px type icons; only spacing
+  changed.
+
+### Testing
+
+- Standalone server on port 3170 with a temporary data folder, headless
+  Chrome over the DevTools protocol at 2x: added a Status filter (Backlog,
+  To do, In progress), a Type filter (Feature, Fix) and a Day filter (two
+  days), screenshotted the toolbar in light and dark, then widened Status
+  to all five values and Day to all its days to check the ellipsis, before
+  and after the change. The server and Chrome were stopped afterwards.

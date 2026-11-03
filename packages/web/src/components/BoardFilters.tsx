@@ -351,7 +351,7 @@ function FilterChip({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onEdit}
-        className="flex h-full min-w-0 items-center gap-1 rounded-l-full pr-1 pl-3 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+        className="flex h-full min-w-0 items-center gap-1.5 rounded-l-full pr-2 pl-3 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
       >
         <span className="shrink-0 text-label-secondary">{field.name}:</span>
         <span className="truncate text-label">
@@ -372,7 +372,11 @@ function FilterChip({
 }
 
 // What a filter keeps, on its chip: the groups, each with its mark (the
-// one kind of condition so far; another would get its own text here)
+// one kind of condition so far; another would get its own text here). A
+// gap wider than the one between a mark and its label separates the
+// groups; a group with no mark (e.g. a day) gets a comma and a smaller gap
+// before it instead. Inline text, not a flex row, so a long list is cut
+// mid-label with the ellipsis rather than dropping its last group whole.
 function ConditionText({
   field,
   condition,
@@ -380,13 +384,25 @@ function ConditionText({
   field: BoardField
   condition: FilterCondition
 }) {
-  return condition.groups.map((group, index) => (
-    <span key={group}>
-      {index > 0 && ', '}
-      <span className="inline-flex items-center gap-1 align-middle">
-        <Mark mark={field.mark?.(group)} small />
+  const marks = condition.groups.map((group) => field.mark?.(group))
+  return condition.groups.map((group, index) => {
+    const mark = marks[index]
+    const comma = index + 1 < marks.length && marks[index + 1] === undefined
+    return (
+      <span
+        key={group}
+        className={
+          index === 0 ? undefined : mark === undefined ? 'ml-1.5' : 'ml-2.5'
+        }
+      >
+        {mark !== undefined && (
+          <span className="mr-1.5 inline-flex align-middle">
+            <Mark mark={mark} small />
+          </span>
+        )}
         {field.label(group)}
+        {comma && ','}
       </span>
-    </span>
-  ))
+    )
+  })
 }
