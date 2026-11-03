@@ -1,0 +1,117 @@
+---
+title: Add tags to task files in format version 7
+version: 6
+type: feature
+status: backlog
+updatedAt: 2026-11-03T09:15:20.087Z
+createdAt: 2026-11-03T09:15:20.087Z
+summary: >-
+  Task file format version 7 adds an optional tags list, naming the parts of
+  the product a task belongs to (e.g. statistics), which last across
+  features and years. The board can group and filter by tag, cards and the
+  task dialog show them, and the skills tell agents how to pick tags, with
+  a command listing every tag in use.
+areas: [filesystem, server, web, repo]
+related: [qiefWEAOkVmyHw32jtUpy, U960ZmVbpr4Od7RTmpbqh, W0sOFkLWlZpslcEl8bIyU]
+---
+
+## Definition
+
+### Goal
+
+Group tasks by the part of the product they're about, such as
+"statistics", so all the work on one part shows together on the board,
+including work added long after the first tasks were finished.
+
+### Context
+
+- The user wants to group tasks into features. A parent task (epic) was
+  considered and dropped: once its work is finished, a later task on the
+  same part of the product (a new statistics chart half a year on) has
+  nowhere good to go. A tag is never "done", so later work just gets the
+  same tag.
+- `areas` already lists the packages a task changed; tags are different:
+  what the task is about, for the user, not where the code is.
+- The task file format is versioned (`AGENTS.md`, "Task file format
+  versions"); version 6 added `createdAt` (qiefWEAOkVmyHw32jtUpy), and this
+  follows the same pattern. Only the user decides on a new version; the
+  user has decided this one.
+- The board's grouping fields are each one entry in a list, and every
+  grouping field gets filters for free (U960ZmVbpr4Od7RTmpbqh); a field
+  can put a task in several groups. Card subtitle items are also one entry
+  each (W0sOFkLWlZpslcEl8bIyU).
+
+### User's decisions
+
+- "I want tags in my tasks", to group by them.
+- No list of tags to start with: the first ones come with new tasks, and
+  the user approves each new tag.
+- Existing task files aren't tagged in bulk: a file gets tags when it's
+  created or next edited (as with versions 5 and 6).
+- "The managing-tasks skill should list a command that gets all tags
+  possible and in use right now."
+
+### Behaviour
+
+- **Format version 7** adds `tags`, an optional list, e.g.
+  `tags: [statistics, board]`, written like `areas`. A missing `tags` is an
+  empty list. Each tag is lowercase letters, digits and hyphens
+  (`card-subtitle`), so the same tag can't be spelled two ways; a file
+  with any other tag can't be parsed, like a bad `updatedAt` (my default).
+  Whether a repeated tag is rejected or dropped is the worker's call.
+- **Migration:** files of versions 1 to 6 are read with no tags.
+- **Upgrading files:** an agent that edits a version 2 to 6 file upgrades
+  it to version 7 in the same edit (with what the earlier upgrades already
+  add), giving it tags if any fit. Version 1 files stay version 1. Nothing
+  is upgraded in bulk.
+- **The wire types** carry `tags` for every task.
+- **Which tags exist:** the tags in use across the task files are the
+  vocabulary; there's no separate list in `AGENTS.md` to keep in sync (my
+  reading of "start empty" plus the user's command: one source that can't
+  go stale). The `managing-tasks` skill gives a command printing every tag
+  in use with how many tasks have it, run before choosing tags.
+- **Choosing tags (`managing-tasks`):** a tag names a lasting part of the
+  product the task is about (statistics, filters), not the kind of work
+  (that's `type`) or the package (that's `areas`). A task gets the tags
+  that fit from those in use; a new tag is proposed to the user and used
+  only once they approve it. A task may have no tags.
+- **Board:** a "Tag" grouping field, one entry in the fields list: one
+  group per tag in use, alphabetical, a task with several tags in each of
+  them, tasks without tags in a "No tag" group. Columns, sections and
+  filters by tag come from that entry, as for other fields.
+- **Card subtitle:** a "Tags" item, each tag a chip like the areas, off by
+  default (my default).
+- **Task dialog:** a "Tags" row, shown like the areas, left out when empty
+  (my default).
+
+### Out of scope
+
+- Parent tasks (epics).
+- Tagging the existing task files.
+- Renaming or merging tags across files.
+
+### Docs
+
+- `task-files` skill: version 7, the `tags` field and its form, the new
+  upgrade rule, and a query for the tasks with a given tag.
+- `managing-tasks` skill: the command listing every tag in use (with
+  counts), and the rules for choosing tags and proposing new ones. The
+  skills stay project-neutral. Validate with `claude plugin validate .`.
+- `AGENTS.md`: version 7 in the format versions history and upgrade
+  policy, that this repo has no fixed tag list (new tags need the user's
+  approval), and the Tag field, subtitle item and dialog row.
+
+### Done when
+
+- Version 7 files with valid tags parse, ones with a malformed tag don't,
+  and versions 1 to 6 migrate with no tags; covered by the filesystem
+  package's tests.
+- The board groups and filters by tag, with a task in every tag's group,
+  and the subtitle and the task dialog show tags; the report has
+  screenshots.
+- The command in `managing-tasks` prints every tag in use with its count
+  (shown in the report on a few temporarily tagged files, not committed).
+- The skills and `AGENTS.md` describe version 7, and the plugin validates.
+- This task's own file is upgraded to version 7 when the worker edits it
+  (the first version 7 file), with no tags unless the user approves some.
+- `yarn lint` and `yarn test` pass.
