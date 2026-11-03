@@ -408,8 +408,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   button (it opens a popover: the fields with no filter yet, then the
   picked field's values as checkboxes with their marks, and Add, disabled
   until one is checked; Escape or a press outside cancels), one chip per
-  filter ("Status: ● To do, ● In progress", cut with an ellipsis, the
-  tooltip has it all; a click opens the same values to change them, with
+  filter ("Status: ● To do  ● In progress": values with a mark are set
+  apart by a gap, wider than the one between a mark and its label, those
+  without one, e.g. days, by a comma; inline text, so a long list is cut
+  mid-label with an ellipsis, the tooltip has it all; a click opens the
+  same values to change them, with
   Apply; its `Xmark` removes it) and Reset (only with filters). The chips
   wrap onto more lines. One filter per field; values within a filter are
   OR, filters are AND; a task with several groups matches by any. A
