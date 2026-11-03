@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react'
-import {
-  BOARD_FIELDS,
-  formatDay,
-  formatTime,
-  localDay,
-} from '@monorepo/web/src/boardFields'
+import { BOARD_FIELDS, formatTime } from '@monorepo/web/src/boardFields'
 import { Mark } from '@monorepo/web/src/components/Mark'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
@@ -40,14 +35,27 @@ export function defineSubtitleItem<Value>(
   return item as unknown as SubtitleItem
 }
 
-// A task's time (`createdAt`, `updatedAt`) on a card: the day in the
-// viewer's locale and time zone, as the Day groups write it; on hover,
-// which time it is and the time of day too ("Created Oct 25, 2026, 12:15
-// PM"), since the two look alike
-function TaskTime({ what, iso }: { what: string; iso: string }) {
+// The subtitle's one chip style, shared by every item drawn as a chip or
+// pill (each area, the status): a small rounded pill with a quiet fill. As
+// tall as the subtitle's line of text, so a line of chips makes a card no
+// taller than a line of text does.
+function Chip({ children }: { children: ReactNode }) {
   return (
-    <time dateTime={iso} title={`${what} ${formatTime(iso)}`}>
-      {formatDay(localDay(iso))}
+    <span className="inline-flex h-4 items-center gap-1 rounded-full bg-fill-tertiary px-1.5 text-[11px] leading-none">
+      {children}
+    </span>
+  )
+}
+
+// A task's time (`createdAt`, `updatedAt`) on a card: the date and the
+// time of day, hours and minutes, in the viewer's locale and time zone
+// ("Oct 25, 2026, 12:15 PM" in English). On hover, which time it is
+// ("Created …"), since the two look alike.
+function TaskTime({ what, iso }: { what: string; iso: string }) {
+  const time = formatTime(iso)
+  return (
+    <time dateTime={iso} title={`${what} ${time}`}>
+      {time}
     </time>
   )
 }
@@ -87,11 +95,12 @@ export const SUBTITLE_ITEMS = {
   status: defineSubtitleItem({
     name: 'Status',
     valueOf: (task) => task.content.status,
+    // A pill: the status's dot, centred on its name
     render: (status) => (
-      <span className="flex items-center gap-1">
+      <Chip>
         <Mark mark={BOARD_FIELDS.status.mark?.(status)} small />
         {BOARD_FIELDS.status.label(status)}
-      </span>
+      </Chip>
     ),
     place: 'start',
   }),
@@ -121,8 +130,17 @@ export const SUBTITLE_ITEMS = {
     name: 'Areas',
     valueOf: (task) =>
       task.content.areas.length > 0 ? task.content.areas : undefined,
+    // A chip per area, in the task's order. On a narrow card they wrap
+    // onto more lines like the other items.
     render: (areas) => (
-      <span title={`Areas: ${areas.join(', ')}`}>{areas.join(', ')}</span>
+      <span
+        title={`Areas: ${areas.join(', ')}`}
+        className="flex flex-wrap gap-x-1 gap-y-0.5"
+      >
+        {areas.map((area) => (
+          <Chip key={area}>{area}</Chip>
+        ))}
+      </span>
     ),
     place: 'start',
   }),

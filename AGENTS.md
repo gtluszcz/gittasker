@@ -260,14 +260,19 @@ filesystem ──▶ server ──(websocket)──▶ web
   `SUBTITLE_ITEMS`** (shown in task W0sOFkLWlZpslcEl8bIyU's report with a
   temporary item). The items, in the card's order: Type (the type's icon,
   its name on hover), Id (first 8 characters, monospace, the full id on
-  hover), Status (dot and name), Created and Updated (`createdAt` and
-  `updatedAt`: the day as `formatDay` writes it, in the viewer's time
-  zone, the time on hover; both drawn by one `TaskTime` component in
-  `cardSubtitle.tsx`; migrated pre-v6 tasks all show the
-  `GITTASKER_FIRST_COMMIT_AT` day, Nov 20, 2025), PR (`#16`, plain text:
-  the card is a button),
-  Areas (comma-separated) and Worktree (the folder name, the full path
-  on hover; `end`). Status and Type use their `BOARD_FIELDS` entries'
+  hover), Status (a pill: the dot, centred on the name), Created and
+  Updated (`createdAt` and `updatedAt`: the date and the time of day as
+  `formatTime` writes them, hours and minutes in the viewer's locale and
+  time zone, "Created …" / "Updated …" on hover; both drawn by one
+  `TaskTime` component in `cardSubtitle.tsx`; migrated pre-v6 tasks all
+  show the `GITTASKER_FIRST_COMMIT_AT` time, Nov 20, 2025), PR (`#16`,
+  plain text: the card is a button),
+  Areas (a chip per area, in the task's order, wrapping on a narrow card)
+  and Worktree (the folder name, the full path on hover; `end`). The
+  status pill and the area chips share one style, the `Chip` component in
+  `cardSubtitle.tsx` (16px tall like the subtitle's line of text, so chips
+  never make a card taller; `bg-fill-tertiary`, 11px text); give any new
+  chip-like item that component, not a style of its own. Status and Type use their `BOARD_FIELDS` entries'
   `label` and `mark`, never their own. `cardSubtitle(task, chosen)` (pure,
   tested) gives the chosen items the task has a value for, in
   `SUBTITLE_ITEMS` order, split by place; with none, the card shows just
@@ -613,8 +618,10 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   (`vitest run --project <package> --passWithNoTests`) through Turbo. One
   package: `yarn workspace @monorepo/<pkg> test`; one file: `npx vitest run
   src/<file>.vi.test.ts` in the package. Turbo replays a package's cached
-  result while that package's own files are unchanged; changes in another
-  package don't count, though `web` and `app` tests import `server` code.
+  result while neither its own files nor those of the workspace packages
+  it depends on have changed (Gotchas, "Turbo's lint and test caches"), so
+  a change in `server` reruns the `web` and `app` tests too. A failing
+  package doesn't stop the others (`--continue=dependencies-successful`).
   `yarn test --force` runs everything again.
 - **New package checklist:** copy `package.json`, `tsconfig.json` and
   `vitest.config.ts` from a sibling (e.g. `filesystem`). Add `"types":
@@ -656,13 +663,17 @@ yarn test
   `tsc -p tsconfig.json --noEmit`. `tsc -b` writes `.tsbuildinfo` files,
   so each referenced config sets `tsBuildInfoFile` under `node_modules/.tmp`
   (the configs' `noEmit` makes it re-check everything on every run anyway).
-- **Turbo's `lint` cache** (`turbo.json`): a package's `lint` depends on
-  the `transit` task (no script; `dependsOn: ["^transit"]`), so its hash
-  covers the files of the workspace packages it depends on, and its
-  `inputs` add the root `eslint.config.ts` and `packages/eslint/src`, which
-  every package's ESLint uses. A package that imports another workspace
-  package must list it in its `package.json`, or a change there won't
-  re-run its lint. `yarn lint --force` skips the cache.
+- **Turbo's lint and test caches** (`turbo.json`): a package's `lint`
+  and `test` depend on the `transit` task (no script; `dependsOn:
+  ["^transit"]`), so their hashes cover the files of the workspace
+  packages it depends on, directly or not (`packages/tsconfig` included,
+  so a shared tsconfig change reruns everything). `lint`'s `inputs` add
+  the root `eslint.config.ts` and `packages/eslint/src`, which every
+  package's ESLint uses; `test`'s add the root `vitest.config.ts`. It
+  follows `package.json`, not imports: `app` lists `web`, so a change in
+  `web` reruns `app`'s tests too. A package that imports another
+  workspace package must list it in its `package.json`, or a change
+  there won't rerun its lint and tests. `--force` skips the cache.
 - **Electron bundles:** esbuild builds `packages/app/dist/main.cjs`,
   `preload.electron.cjs` and `server.cjs` (from `src/server.electron.ts`, via
   the `server=` entry name) in one `build:main`. `server.cjs` includes the

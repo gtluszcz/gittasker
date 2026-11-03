@@ -1,7 +1,10 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "test": {},
+    "test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.config.ts"]
+    },
     "transit": {
       "dependsOn": ["^transit"]
     },
