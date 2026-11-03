@@ -2,17 +2,19 @@
 title: Fix yarn test replaying cached passes after changes in other packages
 version: 6
 type: fix
-status: in_progress
-updatedAt: 2026-11-03T08:33:19.218Z
+status: finished
+updatedAt: 2026-11-03T08:33:54.689Z
 createdAt: 2025-11-20T09:19:47.000Z
 summary: >-
-  Turbo's test cache for a package only looks at that package's own files,
-  so after a change in server or filesystem, yarn test can replay an old
-  pass for web or app, whose tests import that code. Make a change in a
-  package rerun the tests of every package that depends on it, as
-  P5FmWx85whZBIba8EOFTY did for lint.
+  Turbo's test task now depends on the transit task, like lint, so a
+  change in a package reruns the tests of every workspace package that
+  depends on it (web's change reruns app too, which lists web), and the
+  root Vitest config and shared tsconfig rerun all of them. yarn test
+  also passes --continue=dependencies-successful, so one package's
+  failure no longer cancels the others. AGENTS.md updated.
 areas: [repo]
 related: [P5FmWx85whZBIba8EOFTY, ajrIQKbsCOzfZ3ewF8rCO]
+pr: 36
 ---
 
 ## Definition
