@@ -24,6 +24,10 @@ export type TaskContentDto = {
   // before 6 don't record it and get the time of gittasker's first commit
   // (`GITTASKER_FIRST_COMMIT_AT` in `filesystem/src/content.ts`).
   createdAt: string
+  // The parts of the product the task is about (`statistics`,
+  // `card-subtitle`): lowercase letters, digits and hyphens, each once.
+  // Files from format versions before 7 have none.
+  tags: string[]
   description: string
 }
 

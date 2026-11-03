@@ -188,18 +188,14 @@ function TaskFields({
       <Field label="Updated">
         <Time iso={content.updatedAt} />
       </Field>
+      {content.tags.length > 0 && (
+        <Field label="Tags">
+          <Chips items={content.tags} />
+        </Field>
+      )}
       {content.areas.length > 0 && (
         <Field label="Areas">
-          <ul className="flex flex-wrap gap-1.5">
-            {content.areas.map((area) => (
-              <li
-                key={area}
-                className="rounded-full bg-fill-tertiary px-2.5 py-0.5 text-[13px] text-label-secondary"
-              >
-                {area}
-              </li>
-            ))}
-          </ul>
+          <Chips items={content.areas} />
         </Field>
       )}
       {content.related.length > 0 && (
@@ -220,6 +216,22 @@ function TaskFields({
       )}
       <Field label="Format version">{content.version}</Field>
     </dl>
+  )
+}
+
+// A list of texts (tags, areas) as rounded chips, in the task's order
+function Chips({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {items.map((item) => (
+        <li
+          key={item}
+          className="rounded-full bg-fill-tertiary px-2.5 py-0.5 text-[13px] text-label-secondary"
+        >
+          {item}
+        </li>
+      ))}
+    </ul>
   )
 }
 

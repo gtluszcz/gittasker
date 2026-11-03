@@ -96,9 +96,9 @@ to `finished` again when the fix is done (`working-on-tasks`).
 1. Verify, don't trust the report: check the branch's commits and that the
    worktree is clean, that the PR exists and its branch matches the local
    one, that the task's frontmatter is accurate (`status`, a `summary` of
-   what came out of it, `areas`, `related`, `pr`), read the key code, and
-   run the project's checks in the worktree, without reusing the worker's
-   cached results.
+   what came out of it, `tags`, `areas`, `related`, `pr`; a new tag only
+   with the user's approval), read the key code, and run the project's
+   checks in the worktree, without reusing the worker's cached results.
 2. Report to the user: the PR link, what was built, decisions the worker
    made, anything that needs the user's judgement, and its follow-ups. Show
    key code (types, signatures) when the user would want to check the

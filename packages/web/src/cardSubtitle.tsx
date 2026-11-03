@@ -13,7 +13,7 @@ export type SubtitleItem<Value = unknown> = {
   // Its name in the eye button's menu
   name: string
   // The task's value for it, or `undefined` when the task has none (no
-  // PR, no areas): the card then leaves the item out
+  // PR, no tags): the card then leaves the item out
   valueOf: (task: ParsedProjectTask) => Value | undefined
   // How a card draws the value, in the subtitle's small, quiet text. A
   // value shown shortened or as an icon gives the whole on hover (`title`)
@@ -36,13 +36,29 @@ export function defineSubtitleItem<Value>(
 }
 
 // The subtitle's one chip style, shared by every item drawn as a chip or
-// pill (each area, the status): a small rounded pill with a quiet fill. As
+// pill (each tag and area, the status): a small rounded pill with a quiet fill. As
 // tall as the subtitle's line of text, so a line of chips makes a card no
 // taller than a line of text does.
 function Chip({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex h-4 items-center gap-1 rounded-full bg-fill-tertiary px-1.5 text-[11px] leading-none">
       {children}
+    </span>
+  )
+}
+
+// A list of texts (a task's tags or areas) as a chip each, in the task's
+// order, the whole list on hover ("Tags: …"). On a narrow card they wrap
+// onto more lines like the other items.
+function Chips({ what, items }: { what: string; items: readonly string[] }) {
+  return (
+    <span
+      title={`${what}: ${items.join(', ')}`}
+      className="flex flex-wrap gap-x-1 gap-y-0.5"
+    >
+      {items.map((item) => (
+        <Chip key={item}>{item}</Chip>
+      ))}
     </span>
   )
 }
@@ -126,22 +142,18 @@ export const SUBTITLE_ITEMS = {
     render: (pr) => <span title={`Pull request #${String(pr)}`}>#{pr}</span>,
     place: 'start',
   }),
+  tags: defineSubtitleItem({
+    name: 'Tags',
+    valueOf: (task) =>
+      task.content.tags.length > 0 ? task.content.tags : undefined,
+    render: (tags) => <Chips what="Tags" items={tags} />,
+    place: 'start',
+  }),
   areas: defineSubtitleItem({
     name: 'Areas',
     valueOf: (task) =>
       task.content.areas.length > 0 ? task.content.areas : undefined,
-    // A chip per area, in the task's order. On a narrow card they wrap
-    // onto more lines like the other items.
-    render: (areas) => (
-      <span
-        title={`Areas: ${areas.join(', ')}`}
-        className="flex flex-wrap gap-x-1 gap-y-0.5"
-      >
-        {areas.map((area) => (
-          <Chip key={area}>{area}</Chip>
-        ))}
-      </span>
-    ),
+    render: (areas) => <Chips what="Areas" items={areas} />,
     place: 'start',
   }),
   worktree: defineSubtitleItem({

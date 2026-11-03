@@ -30,7 +30,7 @@ function task(
     worktreePath: '/repo',
     content: {
       title,
-      version: 6,
+      version: 7,
       status,
       updatedAt,
       summary: '',
@@ -39,6 +39,8 @@ function task(
       pr: null,
       type: 'feature',
       createdAt: '2025-11-20T09:19:47.000Z',
+      // Its groups of the made-up `tags` field are its real tags too
+      tags: title.split('/').slice(2),
       description: '',
     },
   }

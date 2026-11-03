@@ -9,6 +9,7 @@ import {
   BOARD_FIELDS,
   DEFAULT_GROUPING,
   localDay,
+  NO_TAG,
 } from '@monorepo/web/src/boardFields'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
 import { BookmarkFill } from '@monorepo/web/src/components/icons/BookmarkFill'
@@ -18,7 +19,7 @@ import type { BoardColumn } from '@monorepo/web/src/boardGrouping'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
 
-// The real fields (status and day), from a project's state to the board.
+// The real fields (status, day, type and tag), from a project's state to the board.
 // The days depend on the time zone: the web's Vitest config pins
 // Europe/Warsaw (UTC+1 in late October after the DST change, UTC+2 before)
 
@@ -26,7 +27,8 @@ function task(
   id: string,
   updatedAt: string,
   status: TaskStatusDto = 'to_do',
-  type: TaskTypeDto = 'feature'
+  type: TaskTypeDto = 'feature',
+  tags: string[] = []
 ): TaskDto {
   return {
     id,
@@ -35,7 +37,7 @@ function task(
       ok: true,
       value: {
         title: id,
-        version: 6,
+        version: 7,
         status,
         updatedAt,
         summary: '',
@@ -44,6 +46,7 @@ function task(
         pr: null,
         type,
         createdAt: '2025-11-20T09:19:47.000Z',
+        tags,
         description: '',
       },
     },
@@ -162,11 +165,12 @@ describe('the board fields', () => {
     ])
   })
 
-  it('are offered as Status, Day and Type', () => {
+  it('are offered as Status, Day, Type and Tag', () => {
     expect(BOARD_FIELD_IDS.map((id) => BOARD_FIELDS[id].name)).toEqual([
       'Status',
       'Day',
       'Type',
+      'Tag',
     ])
   })
 
@@ -238,6 +242,69 @@ describe('the board fields', () => {
         dateStyle: 'medium',
       })
     )
+  })
+})
+
+describe('the Tag field', () => {
+  const { tasks } = selectBoardTasks(
+    state([
+      task('a', '2026-11-02T10:00:00.000Z', 'to_do', 'feature', [
+        'statistics',
+        'board',
+      ]),
+      task('b', '2026-11-02T09:00:00.000Z', 'finished', 'fix'),
+      task('c', '2026-11-01T10:00:00.000Z', 'in_progress', 'feature', [
+        'board',
+      ]),
+      task('d', '2026-11-01T09:00:00.000Z', 'to_do', 'chore', [
+        'card-subtitle',
+      ]),
+    ])
+  )
+
+  for (const layout of ['horizontal', 'vertical'] as const) {
+    it(`makes a column per tag in use, alphabetical, a task in each of its tags, No tag last, ${layout}`, () => {
+      expect(
+        summary(
+          groupBoard(tasks, BOARD_FIELDS.tag, BOARD_FIELDS.status, layout)
+        )
+      ).toEqual([
+        { column: 'board: a c', sections: ['to_do: a', 'in_progress: c'] },
+        { column: 'card-subtitle: d', sections: ['to_do: d'] },
+        { column: 'statistics: a', sections: ['to_do: a'] },
+        { column: `${NO_TAG}: b`, sections: ['finished: b'] },
+      ])
+    })
+  }
+
+  it('makes tag sections in the same order', () => {
+    expect(
+      summary(
+        groupBoard(tasks, BOARD_FIELDS.type, BOARD_FIELDS.tag, 'vertical')
+      )
+    ).toEqual([
+      { column: 'feature: a c', sections: ['board: a c', 'statistics: a'] },
+      { column: 'fix: b', sections: [`${NO_TAG}: b`] },
+      { column: 'chore: d', sections: ['card-subtitle: d'] },
+    ])
+  })
+
+  it('makes one No tag group when no task has tags', () => {
+    const untagged = tasks.filter(({ content }) => content.tags.length === 0)
+    expect(
+      summary(groupBoard(untagged, BOARD_FIELDS.tag, undefined, 'vertical'))
+    ).toEqual([{ column: `${NO_TAG}: b`, sections: undefined }])
+  })
+
+  it('shows a tag as it is written, with no mark', () => {
+    expect(BOARD_FIELDS.tag.label('card-subtitle')).toBe('card-subtitle')
+    expect(BOARD_FIELDS.tag.label(NO_TAG)).toBe('No tag')
+    expect(BOARD_FIELDS.tag.mark).toBeUndefined()
+  })
+
+  it('keeps No tag apart from every possible tag', () => {
+    // Tags are only lowercase letters, digits and hyphens
+    expect(NO_TAG).toMatch(/[^a-z0-9-]/)
   })
 })
 

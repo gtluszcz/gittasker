@@ -28,9 +28,10 @@ the user; don't fix it yourself.
 The frontmatter is written so that an agent can work from it alone: it says
 what each task is, what kind of work it is, where it stands, when it was
 created and last edited, what came out of it, which areas it touched,
-which tasks it's connected to and its PR. **When you need an overview of
-the tasks** (what exists, what's open, what touched an area,
-what a task led to), print every task's frontmatter and work from that:
+which parts of the product it's about (its tags), which tasks it's
+connected to and its PR. **When you need an overview of the tasks** (what
+exists, what's open, what touched an area, what a task led to), print
+every task's frontmatter and work from that:
 
 ```bash
 for f in tasks/*.md; do echo "# ${f#tasks/}"; awk 'NR==1{next} /^---/{exit} {print}' "$f"; done
@@ -72,6 +73,9 @@ tasks' whole frontmatter. Patterns:
   and are features, so for features use
   `{ has '^type: feature$' || ! has '^type:'; }`
 - tasks that changed an area: `^areas: \[(.*, )?web(,|\])`
+- tasks with a tag: `^tags: \[(.*, )?statistics(,|\])`; every tag in use,
+  with how many tasks have it, is a command in `managing-tasks`
+  ("Choosing tags")
 - tasks that list a task in `related`: `^related: .*<id>` (that task's
   own `related` has the other direction)
 - the task of a PR: `^pr: 16$`
@@ -108,12 +112,12 @@ Never make up an id by hand or derive it from the title.
 ## File format
 
 A task file is Markdown with YAML frontmatter. The current format version is
-**6**; always write it for new tasks.
+**7**; always write it for new tasks.
 
 ```markdown
 ---
 title: Short imperative summary of the task
-version: 6
+version: 7
 type: feature
 status: to_do
 updatedAt: 2026-10-25T10:42:07.123Z
@@ -122,6 +126,7 @@ summary: >-
   One or two sentences: what the task is for while it's open, what came out
   of it once it's finished.
 areas: [web, server]
+tags: [statistics]
 related: [jBf6xnMJ9tkm9W09dcyTI]
 pr: 16
 ---
@@ -147,8 +152,8 @@ What the task achieves and why.
   `fix` task's title starts with "Fix" ("Fix displaying past card
   attempts"), so fixes stand out in a list of titles.
 - `version`: the task file format version, not a revision counter. Don't
-  bump it when you edit the task (the one exception: upgrading v2, v3, v4
-  or v5 to v6, below).
+  bump it when you edit the task (the one exception: upgrading v2 to v6
+  files to v7, below).
 - `type`: what kind of work the task is. Required since version 5; it must
   be one of:
   - `feature`: adds or changes what the product does.
@@ -205,12 +210,28 @@ What the task achieves and why.
   packages or top-level folders the task changes. `repo` is for work outside
   them (agent skills, root config, CI, GitHub); keeping the docs up to date
   alone doesn't count as `repo`.
+- `tags`: optional (version 7); recurring themes the task belongs to (a
+  product area, a feature domain), as a list, e.g.
+  `tags: [statistics, card-subtitle]`. Each tag is lowercase letters and
+  digits, words joined by single hyphens; any other tag (capitals,
+  spaces, underscores, a number on its own) makes the file unreadable on
+  the dashboard. A tag is listed once. Unlike `areas` (where the code is)
+  and `type` (what kind of work), a tag says what the task is about for
+  the user, and it never ends: later work on the same theme gets the same
+  tag. Tags are used sparingly: only for themes several tasks share, never
+  for a one-off topic, and many tasks have none. Which tags to give a
+  task, and how new tags come about, is in `managing-tasks` ("Choosing
+  tags"). Tasks from older versions have none.
 - `related`: optional (version 4); ids of connected tasks, as a list: the
   task this one follows up on, replaces or is replaced by, or depends on.
   The summary or the definition says how they're connected. List only
   existing ids.
 - `pr`: optional (version 4); the number of the task's GitHub pull request,
   e.g. `pr: 16`. Leave it out until a PR exists.
+
+Write `areas`, `tags` and `related` on one line in brackets, as above (not
+as a YAML block list): the queries in this skill and in `managing-tasks`
+rely on it.
 
 The body has two parts:
 
@@ -250,17 +271,26 @@ file (summary, definition and report):
 
 ## Older versions
 
-**Upgrade a version 2, 3, 4 or 5 task to version 6 when you edit it.** In
-the same edit, set `version: 6` and add `createdAt` with exactly
-`2025-11-20T09:19:47.000Z`, the value the dashboard already shows for
-older tasks (never the current time, nor a date guessed from git history).
-A v2, v3 or v4 file also gets `type`, chosen from the task's definition
-(above); a v2 or v3 file also gets `updatedAt` with the current time (a v2
-file has none) and `summary`, `areas`, `related` and `pr` from the task's
-definition and report. This is the only upgrade allowed:
-otherwise **never upgrade an existing task file's version**. A version 1 task (no `status`)
-stays version 1 and has no status or `updatedAt` to update; the dashboard
-shows it as `finished`.
+**Upgrade a version 2, 3, 4, 5 or 6 task to version 7 when you edit it.**
+In the same edit, set `version: 7` and give it `tags` if any clearly fit
+(`managing-tasks`, "Choosing tags"; leave `tags` out if none do). A file
+older than version 6 also gets everything the later versions added:
+
+- a v2 to v5 file gets `createdAt` with exactly
+  `2025-11-20T09:19:47.000Z`, the value the dashboard already shows for
+  older tasks (never the current time, nor a date guessed from git
+  history);
+- a v2, v3 or v4 file also gets `type`, chosen from the task's definition
+  (above);
+- a v2 or v3 file also gets `updatedAt` with the current time (a v2 file
+  has none) and `summary`, `areas`, `related` and `pr` from the task's
+  definition and report.
+
+This is the only upgrade allowed: otherwise **never upgrade an existing
+task file's version**. A version 1 task (no `status`) stays version 1 and
+has no status or `updatedAt` to update; the dashboard shows it as
+`finished`. Only the task files you edit anyway get tags: never edit other
+files just to tag them.
 
 **Never change the format.** The format is defined by gittasker's parser
 (`packages/filesystem/src/content.ts` in the gittasker repo), and only the
@@ -275,10 +305,11 @@ How to decide which tasks to create, and what goes in a definition, is in
 `managing-tasks`. The file itself:
 
 1. Generate a fresh id with the command above.
-2. Write `tasks/<id>.md` with the version 6 frontmatter: `type` for the
+2. Write `tasks/<id>.md` with the version 7 frontmatter: `type` for the
    kind of work, `updatedAt` and `createdAt` both set to the current time
-   (one value), `summary` stating the goal, `status` as decided, and
-   `areas` and `related` as far as you know them.
+   (one value), `summary` stating the goal, `status` as decided, `tags`
+   that fit (`managing-tasks`, "Choosing tags"), and `areas` and `related`
+   as far as you know them.
 3. Write the definition below it, with the definition template in
    `managing-tasks`. Leave out `## Report`; the agent who takes the task
    writes it.

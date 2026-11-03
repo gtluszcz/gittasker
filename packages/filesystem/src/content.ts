@@ -130,6 +130,35 @@ export type ContentV6 = ContentVersion<{
   description: string
 }>
 
+// Format version 7: adds tags, the lasting parts of the product a task is
+// about (`statistics`, `filters`), so work on one part can be grouped
+// across features and years.
+export type ContentV7 = ContentVersion<{
+  version: 7
+  title: string
+  status: Status
+  // As in version 3.
+  updatedAt: string
+  // As in version 4.
+  summary: string
+  areas: string[]
+  related: string[]
+  pr: number | null
+  // As in version 5.
+  type: Type
+  // As in version 6.
+  createdAt: string
+  // Each one lowercase letters and digits, words joined by single hyphens
+  // (`card-subtitle`, `TAG_PATTERN`), so a tag can't be spelled two ways;
+  // any other tag makes the file unreadable. A repeated tag is dropped,
+  // keeping the first. Which tags exist is up to each project (in use is
+  // the vocabulary). Optional in the file: `[]` when left out, and for
+  // tasks migrated from older versions.
+  tags: string[]
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
@@ -143,6 +172,7 @@ export type Versions = [
   ContentV4,
   ContentV5,
   ContentV6,
+  ContentV7,
 ]
 
 // A task file in the latest format version, parsed.
@@ -283,6 +313,15 @@ export function parseV6(raw: RawContent): ContentV6 | Error {
   return { ...v5, version: 6, createdAt }
 }
 
+export function parseV7(raw: RawContent): ContentV7 | Error {
+  const v6 = parseV6(raw)
+  if (v6 instanceof Error) return v6
+  const tags = parseTags(raw.frontmatter['tags'])
+  if (tags instanceof Error) return tags
+
+  return { ...v6, version: 7, tags }
+}
+
 // Version 1 had no status. Tasks written before version 2 are treated as done.
 export function migrateV1(content: ContentV1): ContentV2 {
   return {
@@ -366,6 +405,24 @@ export function migrateV5(content: ContentV5): ContentV6 {
   }
 }
 
+// Version 6 had no tags.
+export function migrateV6(content: ContentV6): ContentV7 {
+  return {
+    version: 7,
+    title: content.title,
+    status: content.status,
+    updatedAt: content.updatedAt,
+    summary: content.summary,
+    areas: content.areas,
+    related: content.related,
+    pr: content.pr,
+    type: content.type,
+    createdAt: content.createdAt,
+    tags: [],
+    description: content.description,
+  }
+}
+
 export const PARSERS: Parsers<Versions> = [
   parseV1,
   parseV2,
@@ -373,6 +430,7 @@ export const PARSERS: Parsers<Versions> = [
   parseV4,
   parseV5,
   parseV6,
+  parseV7,
 ]
 export const MIGRATIONS: Migrations<Versions> = [
   migrateV1,
@@ -380,6 +438,7 @@ export const MIGRATIONS: Migrations<Versions> = [
   migrateV3,
   migrateV4,
   migrateV5,
+  migrateV6,
 ]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
@@ -541,6 +600,27 @@ function parseTextList(name: string, list: unknown): string[] | Error {
     items.push(item.trim())
   }
   return items
+}
+
+// A tag (version 7): lowercase letters and digits, words joined by single
+// hyphens, e.g. `statistics` or `card-subtitle`.
+export const TAG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+// A list of tags, e.g. `[statistics, card-subtitle]`; `[]` when left out.
+// A repeated tag is dropped, keeping the first.
+function parseTags(list: unknown): string[] | Error {
+  if (list === undefined || list === null) return []
+  if (!Array.isArray(list)) return new Error('Invalid tags: not a list')
+  const tags: string[] = []
+  for (const tag of list) {
+    if (typeof tag !== 'string' || !TAG_PATTERN.test(tag)) {
+      return new Error(
+        `Invalid tags: ${JSON.stringify(tag)} (expected lowercase letters, digits and hyphens, e.g. card-subtitle)`
+      )
+    }
+    if (!tags.includes(tag)) tags.push(tag)
+  }
+  return tags
 }
 
 // A positive whole number, or `null` when left out.
