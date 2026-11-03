@@ -3,7 +3,7 @@ title: Add tags to task files in format version 7
 version: 7
 type: feature
 status: in_progress
-updatedAt: 2026-11-03T09:21:14.689Z
+updatedAt: 2026-11-03T09:28:56.361Z
 createdAt: 2026-11-03T09:15:20.087Z
 summary: >-
   Task file format version 7 adds an optional tags list, naming the parts of
@@ -120,10 +120,12 @@ including work added long after the first tasks were finished.
 
 ### Summary
 
-In progress. Format version 7 with `tags` is in the parser, with tests;
-this file is the first version 7 file (no tags). Next: the wire types, the
-board's Tag field, the card subtitle and the dialog, then the skills and
-`AGENTS.md`.
+Task files have format version 7 with an optional `tags` list. The board
+groups and filters by tag (a "Tag" field), cards can show tags in their
+subtitle, and the task dialog has a Tags row. The skills describe version
+7 and how to choose tags, and `managing-tasks` has a command printing
+every tag in use with its count. This file is the first version 7 file,
+with no tags. Opening the PR is the last step.
 
 ### What was done
 
@@ -133,7 +135,59 @@ board's Tag field, the card subtitle and the dialog, then the skills and
   spaces, a leading, trailing or double hyphen, a number, an empty text)
   or a `tags` that isn't a list makes the file unreadable
   (`Invalid tags: …`). A missing or empty `tags` is no tags. Versions 1 to
-  6 migrate with no tags; `tags` in a version 6 file is ignored.
+  6 migrate with no tags; `tags` in a version 6 file is ignored. Tests
+  cover all of it, plus the version 6 fields still being checked in a
+  version 7 file.
+- The wire type for a task's content carries `tags` for every task.
+- Board: a "Tag" grouping field (one new field entry), offered last in
+  Columns and Sections. One group per tag in use, alphabetical, then
+  "No tag" for tasks without tags; a task with several tags is in each of
+  their columns or sections. No mark before the label. Filters by tag came
+  with the field, with no other change: the Filter popover lists the tags
+  in use and "No tag". Tests cover tag columns and sections in both
+  layouts, the No tag group, labels, and the real Tag field in the "every
+  field" and "every pair of fields" checks (their test tasks now have
+  tags).
+- Card subtitle: a "Tags" item, between PR and Areas, a chip per tag like
+  the areas (the whole list on hover). Off by default. The areas and tags
+  share one small chip-list component.
+- Task dialog: a "Tags" row after Updated and before Areas, chips like the
+  areas, left out when the task has no tags.
+- `task-files` skill: version 7 in the example and the field list, the
+  `tags` field and its form, the rule to write `areas`, `tags` and
+  `related` on one line, a query for the tasks with a tag, and the new
+  upgrade rule (an edited v2 to v6 file becomes v7, with the tags that
+  fit, plus what the earlier upgrades add; never edit files just to tag
+  them). `managing-tasks`: a "Choosing tags" section (what a tag is, the
+  tags in use as the vocabulary, the command, new tags only with the
+  user's approval, only created or edited tasks get tags).
+  `working-on-tasks`: the v7 upgrade, and checking `tags` (asking the
+  manager for a new tag). `orchestrating-tasks`: `tags` in the frontmatter
+  check. `claude plugin validate .` passes (only the expected `version`
+  warning).
+- `AGENTS.md`: v7 in the format versions history and upgrade policy, that
+  this repo has no fixed tag list (new tags need the user's approval), the
+  Tag field, the Tags subtitle item and the dialog row.
+- The command, run on a scratch copy of this repo's tasks with four
+  files temporarily tagged and a body quoting a `tags` line (nothing
+  committed), printed:
+
+  ```text
+     3 board
+     1 card-subtitle
+     1 filters
+     2 task-format
+  ```
+
+  The quoted line in the body wasn't counted; on the real tasks it prints
+  nothing (no tags in use yet).
+- Screenshots (handed to the orchestrator, not committed) from a
+  standalone server on a throwaway git repo holding those tagged copies:
+  tag columns with status sections and the Tags subtitle on; the Columns
+  menu; the Tag filter's values; the board filtered to `board`, as status
+  columns; this task's dialog with its Tags row; and a file with a
+  malformed tag as an error card ("Invalid tags: "Card_Subtitle" …").
+- Checks: `yarn lint` and `yarn test --force` pass.
 
 ### Decisions
 
@@ -147,3 +201,22 @@ board's Tag field, the card subtitle and the dialog, then the skills and
   Tags written as a block list (`- statistics`) or quoted parse too (it's
   YAML), but the skills ask for the one-line form, which the queries rely
   on.
+- "No tag" is the group of tasks without tags, last in the Tag field's
+  order (after the alphabetical tags), like a leftover bucket. Its group
+  value contains a space, so it can never be a real tag.
+- The Tag field has no mark: a tag has no colour or icon of its own, and
+  one shared icon in every header would add nothing.
+- Tags come before Areas in the subtitle and the dialog: they say what
+  the task is about, which matters more to the reader than where the code
+  is.
+- The tags command prints tags alphabetically (as the board orders them),
+  with counts, from the frontmatter only, and works with plain shell
+  tools, so it fits any project using the plugin.
+
+### Follow-ups
+
+- Tag chips and area chips look the same on a card when both items are
+  on (the hover text tells them apart); a different look for tags could
+  help.
+- `AGENTS.md`'s "Scan task frontmatter first" still says the dashboard
+  doesn't show the v4 fields, but the dialog shows them now.
