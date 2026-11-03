@@ -2,15 +2,18 @@
 title: Fix filter chips' values looking squashed together
 version: 6
 type: fix
-status: in_progress
-updatedAt: 2026-11-03T08:33:32.335Z
+status: finished
+updatedAt: 2026-11-03T08:34:12.621Z
 createdAt: 2026-11-02T21:25:09.853Z
 summary: >-
-  A filter chip's values run into each other ("Status: ● Backlog, ● To do,
-  ● In progress ×"): marks, labels, commas and the X sit too close. Space
-  the chip's parts so each value reads as its own item.
+  Filter chips no longer look squashed: values with marks (Status, Type)
+  are set apart by a 10px gap instead of a comma, values without (Day) keep
+  a comma, and the field's name and the X get more room. The values are
+  inline text again, so a long list is cut mid-label with the ellipsis
+  instead of dropping its last value whole.
 areas: [web]
 related: [U960ZmVbpr4Od7RTmpbqh, gsbfYLD1DJR5P7phH96Vs]
+pr: 37
 ---
 
 ## Definition
@@ -90,7 +93,8 @@ name and the X have more room. Checked with screenshots in light and dark;
   and left a blank stretch before the "…" ("● In progress, …"); now the
   label is cut mid-word ("● In progress…"). Height, one line, tooltip and
   accessible name are unchanged.
-- The Filters paragraph of `AGENTS.md` describes the chip's spacing.
+- The Filters paragraph of the project's agent notes describes the
+  chip's spacing.
 
 ### Key findings
 
@@ -116,3 +120,9 @@ name and the X have more room. Checked with screenshots in light and dark;
   days), screenshotted the toolbar in light and dark, then widened Status
   to all five values and Day to all its days to check the ellipsis, before
   and after the change. The server and Chrome were stopped afterwards.
+  The screenshots went to the orchestrator with the hand-off, not into
+  the repo. Before: "Status: ● Backlog, ● To do, ● In progress" with
+  each dot against its label and the commas against the next dot, and
+  the five-status chip ending "● In progress, …" with a blank stretch.
+  After: the values clearly apart in both themes, the type icons with
+  room around them, and "● In progress…" cut mid-label.
