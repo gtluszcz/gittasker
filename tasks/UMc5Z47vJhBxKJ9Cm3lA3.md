@@ -2,17 +2,20 @@
 title: Add tags to task files in format version 7
 version: 7
 type: feature
-status: in_progress
-updatedAt: 2026-11-03T09:28:56.361Z
+status: finished
+updatedAt: 2026-11-03T09:30:00.219Z
 createdAt: 2026-11-03T09:15:20.087Z
 summary: >-
-  Task file format version 7 adds an optional tags list, naming the parts of
-  the product a task belongs to (e.g. statistics), which last across
-  features and years. The board can group and filter by tag, cards and the
-  task dialog show them, and the skills tell agents how to pick tags, with
-  a command listing every tag in use.
+  Format version 7 adds an optional tags list (lowercase letters, digits,
+  single hyphens; a malformed tag makes the file unreadable, a repeated
+  one is dropped; older versions have none). The board has a Tag field
+  (alphabetical, then No tag) for columns, sections and filters, cards can
+  show a Tags subtitle item (off by default) and the dialog a Tags row.
+  managing-tasks has the command listing every tag in use with counts, and
+  new tags need the user's approval.
 areas: [filesystem, server, web, repo]
 related: [qiefWEAOkVmyHw32jtUpy, U960ZmVbpr4Od7RTmpbqh, W0sOFkLWlZpslcEl8bIyU]
+pr: 38
 ---
 
 ## Definition
@@ -125,7 +128,7 @@ groups and filters by tag (a "Tag" field), cards can show tags in their
 subtitle, and the task dialog has a Tags row. The skills describe version
 7 and how to choose tags, and `managing-tasks` has a command printing
 every tag in use with its count. This file is the first version 7 file,
-with no tags. Opening the PR is the last step.
+with no tags. Finished, in PR #38.
 
 ### What was done
 
