@@ -2,8 +2,8 @@
 title: Make a Graph card the root with Shift+click
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T18:31:22.618Z
+status: finished
+updatedAt: 2026-11-05T18:32:05.990Z
 createdAt: 2026-11-05T18:25:49.694Z
 summary: >-
   Shift+click anywhere on a Graph task card (its id button included), or
@@ -16,6 +16,7 @@ areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, Qp1uxuDd7eIfVjAQmbcHJ]
 blockedBy: []
+pr: 50
 ---
 
 ## Definition
