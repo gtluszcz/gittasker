@@ -2,8 +2,8 @@
 title: Add a Graph view of how tasks relate
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T13:13:03.243Z
+status: finished
+updatedAt: 2026-11-05T13:14:17.927Z
 createdAt: 2026-11-05T12:40:05.524Z
 summary: >-
   A second pane view, Graph: a root combobox (find a task by title) and
@@ -17,6 +17,7 @@ summary: >-
 areas: [web]
 related: [ZgOxmWCUqcGOgzpjaWDtK, a1YddpI18kVoJnIweIRyO, W0sOFkLWlZpslcEl8bIyU, wsTwMqQIqEphTDYAWgld6]
 blockedBy: [wsTwMqQIqEphTDYAWgld6]
+pr: 44
 ---
 
 ## Definition
