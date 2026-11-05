@@ -2,19 +2,24 @@
 title: Split the project page into panes, each with its own view
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T11:48:30.715Z
+status: finished
+updatedAt: 2026-11-05T11:54:02.453Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
-  The project page is one screen of panes, like Blender's editor areas,
-  starting with one board pane. Any pane can be split side by side or
-  stacked, again and again, and the new pane copies the split one.
-  Dividers move by drag or keyboard, and closing a pane gives its space
-  to its neighbour (the last pane can't close). Panes keep 288x160px
-  minimums and shrink in proportion when the window is too small. Each
-  pane has a view picker (Board only; a view is one PANE_VIEWS entry)
-  and its own grouping, filters, layout, card subtitle and task dialog.
-  The screen lives in Root's state and is never stored.
+  Under a slim top bar (back link, project name and connection on the
+  left, a small theme picker on the right, on every page), the project
+  page is one screen of panes filling the window edge to edge, like
+  Blender's editor areas, set apart only by 1px divider lines. It starts
+  with one board pane. Any pane can be split side by side or stacked,
+  again and again, and the new pane copies the split one. Dividers move
+  by drag or keyboard, and closing a pane gives its space to its
+  neighbour (the last pane can't close). Panes keep 288x160px minimums
+  and shrink in proportion when the window is too small. Each pane has a
+  generic header (view picker; split and close buttons), then its view's
+  controls row, then its content. A view is one PANE_VIEWS entry; Board
+  is the only one. Each pane has its own grouping, filters, layout, card
+  subtitle and task dialog. The screen lives in Root's state and is
+  never stored.
 areas: [web]
 related: [DoRZimJcK0L0y2FVX317e, KA49brVl7A9Y9n6egeoFp, U960ZmVbpr4Od7RTmpbqh, wkSsgh5zllCPz63davoV1, W0sOFkLWlZpslcEl8bIyU]
 blockedBy: []
@@ -159,7 +164,11 @@ or stacked, again and again. The dividers can be dragged or moved from
 the keyboard, and a pane can be closed, the last one excepted. Each pane
 has a view picker (Board only) and its own board settings. Adding a view
 is one definition, shown with a temporary second view that was removed
-before finishing.
+before finishing. After the user's review (review round 1, below),
+the project's header became a slim top bar shared with the theme picker.
+The panes now fill the window edge to edge, set apart by thin divider
+lines, and each pane has a generic header with its view's controls on
+their own row below it.
 
 ### What was done
 
@@ -178,15 +187,16 @@ before finishing.
   sits the screen, and each pane scrolls its own content. Each pane has a
   slim header with:
   - the view picker, a `DropdownMenu` like the board's other dropdowns;
-  - the view's toolbar, portalled into the header;
+  - the view's toolbar, portalled into the header (outdated: since
+    review round 1 it has its own row under the header);
   - Split side by side, Split stacked and Close pane buttons, with new
     split icons drawn in the SF Symbols style.
 
   A split button is disabled, with a tooltip, when the halves wouldn't
   fit the minimum size. Close is disabled for the last pane ("The last
   pane can't be closed").
-- **Dividers:** the 8px gaps between panes, following the window
-  splitter pattern:
+- **Dividers:** the 8px gaps between panes (outdated: 1px lines since
+  review round 1), following the window splitter pattern:
   - `role="separator"`, its orientation set, `aria-valuenow` the first
     side's share in percent, with min and max, and `aria-controls` the
     panes on its first side;
@@ -226,7 +236,8 @@ A temporary "Task list" view (task titles, with a toolbar button
 toggling newest or oldest first as its own state) took two changes:
 
 1. Its component file. The component takes `PaneViewProps<State>` and
-   puts its button in the header with `PaneToolbar`.
+   renders its button inside `PaneToolbar` (since review round 1, the
+   controls row under the header).
 2. One entry in `PANE_VIEWS`:
    `list: definePaneView({ name: 'Task list', initialState: { ascending: false }, Component: TaskListView })`.
 
@@ -277,15 +288,15 @@ to a board pane. Both files were removed afterwards.
   too), and going to another project keeps it with each pane's settings
   (the definition's default). Filters start empty for another project.
 - **Minimum pane size 288×160px** (a 16rem board column plus padding),
-  8px dividers. **Narrow windows:** when the screen can't fit every
+  8px dividers (1px since review round 1). **Narrow windows:** when the screen can't fit every
   minimum, the panes shrink in proportion to their minimums, so the page
   never scrolls sideways and each pane scrolls its own content. The
   stored ratio stays as dragged, so a wider window brings it back.
   Splitting is disabled in a pane too small for two minimum halves.
-- **The toolbar goes in the pane's header,** to save height in stacked
+- ~~**The toolbar goes in the pane's header,** to save height in stacked
   panes. A pane narrower than about 42rem puts the toolbar on its own
-  line under the picker and the buttons, and the toolbar wraps as
-  before.
+  line under the picker and the buttons.~~ Replaced in review round 1
+  by the user's decision: the view's controls always get their own row.
 - **The horizontal board scrolls inside the pane in both directions,**
   with a minimum height of 16rem, so a short pane with a tall
   broken-files strip still shows columns, and the pane then scrolls.
@@ -304,6 +315,66 @@ to a board pane. Both files were removed afterwards.
   eslint disable.
 - **Broken-files cards** in a pane narrower than 18rem now take the
   pane's width instead of overflowing it.
+
+### Review round 1: the user's layout feedback
+
+- **User's words:** "we lose too much space to the < Projects link and
+  name of project + connected, this and the auto/light/dark selector
+  should sit as a top line, narrow. I want no padding around panes, no
+  rounded corners." And: "each pane should have generic pane controls on
+  top (switcher on the left, split, xmark on the right) and then
+  view-specific controls one line below". These override the earlier
+  layout choices.
+- **Top bar:** every page now sits under one slim top bar spanning the
+  window (36px, a separator line under it).
+  - On the project page, its left side has "‹ Projects", the project's
+    name and the connection status, in small text.
+  - The theme picker is on the right, as a new small size of the
+    segmented control. It no longer floats over the page.
+  - A page puts its part on the bar with a portal, the way a view puts
+    its controls in its pane. The page under the bar fills the rest of
+    the window and scrolls inside it.
+- **Panes** fill the area under the bar edge to edge: no padding around
+  or between them, no rounded corners, no borders. Panes are set apart
+  only by 1px `separator` lines, the dividers.
+  - A divider has an invisible grip reaching 4px into the panes on both
+    sides, drawn above them.
+  - A 3px blue line shows on hover (after a moment), while dragging and
+    on keyboard focus.
+  - Dragging and the keyboard work as before. The layout's divider size
+    is now 1px.
+- **Pane frame:** every pane has two compact rows, then the content.
+  This is the structure every view plugs into.
+  - The pane's header is the same for every view: the view picker on
+    the left; split side by side, split stacked and close on the right.
+  - The view's controls row comes below it, on its own line at every
+    pane width. For Board, it's the board toolbar. A view supplies it by
+    rendering its controls inside `PaneToolbar`; a view with no controls
+    gets no row.
+  - The pane owns the header; the view supplies its controls and its
+    content. The rule that put the toolbar in the header when the pane
+    was wide is gone.
+- **Decision, the welcome page:** it gets the same slim top bar, with
+  the theme picker on the right and nothing on the left. Its own big
+  "gittasker" title stays on the page. The not-found, error and loading
+  pages get the same bar, so the picker is in one place everywhere.
+- AGENTS.md is updated: the pane screen is flush, there's a pane frame
+  passage (header row, controls row), the dividers are 1px with a grip,
+  the board toolbar is the controls row, and the theme section now
+  describes the top bar. The old "keep the top right corner free" rule
+  is now "the bar's right end is the picker's; page content in the bar
+  goes on its left".
+- Checked again: `yarn lint` and `yarn test --force` pass, and the
+  scripted headless Chrome run passes as before:
+  - drag, from 50% to 38%;
+  - keyboard, from 50 to 53, and End to its maximum;
+  - the dialog's focus going back to its pane;
+  - a narrow window, with no sideways scroll and split disabled;
+  - closing down to one pane, whose Close is disabled.
+
+  New screenshots, handed to the orchestrator: the welcome page; one
+  pane in light and dark; the nested split in light and dark; the
+  dialog; a focused divider; the narrow window; one pane left.
 
 ### Merge with format version 8
 

@@ -21,9 +21,10 @@ export type PaneView<State> = {
   name: string
   // A pane's state when it switches to the view
   initialState: State
-  // Draws the view, filling the pane under its header. Its toolbar, if it
-  // has one, goes in the pane's header with `PaneToolbar`. It scrolls its
-  // own content.
+  // Draws the view: its controls, if it has any, with `PaneToolbar` (the
+  // pane shows them in a row under its header, which the pane owns), and
+  // its content, which fills the rest of the pane and scrolls itself.
+  // Every view gets the same frame.
   Component: ComponentType<PaneViewProps<State>>
 }
 

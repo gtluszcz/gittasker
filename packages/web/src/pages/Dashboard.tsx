@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { PaneScreen } from '@monorepo/web/src/components/PaneScreen'
+import { TopBarContent } from '@monorepo/web/src/components/TopBarContent'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
 import { useProject } from '@monorepo/web/src/useProject'
@@ -19,10 +20,11 @@ const connectionDot: Record<ConnectionStatus, string> = {
 }
 
 // `/projects/$projectId`. The route's loader has waited for the first
-// snapshot; from here on the store's live state is shown. The page is one
-// window tall: the project's header, once, then the screen of panes
-// (`PaneScreen`), each pane with its own view (the board) and scrolling
-// its own content.
+// snapshot; from here on the store's live state is shown. The way back,
+// the project's name and the connection sit on the left of the slim top
+// bar (`TopBarContent`); under it, the screen of panes (`PaneScreen`)
+// fills the rest of the window edge to edge (the user's request), each
+// pane with its own view (the board) and scrolling its own content.
 export function Dashboard() {
   const { project, status, error } = useProject()
 
@@ -31,28 +33,25 @@ export function Dashboard() {
   if (project === undefined) return null
 
   return (
-    <main className="flex h-dvh flex-col px-6 pt-5 pb-6">
-      <Link
-        to="/"
-        className="self-start text-[15px] text-system-blue hover:opacity-70"
-      >
-        ‹ Projects
-      </Link>
-      {/* The status sits right after the name, not on the right: the theme
-          picker (`Root`) is fixed in the top right corner */}
-      <header className="mt-1 mb-4 flex items-baseline gap-4">
-        <h1 className="truncate text-3xl font-bold tracking-tight">
-          {project.name}
-        </h1>
-        <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-label-secondary">
+    <main className="flex h-full flex-col">
+      <TopBarContent>
+        <Link
+          to="/"
+          className="shrink-0 text-[13px] text-system-blue hover:opacity-70"
+        >
+          ‹ Projects
+        </Link>
+        <h1 className="truncate text-[13px] font-semibold">{project.name}</h1>
+        <span className="flex shrink-0 items-center gap-1.5 text-xs text-label-secondary">
           <span className={`size-2 rounded-full ${connectionDot[status]}`} />
           {connectionLabel[status]}
         </span>
-      </header>
+      </TopBarContent>
       {error !== undefined && (
-        <p className="mb-4 text-[13px] text-system-red">{error.message}</p>
+        <p className="shrink-0 border-b border-separator px-3 py-1 text-xs text-system-red">
+          {error.message}
+        </p>
       )}
-
       <PaneScreen />
     </main>
   )

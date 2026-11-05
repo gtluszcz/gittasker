@@ -24,11 +24,12 @@ import { SegmentedControl } from '@monorepo/web/src/components/SegmentedControl'
 import type { SegmentedOption } from '@monorepo/web/src/components/SegmentedControl'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
-// The row above the board, on the project page: the controls that change
-// what the board shows. The filters at the left end (their chips wrap onto
-// more lines), the grouping selectors (dropdowns), the layout switcher and
-// the cards' subtitle picker (the eye) on the right, in one row (it wraps only when the window is too narrow
-// for them). Add new board controls here.
+// The board view's controls row, under its pane's header: the controls
+// that change what the board shows. The filters at the left end (their
+// chips wrap onto more lines), the grouping selectors (dropdowns), the
+// layout switcher and the cards' subtitle picker (the eye) on the right,
+// in one row (it wraps only when the pane is too narrow for them). Add new
+// board controls here.
 export function BoardToolbar({
   tasks,
   filters,

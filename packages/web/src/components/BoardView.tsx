@@ -57,10 +57,11 @@ const NO_FILTERS: readonly BoardFilter<BoardFieldId>[] = []
 // The Board view of a pane (`paneViews.ts`): one kanban board for the
 // whole project, each task once (its newest copy, `selectBoardTasks`),
 // only those matching the toolbar's filters, grouped into columns and
-// sections by the fields chosen in the toolbar. The toolbar sits in the
-// pane's header (`PaneToolbar`). Every setting is the pane's own
-// (`state`), handed to the toolbar and the board through the contexts of
-// `boardLayout.ts`, so each pane's board is set up on its own. Only on
+// sections by the fields chosen in the toolbar. The toolbar is the view's
+// controls row, under the pane's header (`PaneToolbar`). Every setting
+// is the pane's own (`state`), handed to the toolbar and the board
+// through the contexts of `boardLayout.ts`, so each pane's board is set up
+// on its own. Only on
 // the project page, which has waited for the first snapshot; all panes
 // read the same live store, so a split opens no connection.
 export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {

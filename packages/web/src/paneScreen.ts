@@ -29,16 +29,16 @@ export function usePaneScreen(): PaneScreenState {
   return state
 }
 
-// Where a pane's view puts its toolbar: the free space in the pane's
-// header, between the view picker and the pane's controls (`PaneToolbar`).
-// `null` until the header has rendered.
+// Where a pane's view puts its controls (`PaneToolbar`): their own row,
+// under the pane's header. `null` until the row has rendered.
 export const PaneToolbarSlotContext = createContext<HTMLElement | null>(null)
 
 // A pane's minimum size (while the screen has room: `layoutPanes`), and
-// the gap between panes, which is the divider. A board column is 16rem
-// wide, so the minimum width fits one with the board's padding.
+// the line between panes, which is the divider (its grip is wider than
+// the line, `Divider`). A board column is 16rem wide, so the minimum width
+// fits one with the board's padding.
 export const PANE_SIZES: PaneSizes = {
   minWidth: 288,
   minHeight: 160,
-  divider: 8,
+  divider: 1,
 }

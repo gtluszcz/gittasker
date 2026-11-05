@@ -271,23 +271,32 @@ filesystem ──▶ server ──(websocket)──▶ web
   each board pane filters them, below, outside the selectors). Status labels and
   colors, and type labels, order (`TASK_TYPES`) and icons, are in
   `web/src/taskStatus.ts`. **Pane screen** (the user's request, like
-  Blender's editor areas): under the project page's header (once), the
-  page is one window tall and is a screen of panes
-  (`web/src/components/PaneScreen.tsx`), each showing a view picked in its
-  own header; each pane scrolls its own content, never the page. The
+  Blender's editor areas): under the slim top bar (below, Auto / Light /
+  Dark), the project page is a screen of panes
+  (`web/src/components/PaneScreen.tsx`) filling the rest of the window
+  edge to edge: no padding around or between panes, no rounded corners,
+  panes set apart only by 1px `separator` lines (the user's decision).
+  Each pane shows a view picked in its own header and scrolls its own
+  content, never the page. The
   arrangement is a binary tree (`web/src/paneTree.ts`, pure and tested):
   a split divides its space side by side (`row`) or stacked (`column`) at
-  a `ratio`, its sides panes or further splits. A pane's header has the
-  view picker (a `DropdownMenu`, at the start), the view's toolbar
-  (`PaneToolbar` portals it into the header; in a pane under `@2xl` wide
-  it goes on its own line under the picker and the buttons) and three
-  buttons: split side by side, split stacked (the new pane, right or
+  a `ratio`, its sides panes or further splits. **The pane frame**,
+  the same for every view (the user's decision): two compact rows, then
+  the view's content. First the pane's header, with nothing
+  view-specific: the view picker (a `DropdownMenu`) on the left and three
+  buttons on the right. Then, on its own line at every pane width, the
+  view's controls row (for Board, the board toolbar), which a view
+  supplies by rendering it inside `PaneToolbar` (a portal into the row;
+  the row is left out for a view with none). The three buttons are split
+  side by side, split stacked (the new pane, right or
   below, starts as a copy of the split one, view and settings; disabled
   with a tooltip when the halves wouldn't fit the minimum size) and close
   (the sibling, a pane or a whole split, takes the space, and the focus
   goes to its pane nearest the closed one; disabled for the last pane).
-  The 8px gaps between panes are the dividers (`role="separator"`, the
-  window splitter pattern): drag them, or focus one and use the arrow
+  The 1px lines between panes are the dividers (`role="separator"`, the
+  window splitter pattern; `z-10`, with an invisible grip reaching 4px
+  into the panes on both sides, and a 3px blue line on hover, focus and
+  drag): drag them, or focus one and use the arrow
   keys along its split (16px, 64px with Shift), Home and End;
   `aria-valuenow` is the first side's share in percent. Panes keep a
   minimum size (`PANE_SIZES` in `web/src/paneScreen.ts`: 288×160px, a
@@ -473,10 +482,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   stops matching its filters; a related task its filters hide is plain
   text, like an id not on the board, and so is a blocker (with its
   status, above). **Board toolbar**
-  (`web/src/components/BoardToolbar.tsx`): in the board pane's header
-  (`PaneToolbar`), between the view picker and the pane's buttons, its
-  controls on the right. Controls that change what the board shows go
-  there, in that one row (it wraps only when the pane is too narrow): the filters at
+  (`web/src/components/BoardToolbar.tsx`): the board view's controls
+  row, under the pane's header (`PaneToolbar`), its controls on the
+  right. Controls that change what the board shows go there, in that one
+  row (it wraps only when the pane is too narrow): the filters at
   the left end (below), and on the right the Columns and
   Sections selectors (above, Grouping fields), then the layout switcher
   and, right after it, the eye button (an icon-only `DropdownMenu` in
@@ -579,17 +588,23 @@ filesystem ──▶ server ──(websocket)──▶ web
   dimmed page behind a modal), `system-gray|blue|orange|green|red`. Use
   these names (`bg-grouped`, `text-label-secondary`), never raw colors; every page does. **Auto /
   Light / Dark:** the root route's component, `web/src/pages/Root.tsx`,
-  keeps the chosen theme in a `useState` (start: `auto`) and renders the
-  segmented picker, fixed in the top right corner of every page, over the
-  `<Outlet />`. The choice is never stored (user's decision): navigating
+  keeps the chosen theme in a `useState` (start: `auto`) and renders
+  every page under one slim top bar spanning the window (36px, a
+  `separator` line under it; the user's request, so little room goes to
+  it), with the theme's segmented picker (`size="small"`) at its right
+  end. The page fills the rest of the window and scrolls inside it. A
+  page puts its own part on the bar's left with `TopBarContent` (a portal
+  into the bar, `web/src/topBar.ts`): the project page puts "‹ Projects",
+  the project's name and the connection status there, and the welcome
+  page puts nothing (its own title stays on the page). The choice is never stored (user's decision): navigating
   keeps it, a reload or a new window starts at Auto. An effect sets
   `data-theme="light|dark"` on `<html>` (none for Auto). `index.css`
   redefines Tailwind's `dark` variant as "`data-theme="dark"`, or a dark
   system unless `data-theme="light"`", so the dark tokens and any `dark:`
   utility follow the choice, and Auto still follows the system live;
-  `color-scheme` is `light`, `dark` or `light dark` to match. Keep the top
-  right corner free (the board's connection status sits after the title
-  for this). If a page needs the theme, share it through a React context
+  `color-scheme` is `light`, `dark` or `light dark` to match. The bar's
+  right end is the picker's: page content in the bar goes on its left,
+  and nothing floats over the page. If a page needs the theme, share it through a React context
   from `Root`, not a store outside React. The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never

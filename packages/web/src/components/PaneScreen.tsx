@@ -205,10 +205,12 @@ export function PaneScreen() {
   )
 }
 
-// One pane: a header with the view picker, the view's toolbar (if any,
-// `PaneToolbar`) and the pane's buttons, then the view. In a wide pane the
-// header is one row; in a narrow one the toolbar goes on its own line
-// under the picker and the buttons.
+// One pane, the frame every view plugs into (the user's decision): the
+// pane's header, the same for every view (the view picker on the left;
+// split side by side, split stacked and close on the right), then the
+// view's own controls on the line below (what the view renders with
+// `PaneToolbar`; the row is left out for a view with none), then the view's
+// content, filling the rest.
 function Pane({
   elementId,
   leaf,
@@ -265,17 +267,11 @@ function Pane({
         width: rect.width,
         height: rect.height,
       }}
-      className="absolute flex flex-col rounded-xl border border-separator"
+      className="absolute flex flex-col"
     >
-      <header className="@container flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2 border-b border-separator px-2 py-2">
-        <div className="order-1">
-          <ViewPicker view={viewId} onChange={setView} />
-        </div>
-        <div
-          ref={setToolbarSlot}
-          className="order-3 min-w-0 basis-full empty:hidden @2xl:order-2 @2xl:basis-0 @2xl:grow"
-        />
-        <div className="order-2 ml-auto flex items-center gap-0.5 @2xl:order-3 @2xl:ml-0">
+      <header className="flex shrink-0 items-center gap-2 border-b border-separator px-2 py-1">
+        <ViewPicker view={viewId} onChange={setView} />
+        <div className="ml-auto flex items-center gap-0.5">
           <PaneButton
             label="Split side by side"
             disabledTitle="No room to split side by side"
@@ -308,8 +304,13 @@ function Pane({
           </PaneButton>
         </div>
       </header>
+      {/* The view's controls row */}
+      <div
+        ref={setToolbarSlot}
+        className="shrink-0 border-b border-separator px-2 py-1 empty:hidden"
+      />
       {/* The view scrolls its own content */}
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-xl">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         <PaneToolbarSlotContext value={toolbarSlot}>
           {/* Keyed by view: another view starts afresh */}
           <View key={viewId} state={content.state} setState={setState} />
@@ -382,11 +383,12 @@ function PaneButton({
 // Shift)
 const KEYBOARD_STEP = 16
 
-// The gap between two panes, which can be dragged to resize them. From
-// the keyboard (the window splitter pattern): it's focusable, the arrow
-// keys along its split move it, Home and End move it as far as it goes.
-// Screen readers hear it as a separator whose value is the first side's
-// share of the space, in percent.
+// The thin line between two panes, which can be dragged to resize them.
+// Its grip reaches a few pixels into the panes on both sides (over them),
+// so it's easy to catch. From the keyboard (the window splitter pattern):
+// it's focusable, the arrow keys along its split move it, Home and End
+// move it as far as it goes. Screen readers hear it as a separator whose
+// value is the first side's share of the space, in percent.
 function Divider({
   divider,
   screen,
@@ -476,13 +478,17 @@ function Divider({
       onPointerUp={endDrag}
       onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
-      className={`group absolute touch-none outline-none ${sideBySide ? 'cursor-col-resize' : 'cursor-row-resize'}`}
+      className={`group absolute z-10 touch-none bg-separator outline-none ${sideBySide ? 'cursor-col-resize' : 'cursor-row-resize'}`}
     >
-      {/* A line in the middle of the gap, shown while the divider is
-          hovered (after a moment, so passing over it doesn't flash),
-          dragged or focused from the keyboard */}
+      {/* The grip: 4px into the panes on each side */}
       <div
-        className={`pointer-events-none absolute rounded-full bg-system-blue opacity-0 transition-opacity group-hover:opacity-100 group-hover:delay-150 group-focus-visible:opacity-100 group-focus-visible:delay-0 group-data-dragging:opacity-100 group-data-dragging:delay-0 ${sideBySide ? 'inset-y-1 left-1/2 w-1 -translate-x-1/2' : 'inset-x-1 top-1/2 h-1 -translate-y-1/2'}`}
+        className={`absolute ${sideBySide ? '-inset-x-1 inset-y-0' : '-inset-y-1 inset-x-0'}`}
+      />
+      {/* A wider line over it, shown while the divider is hovered (after
+          a moment, so passing over it doesn't flash), dragged or focused
+          from the keyboard */}
+      <div
+        className={`pointer-events-none absolute bg-system-blue opacity-0 transition-opacity group-hover:opacity-100 group-hover:delay-150 group-focus-visible:opacity-100 group-focus-visible:delay-0 group-data-dragging:opacity-100 group-data-dragging:delay-0 ${sideBySide ? 'inset-y-0 left-1/2 w-[3px] -translate-x-1/2' : 'inset-x-0 top-1/2 h-[3px] -translate-y-1/2'}`}
       />
     </div>
   )
