@@ -2,18 +2,24 @@
 title: Keep a narrow pane's board controls on one line
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T12:34:27.854Z
+status: finished
+updatedAt: 2026-11-05T12:35:52.218Z
 createdAt: 2026-11-05T12:14:31.924Z
 summary: >-
-  A board pane's controls row (filters, Columns, Sections, layout, card
-  subtitle) stays one 22px line at every pane width down to the minimum,
-  instead of wrapping onto two or more lines: as the pane narrows, the
-  controls get more compact, and what doesn't fit moves into an overflow
-  menu, with every control still reachable.
+  A board pane's controls row never wraps: it stays one 22px line at every
+  width down to the 288px minimum. Each pane picks the roomiest step that
+  fits, from its controls' measured widths (a pure, tested module).
+  First, Columns and Sections show an icon instead of their name, and the
+  filter chips are cut down to 140px. Then the chips go into the Filter
+  button ("Filter · 2"), whose panel lists them, editable and removable,
+  with Reset. Then Columns, Sections, the layout switcher and the eye go
+  into a More (…) panel, one at a time from the right, each working as in
+  the row. Nested popovers close one at a time with Escape. AGENTS.md says
+  a new control in the row must say how it compacts.
 areas: [web]
 related: [ZgOxmWCUqcGOgzpjaWDtK, Zh3VKwlGLJCExbslLfuFg, U960ZmVbpr4Od7RTmpbqh]
 blockedBy: []
+pr: 43
 ---
 
 ## Definition
