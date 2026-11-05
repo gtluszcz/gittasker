@@ -11,7 +11,57 @@ import {
   zoomAround,
   zoomStep,
   ZOOM_STEPS,
+  KEEP_IN_VIEW,
+  scrollRoom,
 } from '@monorepo/web/src/graphZoom'
+
+// How much of the drawing (`drawn` long, with `room` before and after
+// it) is in a view of `view` scrolled to `scroll`
+function inView(drawn: number, room: number, view: number, scroll: number) {
+  const start = Math.max(room, scroll)
+  const end = Math.min(room + drawn, scroll + view)
+  return Math.max(0, end - start)
+}
+
+describe('scrollRoom', () => {
+  it('keeps a quarter of the pane covered at the far ends of a large drawing', () => {
+    expect(KEEP_IN_VIEW).toBe(0.25)
+    const room = scrollRoom(3000, 800)
+    expect(room).toBe(600)
+    const range = 3000 + 2 * room - 800
+    expect(inView(3000, room, 800, 0)).toBe(200)
+    expect(inView(3000, room, 800, range)).toBe(200)
+  })
+
+  it('keeps a small drawing whole in view, against any edge', () => {
+    // 3 cards at 10%: much smaller than the pane
+    const room = scrollRoom(60, 1000)
+    expect(room).toBe(940)
+    const range = 60 + 2 * room - 1000
+    // Scrolled all the way either way: against the pane's edge, all of it
+    // in view
+    expect(inView(60, room, 1000, 0)).toBe(60)
+    expect(inView(60, room, 1000, range)).toBe(60)
+    // And anywhere between, e.g. in the middle of the pane
+    expect(range).toBeGreaterThan(0)
+  })
+
+  it('lets every drawing move the whole width of the pane', () => {
+    for (const drawn of [0, 10, 200, 250, 800, 5000]) {
+      const room = scrollRoom(drawn, 1000)
+      const range = drawn + 2 * room - 1000
+      // At least the pane's width minus what stays in view
+      expect(range).toBeGreaterThanOrEqual(1000 - Math.min(drawn, 250))
+      // Never a negative room or range
+      expect(room).toBeGreaterThanOrEqual(0)
+      expect(range).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('has no room in a pane with no size yet', () => {
+    expect(scrollRoom(500, 0)).toBe(0)
+  })
+})
 
 describe('clampZoom', () => {
   it('keeps the zoom between 10% and 200%', () => {

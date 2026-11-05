@@ -2,17 +2,19 @@
 title: Zoom the Graph's canvas in and out
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T17:24:06.070Z
+status: finished
+updatedAt: 2026-11-05T17:28:17.629Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
   The Graph's canvas zooms from 10% to 200%: a trackpad pinch or Ctrl/Cmd +
-  wheel zooms around the pointer (the page's own zoom is untouched), and
-  zoom out / level (menu: Fit, 100%) / zoom in controls sit before the eye
-  in the controls row, folding into the level's menu in a narrow pane. The
-  drawing is scaled as a whole, edges at least a screen pixel wide; the
-  pan is now in graph units, and the zoom is per pane, copied on split,
-  kept for a new root, never stored.
+  wheel zooms around the pointer, which stays put on both axes (the page's
+  own zoom is untouched), and zoom out / level (menu: Fit, 100%) / zoom in
+  controls sit before the eye in the controls row, folding into the level's
+  menu in a narrow pane. The canvas pans freely at any zoom (room around the
+  drawing), stopping when a quarter of the pane, or the whole drawing if
+  smaller, is left in view. The drawing is scaled as a whole, edges at
+  least a screen pixel wide; the pan is in graph units, and the zoom is per
+  pane, copied on split, kept for a new root, never stored.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g]
@@ -45,6 +47,12 @@ size, and today the canvas only pans.
 ### User's decisions
 
 - "Zooming the canvas in and out", after the link settings.
+- Review round 1: "I'd like to be able to pan the canvas even if it's
+  very zoomed out." So the canvas pans freely at any zoom, in both
+  directions, whatever the drawing's size against the pane (a drawing
+  much smaller than the pane included), but never so far that the
+  drawing leaves the view entirely (the orchestrator's default), and the
+  point under the pointer stays put on both axes when zooming.
 
 ### Behaviour
 
@@ -106,7 +114,9 @@ The Graph's canvas zooms from 10% to 200%. Pinching on a trackpad, or
 Ctrl/Cmd + mouse wheel, zooms around the pointer. Zoom controls in the
 controls row (zoom out, the level with a Fit / 100% menu, zoom in) zoom
 from the mouse or keyboard. The zoom is per pane, copied on split and
-never stored, and a newly picked root keeps it.
+never stored, and a newly picked root keeps it. Since review round 1 the
+canvas pans freely at any zoom, so the point under the pointer stays
+put on both axes.
 
 ### What was done
 
@@ -154,15 +164,14 @@ never stored, and a newly picked root keeps it.
 
 ### Key findings
 
-- **How the pointer's point holds:** in a scroller, it can stay under
-  the pointer only along an axis where the drawing overflows the pane.
-  A drawing narrower than the pane is centred, and the view can't
-  scroll past the drawing's top or left. So zooming in from a fitted
-  graph that's narrower than the pane drifts sideways until the drawing
-  is wider than the pane, and zooming out at the very top drifts
-  vertically. Elsewhere the point holds to within a few pixels (scroll
-  positions round), measured with Ctrl + wheel and Cmd + wheel in
-  headless Chrome.
+- *Outdated since review round 1, which added room around the
+  drawing:* **How the pointer's point held:** in a scroller, it can stay
+  under the pointer only along an axis where the drawing overflows the
+  pane. A drawing narrower than the pane was centred, and the view
+  couldn't scroll past the drawing's top or left. So zooming in from a
+  fitted graph that's narrower than the pane drifted sideways until the
+  drawing was wider than the pane, and zooming out at the very top
+  drifted vertically.
 - **Zoom state while zooming:** the zoom is kept in `GraphView`'s state
   while it changes and saved in the pane's state 200ms after the last
   change, like the pan. Panes aren't memoized, so saving each pinch
@@ -190,7 +199,7 @@ never stored, and a newly picked root keeps it.
 - **Before zooming:** a zoom starts from the pan shown on screen (read
   from the scroll position), not the stored one, which can be out of
   the scroll range after a resize. So the point zoomed around is the one
-  the user sees.
+  the user sees. (Refined in review round 1, below.)
 
 ### Screenshots
 
@@ -201,8 +210,54 @@ to 150% light/dark (05, 06), split with the zoom copied (07), 10% dark
 (10), two narrow panes with the zoom folded, light (11), the folded menu
 (12) and dark (13).
 
-### Follow-ups
+### Review round 1
 
-- Optional: room around the drawing (or a free canvas) so the point
-  under the pointer can stay put even where the drawing doesn't fill
-  the pane.
+The user, trying the branch: "I'd like to be able to pan the canvas even
+if it's very zoomed out." The earlier follow-up (a free canvas) became
+part of this task.
+
+- **Free panning:** the canvas keeps native scrolling, so scrolling,
+  trackpad momentum and dragging the background stay smooth. The
+  drawing now has free room around it on every side: the pane's size
+  less what must stay in view, along each axis (`scrollRoom`, tested).
+  That room is computed from the pane's size, measured with a resize
+  observer and applied before paint. So at any zoom, and whatever its
+  size, the drawing goes anywhere in the pane: a 3-task graph at 10%
+  can sit in any corner. The old centring of a narrow drawing is gone;
+  the pan alone places it.
+- **Can't be lost:** the scroll range ends when only a quarter of the
+  pane's width or height, or the whole drawing if it's smaller, is
+  left in view at an edge.
+- **Pointer zoom on both axes:** with the room, the scroll position
+  never has to be clamped, so the point under the pointer stays put on
+  both axes at every zoom.
+  - A pinch made of many small steps drifted a few pixels, because
+    each step started from the scroll position, which rounds.
+  - A zoom now starts from the pan as kept, unless the scroll position
+    shows a different one by more than a pixel (the view held at the
+    room's edge).
+  - Measured with Ctrl + wheel in headless Chrome, zooming in and out
+    of a fitted, panned graph: within about a pixel on both axes.
+- **Unchanged:** Fit shows the whole graph centred across the pane
+  with its top at the 24px margin. A new root is centred and 24px from
+  the top (checked: 0.2px and 24px). The view keeps its place through
+  graph and setting changes, zoom and resizes (the root against the
+  pane's middle: the same before and after resizing the window). Node
+  clicks open the dialog at 10% after panning, and the background shows
+  the grab cursor. The pan is still saved 200ms after the last change.
+- Decisions:
+  - **The limit** is a quarter of the pane (`KEEP_IN_VIEW`), or the
+    whole drawing when it's smaller. It's a fraction rather than a
+    card's width, because a card's width at 10% is 26px, which is too
+    little to find the graph again. A small drawing can be moved right
+    up against any edge, but never past it.
+  - **Fit stays top-aligned** (not centred vertically), as before:
+    "unchanged" was asked, and it matches where a new root starts.
+  - **Room from a measured size**, not CSS container units: the room
+    logic stays one pure, tested function, and the pan re-applies in
+    the same frame as the resize. The resize observer that used to
+    re-apply the pan is gone, since the measured size now does that.
+- Screenshots (`z2-*.png`, same folder): a 3-task graph at 10% pushed
+  into the bottom right corner, light/dark (01, 02); this task's graph
+  (39 tasks) fitted, light/dark (03, 04), then panned off to the lower
+  left, dark/light (05, 06).

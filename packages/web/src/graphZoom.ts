@@ -129,3 +129,18 @@ export function fitView(
     },
   }
 }
+
+// How much of the pane the drawing always covers, along each side, however
+// far it's panned (or all of the drawing, if it's smaller): a quarter, so
+// the graph can't be lost off the edge
+export const KEEP_IN_VIEW = 0.25
+
+// The free room around the drawing on each side, along one axis, in
+// screen pixels: `drawn` is the drawing's length at the zoom, `view` the
+// pane's. The canvas scrolls over the drawing with this room before and
+// after it, so the drawing can be panned anywhere in the pane, at any zoom
+// and whatever its size, until only `KEEP_IN_VIEW` of the pane (or the
+// whole drawing) is left in view at an edge.
+export function scrollRoom(drawn: number, view: number): number {
+  return Math.max(0, view - Math.min(drawn, view * KEEP_IN_VIEW))
+}

@@ -18,6 +18,7 @@ import type { GraphPan } from '@monorepo/web/src/graphPane'
 import {
   clampZoom,
   fitView,
+  scrollRoom,
   wheelZoomFactor,
   zoomAround,
 } from '@monorepo/web/src/graphZoom'
@@ -56,7 +57,10 @@ export type GraphCanvasControls = {
 
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
 // under them, in a scroller that pans in every direction, by scrolling
-// (trackpad or mouse wheel) or by dragging the background, and zooms
+// (trackpad or mouse wheel) or by dragging the background, freely: room
+// around the drawing (`scrollRoom`) lets it go anywhere in the pane, at
+// any zoom and whatever its size, until only a quarter of the pane (or
+// the whole drawing, if it's smaller) is left in view at an edge. It zooms
 // (`zoom`, `graphZoom.ts`) by pinching on a trackpad or Ctrl/Cmd + wheel,
 // around the pointer, or from the zoom controls (`controls`). The nodes
 // are drawn first, unplaced and hidden, to measure them; the layout
@@ -105,6 +109,7 @@ export function GraphCanvas({
     return layoutGraph(nodes, graph.edges)
   }, [graph, sizes])
   const rootId = graph.nodes[0]?.id
+  const viewSize = useViewSize(scroller)
 
   const view = useView({
     scroller,
@@ -115,11 +120,17 @@ export function GraphCanvas({
     onPanChange,
     zoom,
     onZoomChange,
+    viewSize,
   })
   useImperativeHandle(controls, () => view, [view])
   const [dragging, setDragging] = useDragToPan(scroller)
   const width = layout?.width ?? 0
   const height = layout?.height ?? 0
+  // The free room around the drawing, so it pans anywhere in the pane
+  const room = {
+    x: scrollRoom(width * zoom, viewSize?.width ?? 0),
+    y: scrollRoom(height * zoom, viewSize?.height ?? 0),
+  }
 
   return (
     <div
@@ -146,16 +157,17 @@ export function GraphCanvas({
       }}
       className={`h-full overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue ${dragging === undefined ? 'cursor-grab' : 'cursor-grabbing'}`}
     >
-      {/* The drawing with a margin around it (the same at every zoom),
-          centred when it's narrower than the pane */}
+      {/* The drawing with free room around it (`scrollRoom`): the pan
+          puts it anywhere in the pane, at any zoom, keeping some of it in
+          view */}
       <div
-        style={{ padding: GRAPH_MARGIN }}
-        className="flex min-h-full w-max min-w-full items-start justify-center"
+        style={{ padding: `${String(room.y)}px ${String(room.x)}px` }}
+        className="w-max"
       >
         <div
           ref={sizer}
           style={{ width: width * zoom, height: height * zoom }}
-          className="relative shrink-0"
+          className="relative"
         >
           {/* Laid out at 100%, scaled to the zoom from its top left
               corner: nodes, edges and spacing together, the text drawn
@@ -352,6 +364,36 @@ function sameSizes(
   return true
 }
 
+// The canvas's visible size (without scrollbars), read whenever it
+// changes, before the browser paints (`flushSync`), so the room around
+// the drawing and the pan follow a resize in the same frame. `undefined`
+// until the first reading.
+function useViewSize(
+  scroller: RefObject<HTMLDivElement | null>
+): Size | undefined {
+  const [size, setSize] = useState<Size | undefined>(undefined)
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (element === null) return
+    const observer = new ResizeObserver(() => {
+      const next = { width: element.clientWidth, height: element.clientHeight }
+      // eslint-disable-next-line @eslint-react/dom/no-flush-sync
+      flushSync(() => {
+        setSize((current) =>
+          current?.width === next.width && current.height === next.height
+            ? current
+            : next
+        )
+      })
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [scroller])
+  return size
+}
+
 // Keeps the view where the pane's pan and zoom say, relative to the
 // root's card: the pan applied before paint when the canvas opens, when
 // the layout or the zoom changes and when the pane is resized; read back
@@ -368,6 +410,7 @@ function useView({
   onPanChange,
   zoom,
   onZoomChange,
+  viewSize,
 }: {
   scroller: RefObject<HTMLDivElement | null>
   sizer: RefObject<HTMLDivElement | null>
@@ -377,6 +420,8 @@ function useView({
   onPanChange: (pan: GraphPan) => void
   zoom: number
   onZoomChange: (zoom: number) => void
+  // The pane's size (`useViewSize`): a change re-applies the pan
+  viewSize: Size | undefined
 }): GraphCanvasControls & {
   zoomAt: (zoom: number, point: ViewPoint | undefined) => void
 } {
@@ -405,15 +450,24 @@ function useView({
       }, PAN_SAVE_DELAY)
     }
     // Zooms to `next` around `point` (`undefined`: the view's middle).
-    // From the pan as shown (the scroll position as far as it went), so
-    // the point is the one on screen.
+    // From the pan as shown (the scroll position as far as it went, e.g.
+    // against the edge of the room), so the point is the one on screen;
+    // but from the pan as kept when they differ only by the scroll
+    // position's rounding, which would otherwise add up over the many
+    // steps of a pinch.
     const zoomAt = (next: number, point: ViewPoint | undefined) => {
       const element = scroller.current
       const from = scale.current
       const to = clampZoom(next)
       if (element === null || to === from) return
+      const read = readPan(element, sizer.current, root.current, from)
+      const kept = current.current
       const shown =
-        readPan(element, sizer.current, root.current, from) ?? current.current
+        read === undefined ||
+        (Math.abs(read.x - kept.x) * from <= 1 &&
+          Math.abs(read.y - kept.y) * from <= 1)
+          ? kept
+          : read
       current.current = zoomAround(
         shown,
         from,
@@ -476,7 +530,9 @@ function useView({
       zoom,
       current.current
     )
-  }, [scroller, sizer, layout, rootId, zoom])
+    // A change of the pane's size (and so of the room around the drawing)
+    // keeps the root where it was in the view
+  }, [scroller, sizer, layout, rootId, zoom, viewSize])
 
   useLayoutEffect(() => {
     const element = scroller.current
@@ -490,13 +546,9 @@ function useView({
         current.current
       )
     }
-    // A change of the pane's size keeps the root where it was in the view
-    const resize = new ResizeObserver(apply)
-    resize.observe(element)
     const onScroll = () => {
       // The browser scrolled it, keeping it in range as the pane or the
       // drawing changed size: the pan stays, applied to the new size
-      // (whichever comes first, this or the resize observer)
       if (seen.current !== undefined && seen.current.size !== sizeOf(element)) {
         apply()
         return
@@ -551,7 +603,6 @@ function useView({
     element.addEventListener('scroll', onScroll, { passive: true })
     element.addEventListener('wheel', onWheel, { passive: false })
     return () => {
-      resize.disconnect()
       element.removeEventListener('scroll', onScroll)
       element.removeEventListener('wheel', onWheel)
       if (frame !== undefined) cancelAnimationFrame(frame)

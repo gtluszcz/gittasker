@@ -471,8 +471,16 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`system-red`), `related` gray (`system-gray`), red drawn over gray.
   **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
   by scrolling (trackpad or wheel) or by dragging the background (a
-  grab cursor; nodes keep their clicks), the drawing with a 24px margin,
-  centred when narrower than the pane. Nodes are `TaskCard`s,
+  grab cursor; nodes keep their clicks), **freely** (review round 1 of
+  task WCado3gcz3YJL1IsvCyKs, the user's request: "pan the canvas even
+  if it's very zoomed out"): free room around the drawing on every side
+  (`scrollRoom`, padding of the pane's size less what must stay in view,
+  from the pane's measured size, `useViewSize`) lets it go anywhere in
+  the pane, at any zoom and whatever its size, so a small graph at 10%
+  can sit in a corner. It can't be lost: panning stops when only a
+  quarter of the pane's width or height (`KEEP_IN_VIEW`), or the whole
+  drawing if it's smaller, is left in view at an edge (the browser's own
+  scroll range, so scrolling and dragging stay native and smooth). Nodes are `TaskCard`s,
   16rem wide (a board column), absolutely placed; they're drawn first,
   hidden, to be measured (a `ResizeObserver` with `flushSync`, like the
   board toolbar; the observer's border box sizes, which the zoom doesn't
@@ -485,7 +493,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   a box of the scaled size (so the scroll range fits it, and the layout
   is the same at every zoom); nodes, edges, arrowheads and spacing scale
   together, the text is drawn sharp (no `will-change`), the 24px margin
-  stays 24 screen pixels, and an edge's line is never thinner than one
+  of a new root and of Fit (`GRAPH_MARGIN`) stays 24 screen pixels, and
+  an edge's line is never thinner than one
   screen pixel. Range 10% to 200% (`MIN_ZOOM`, `MAX_ZOOM`). **Gestures:**
   a trackpad pinch arrives as `wheel` events with `ctrlKey`, and Ctrl or
   Cmd + a mouse wheel likewise; the canvas's non-passive `wheel` listener
@@ -507,9 +516,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   with no graph. Without a graph the other actions just set the zoom.
   The canvas does the zooming (`GraphCanvasControls`, `zoomTo` and
   `fit`, an imperative handle `GraphView` holds), so the pan changes in
-  step. The point under the pointer can only stay put along an axis the
-  drawing overflows: a drawing narrower than the pane is centred, and the
-  view can't scroll past the drawing's edges. **Live:**
+  step. With the free room, the point under the pointer stays put on
+  both axes at every zoom (except where the view is held at the room's
+  edge); a zoom starts from the pan as kept, unless the scroll position
+  shows another one (held at an edge), so the scroll position's rounding
+  doesn't add up over a pinch. **Live:**
   the graph is recomputed from the store's tasks, so titles, statuses
   and links follow the files. **Per pane** (`GraphPaneState`,
   `web/src/graphPane.ts`): the root, the eye's choice (start: the board's
