@@ -2,8 +2,8 @@
 title: Highlight a Graph edge's two cards on hover
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T18:33:58.334Z
+status: finished
+updatedAt: 2026-11-05T18:34:54.591Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
   Hovering over an edge in the Graph dims every card that isn't at either
@@ -15,6 +15,7 @@ areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 6FtRjJ4PpIVDvt1n2VpP7]
 blockedBy: []
+pr: 51
 ---
 
 ## Definition
