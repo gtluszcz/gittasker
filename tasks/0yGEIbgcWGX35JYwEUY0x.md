@@ -2,8 +2,8 @@
 title: Choose which links the Graph follows and how deep
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T13:57:31.588Z
+status: finished
+updatedAt: 2026-11-05T13:59:11.557Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
   Added a Links control to the Graph's controls row: per pane, which way
@@ -16,6 +16,7 @@ areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, a1YddpI18kVoJnIweIRyO]
 blockedBy: []
+pr: 45
 ---
 
 ## Definition
@@ -109,7 +110,7 @@ blocking chain.
 
 ### Summary
 
-Each Graph pane now has a Links control between the root combobox and
+Finished (PR #45). Each Graph pane now has a Links control between the root combobox and
 the eye. Its panel sets the direction and each link kind's depth; the
 graph redraws at once. The start settings are what each task lists,
 Blocked by All and Related 1 (the user's decision during the task). The
