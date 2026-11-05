@@ -102,20 +102,18 @@ describe('the board fields', () => {
   })
 
   for (const layout of ['horizontal', 'vertical'] as const) {
-    it(`make status columns (all five, in order) with local day sections, newest first, ${layout}`, () => {
+    it(`make status columns (only statuses with tasks, in order) with local day sections, newest first, ${layout}`, () => {
       expect(
         summary(
           groupBoard(tasks, BOARD_FIELDS.status, BOARD_FIELDS.day, layout)
         )
       ).toEqual([
-        { column: 'backlog: ', sections: [] },
         {
           column: 'to_do: a a0 b d',
           sections: ['2026-11-02: a a0', '2026-11-01: b', '2026-10-31: d'],
         },
         { column: 'in_progress: c', sections: ['2026-11-01: c'] },
         { column: 'finished: e', sections: ['2026-11-02: e'] },
-        { column: 'cancelled: ', sections: [] },
       ])
     })
   }
@@ -176,7 +174,7 @@ describe('the board fields', () => {
   })
 
   for (const layout of ['horizontal', 'vertical'] as const) {
-    it(`make type columns (all three: feature, fix, chore) with status sections, ${layout}`, () => {
+    it(`make type columns (only types with tasks, in type order) with status sections, ${layout}`, () => {
       const onlyFeatures = tasks.filter(
         ({ content }) => content.type === 'feature'
       )
@@ -189,11 +187,7 @@ describe('the board fields', () => {
             layout
           )
         )
-      ).toEqual([
-        { column: 'feature: a a0 d', sections: ['to_do: a a0 d'] },
-        { column: 'fix: ', sections: [] },
-        { column: 'chore: ', sections: [] },
-      ])
+      ).toEqual([{ column: 'feature: a a0 d', sections: ['to_do: a a0 d'] }])
       expect(
         summary(
           groupBoard(tasks, BOARD_FIELDS.type, BOARD_FIELDS.status, layout)

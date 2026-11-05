@@ -30,8 +30,8 @@ export type BoardField<Group extends string = string> = {
   reverseHorizontally?: boolean
 } & (
   | {
-      // A fixed set of groups, in order. As columns, every one of them is
-      // shown, even with no tasks (it collapses on its own then)
+      // A fixed set of groups, in order (only those with tasks are shown,
+      // as columns and as sections)
       groups: readonly Group[]
     }
   | {
@@ -78,20 +78,18 @@ export type BoardColumn = BoardGroup & {
 // by `sections` (if any), with the columns in their order for `layout`
 // (`reverseHorizontally`). Tasks keep their given order inside every
 // column and section (the board passes them newest `updatedAt` first, then
-// by id). Columns of a field with fixed groups include the empty ones;
-// sections never do.
+// by id). Only groups with tasks become columns or sections, whatever the
+// field (the user's decision): a column with no tasks isn't shown.
 export function groupBoard(
   tasks: readonly ParsedProjectTask[],
   columns: BoardField,
   sections: BoardField | undefined,
   layout: BoardLayout
 ): readonly BoardColumn[] {
-  const board = groupTasks(tasks, columns, true).map((column) => ({
+  const board = groupTasks(tasks, columns).map((column) => ({
     ...column,
     sections:
-      sections === undefined
-        ? undefined
-        : groupTasks(column.tasks, sections, false),
+      sections === undefined ? undefined : groupTasks(column.tasks, sections),
   }))
   return layout === 'horizontal' && columns.reverseHorizontally === true
     ? board.reverse()
@@ -100,13 +98,9 @@ export function groupBoard(
 
 function groupTasks(
   tasks: readonly ParsedProjectTask[],
-  field: BoardField,
-  keepEmpty: boolean
+  field: BoardField
 ): BoardGroup[] {
   const byGroup = new Map<string, ParsedProjectTask[]>()
-  if (keepEmpty && 'groups' in field) {
-    for (const group of field.groups) byGroup.set(group, [])
-  }
   for (const task of tasks) {
     // A set: a task is in a group once, even if listed twice
     for (const group of new Set(field.groupsOf(task))) {

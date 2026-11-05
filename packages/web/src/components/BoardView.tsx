@@ -34,10 +34,14 @@ import type {
   BoardPaneState,
   CardSubtitleState,
 } from '@monorepo/web/src/boardLayout'
+import {
+  closedIn,
+  columnKey,
+  toggleColumn,
+} from '@monorepo/web/src/closedColumns'
 import { ResetButton } from '@monorepo/web/src/components/BoardFilters'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
-import { LockFill } from '@monorepo/web/src/components/icons/LockFill'
 import { Mark } from '@monorepo/web/src/components/Mark'
 import { PaneToolbar } from '@monorepo/web/src/components/PaneToolbar'
 import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
@@ -152,6 +156,23 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
     [shownTasks, columnField, sectionField, layout]
   )
   const noMatches = filters.length > 0 && shownTasks.length === 0
+  // No task at all, and no filter to blame: the board would have no columns
+  const noTasks = filters.length === 0 && shownTasks.length === 0
+  // The columns closed with their chevrons, for this project
+  const closedColumns = useMemo(
+    () => closedIn(state.closedColumns, projectId ?? ''),
+    [state.closedColumns, projectId]
+  )
+  const onToggleColumn = useCallback(
+    (key: string) => {
+      if (projectId === undefined) return
+      setState((current) => ({
+        ...current,
+        closedColumns: toggleColumn(current.closedColumns, projectId, key),
+      }))
+    },
+    [projectId, setState]
+  )
   // The task shown in the dialog, and the card that opened it (where the
   // focus goes back to). Only the id: the task itself is read live, so the
   // dialog follows edits to its file, and closes if it leaves this pane's
@@ -195,16 +216,18 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
                 }}
               />
             )}
-            {/* Keyed by project: the columns' hand settings start over for
-                another project. Hidden, not removed, when no task matches,
-                so they're kept for when the filters change */}
+            {noTasks && <NoTasks />}
+            {/* Keyed by project: another project's board starts afresh.
+                Hidden, not removed, when it has no columns */}
             <Board
               key={project.id}
-              hidden={noMatches}
+              hidden={noMatches || noTasks}
               columns={columns}
               columnFieldId={grouping.columns}
               columnField={columnField}
               sectionField={sectionField}
+              closedColumns={closedColumns}
+              onToggleColumn={onToggleColumn}
               onOpenTask={onOpenTask}
             />
           </div>
@@ -245,31 +268,40 @@ function NoMatches({ onReset }: { onReset: () => void }) {
   )
 }
 
+// In place of the board when the project has no tasks (and no filters)
+function NoTasks() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+      <p className="text-[17px] text-label-secondary">No tasks yet</p>
+    </div>
+  )
+}
+
 // The columns, in the layout chosen in the board toolbar: side by side
-// (horizontal) or stacked (vertical). An empty column (only a field with
-// fixed groups, such as status, has them) collapses to a strip on its own
-// (narrow, or short when vertical), and expands again when a task arrives.
-// Its chevron sets it by hand instead, and a hand setting sticks while the
-// pane shows the board, in both layouts, shown by a lock next to the
-// chevron; the lock's click makes the column automatic again. Hand
-// settings are kept per field and group, so each field's columns keep
-// their own. Not saved anywhere (the user's rule): this board's React
-// state, so each pane has its own (a split's new pane starts with none),
-// gone on reload or another project.
+// (horizontal) or stacked (vertical). Only columns with tasks are here
+// (`groupBoard`), so a column comes and goes with its tasks. Each opens and
+// closes with its chevron only, closed being a strip (narrow, or short when
+// vertical); every column starts open. Which ones are closed is the pane's
+// state (`closedColumns`, per field and group, `closedColumns.ts`).
 function Board({
   hidden,
   columns,
   columnFieldId,
   columnField,
   sectionField,
+  closedColumns,
+  onToggleColumn,
   onOpenTask,
 }: {
   hidden: boolean
   columns: readonly BoardColumn[]
-  // The columns' field, and its id (which keeps hand settings apart)
+  // The columns' field, and its id (which keeps each field's columns apart)
   columnFieldId: string
   columnField: BoardField
   sectionField: BoardField | undefined
+  // The keys (`columnKey`) of the columns closed by their chevrons
+  closedColumns: ReadonlySet<string>
+  onToggleColumn: (key: string) => void
   onOpenTask: (taskId: string) => void
 }) {
   const { layout } = useBoardLayout()
@@ -284,16 +316,11 @@ function Board({
     const element = scroller.current
     if (startAtEnd && element !== null) element.scrollLeft = element.scrollWidth
   }, [startAtEnd, columnFieldId])
-  const [collapsedByHand, setCollapsedByHand] = useState<
-    // By column key (field and group). `undefined`: automatic (never set,
-    // or unlocked)
-    Partial<Record<string, boolean | undefined>>
-  >({})
-  // The column whose chevron or lock was just clicked: the chevron of its
-  // visible state gets the focus, since the clicked button is hidden now
-  // (or, for a lock that changed nothing, is about to fade out). `request`
-  // counts the clicks, so every click asks again. Only in the layout it was
-  // clicked in: after a switch, the focus stays on the switcher.
+  // The column whose chevron was just clicked: the chevron of its visible
+  // state gets the focus, since the clicked button is hidden now.
+  // `request` counts the clicks, so every click asks again. Only in the
+  // layout it was clicked in: after a switch, the focus stays on the
+  // switcher.
   const [focus, setFocus] = useState<
     { column: string; layout: BoardLayout; request: number } | undefined
   >(undefined)
@@ -321,33 +348,20 @@ function Board({
       }
     >
       {columns.map((column) => {
-        const key = `${columnFieldId}:${column.group}`
-        const byHand = collapsedByHand[key]
-        const collapsed = byHand ?? column.tasks.length === 0
+        const key = columnKey(columnFieldId, column.group)
         const props = {
           label: columnField.label(column.group),
           mark: columnField.mark?.(column.group),
           column,
           sectionField,
-          collapsed,
-          byHand: byHand !== undefined,
+          collapsed: closedColumns.has(key),
           onOpenTask,
           focusRequest:
             focus?.column === key && focus.layout === layout
               ? focus.request
               : undefined,
           onToggle: () => {
-            setCollapsedByHand((current) => ({
-              ...current,
-              [key]: !collapsed,
-            }))
-            requestFocus(key)
-          },
-          onUnlock: () => {
-            setCollapsedByHand((current) => ({
-              ...current,
-              [key]: undefined,
-            }))
+            onToggleColumn(key)
             requestFocus(key)
           },
         }
@@ -370,17 +384,15 @@ type ColumnProps = {
   // Its tasks, and its sections if the board has them
   column: BoardColumn
   sectionField: BoardField | undefined
+  // Closed by its chevron: shown as a strip
   collapsed: boolean
-  // Set by hand (the chevron), not automatic: the lock shows
-  byHand: boolean
   focusRequest: number | undefined
   onToggle: () => void
-  onUnlock: () => void
   onOpenTask: (taskId: string) => void
 }
 
-// Moves the focus to the chevron that's shown after a chevron or lock
-// click, since the clicked button is hidden now. Once per request: not
+// Moves the focus to the chevron that's shown after a chevron click,
+// since the clicked button is hidden now. Once per request: not
 // again when the column changes on its own later, nor for the request a
 // column was mounted with (a layout switch back).
 function useChevronFocus(focusRequest: number | undefined, collapsed: boolean) {
@@ -397,61 +409,6 @@ function useChevronFocus(focusRequest: number | undefined, collapsed: boolean) {
   return { collapseButton, expandButton }
 }
 
-// The lock next to a column's chevron: shown only while the column is set
-// by hand, and a click makes it automatic again. Always rendered: its slot
-// grows from nothing along `axis` (a grid track animating `0fr` to `1fr`),
-// pushing what follows right (`x`, a row) or down (`y`, the sideways
-// strip), while the icon fades and scales in; hiding it reverses that.
-// Hidden, it's `inert`: out of the tab order and the accessibility tree.
-function UnlockButton({
-  label,
-  byHand,
-  onUnlock,
-  axis,
-}: {
-  label: string
-  byHand: boolean
-  onUnlock: () => void
-  axis: 'x' | 'y'
-}) {
-  const name = `Unlock ${label} (back to automatic)`
-  return (
-    <div
-      inert={!byHand}
-      className={`grid transition-[grid-template-columns,grid-template-rows,margin] duration-200 ease-in-out motion-reduce:transition-none ${lockSlot[axis][byHand ? 'shown' : 'hidden']}`}
-    >
-      {/* Clips the button while the track is smaller than it. `p-0.5`
-          leaves room for the focus ring, and `-m-0.5` takes it back, so the
-          hidden slot still takes no space */}
-      <div className="-m-0.5 min-h-0 min-w-0 overflow-hidden p-0.5">
-        <button
-          type="button"
-          aria-label={name}
-          title={name}
-          onClick={onUnlock}
-          className={`flex rounded-md transition-[opacity,scale] duration-200 ease-in-out hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue motion-reduce:transition-none ${axis === 'x' ? 'p-1' : 'p-1.5'} ${byHand ? '' : 'scale-50 opacity-0'}`}
-        >
-          <LockFill />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// The lock's slot, per axis. In a row (`x`), the row's `gap-2` stays
-// between the chevron and the slot even when it's empty, so the hidden
-// slot cancels it (`-ml-2`) and takes no room; shown, `-ml-1` and `-my-1`
-// match the chevron's `-m-1`, so the icons are as far apart as the
-// chevron is from the title, and the row keeps its height. In the strip
-// (`y`), the chevron and the lock share a column with no gap.
-const lockSlot = {
-  x: {
-    shown: '-my-1 -ml-1 grid-cols-[1fr]',
-    hidden: '-my-1 -ml-2 grid-cols-[0fr]',
-  },
-  y: { shown: 'grid-rows-[1fr]', hidden: 'grid-rows-[0fr]' },
-} as const
-
 // One column of the horizontal layout. Both states are always
 // rendered: the full column and, on top of it, the collapsed strip.
 // `data-collapsed` picks which one shows; the `.board-column` block in
@@ -462,10 +419,8 @@ function Column({
   column,
   sectionField,
   collapsed,
-  byHand,
   focusRequest,
   onToggle,
-  onUnlock,
   onOpenTask,
 }: ColumnProps) {
   const { collapseButton, expandButton } = useChevronFocus(
@@ -503,12 +458,6 @@ function Column({
           >
             <Chevron direction="left" />
           </button>
-          <UnlockButton
-            label={label}
-            byHand={byHand}
-            onUnlock={onUnlock}
-            axis="x"
-          />
           <span className="ml-auto font-normal tabular-nums">
             {column.tasks.length}
           </span>
@@ -525,25 +474,16 @@ function Column({
         inert={!collapsed}
         className={`board-column-strip absolute inset-x-0 top-1 bottom-0 flex flex-col items-center gap-3 rounded-xl bg-grouped-secondary py-2 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
-        {/* The lock under the chevron, close to it */}
-        <div className="flex flex-col items-center">
-          <button
-            ref={expandButton}
-            type="button"
-            aria-label={`Expand ${label}`}
-            aria-expanded="false"
-            onClick={onToggle}
-            className="rounded-md p-1.5 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
-          >
-            <Chevron direction="right" />
-          </button>
-          <UnlockButton
-            label={label}
-            byHand={byHand}
-            onUnlock={onUnlock}
-            axis="y"
-          />
-        </div>
+        <button
+          ref={expandButton}
+          type="button"
+          aria-label={`Expand ${label}`}
+          aria-expanded="false"
+          onClick={onToggle}
+          className="rounded-md p-1.5 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+        >
+          <Chevron direction="right" />
+        </button>
         <Mark mark={mark} />
         <span className="whitespace-nowrap [writing-mode:vertical-rl]">
           {label}
@@ -566,10 +506,8 @@ function VerticalColumn({
   column,
   sectionField,
   collapsed,
-  byHand,
   focusRequest,
   onToggle,
-  onUnlock,
   onOpenTask,
 }: ColumnProps) {
   const { collapseButton, expandButton } = useChevronFocus(
@@ -602,12 +540,6 @@ function VerticalColumn({
           >
             <Chevron direction="up" />
           </button>
-          <UnlockButton
-            label={label}
-            byHand={byHand}
-            onUnlock={onUnlock}
-            axis="x"
-          />
           <span className="ml-auto font-normal tabular-nums">
             {column.tasks.length}
           </span>
@@ -638,12 +570,6 @@ function VerticalColumn({
         >
           <Chevron direction="down" />
         </button>
-        <UnlockButton
-          label={label}
-          byHand={byHand}
-          onUnlock={onUnlock}
-          axis="x"
-        />
         <span className="ml-auto font-normal tabular-nums">
           {column.tasks.length}
         </span>
@@ -656,7 +582,7 @@ function VerticalColumn({
 // per section (only the sections with tasks, in their field's order), each
 // under a small label, in both layouts (in the vertical one the label
 // spans the full width). The label is quiet on purpose: it separates the
-// sections, and mustn't compete with the card titles. A collapsed column
+// sections, and mustn't compete with the card titles. A closed column
 // shows none of this.
 function ColumnTasks({
   column,

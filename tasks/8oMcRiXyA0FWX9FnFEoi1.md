@@ -2,8 +2,8 @@
 title: Hide empty board columns and drop the lock
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T17:14:34.970Z
+status: in_progress
+updatedAt: 2026-11-05T17:22:08.074Z
 createdAt: 2026-11-05T17:14:34.970Z
 summary: >-
   The board shows only columns that have tasks, whatever they group by;
@@ -96,3 +96,80 @@ tasks) or not, and the user opens and closes it by hand.
 - The report has screenshots of the board grouped by Status and by
   Type, with a column closed, in both layouts, in light and dark.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+The board shows only columns with tasks, for every field and in both
+layouts; each column opens and closes with its chevron alone, starting
+open; the lock and the automatic collapse are gone. Which columns are
+closed is now part of the board pane's state, so a split copies it.
+
+### What was done
+
+- Grouping: columns are made only for groups with tasks, fixed groups
+  (Status, Type) included, in the field's order. Sections were already
+  like this. The field definitions' comments no longer promise every
+  fixed group as a column.
+- Closed columns: a new pure module keeps the closed columns as a list
+  of keys (field and group) for the project they were set on, with a
+  toggle; it's a new `closedColumns` entry of the board pane's state
+  (start: none, all open). The board reads it and the chevron toggles
+  it; there's no other way a column opens or closes.
+- Removed the lock button, its sliding slot, the "automatic" state and
+  the lock icon component (used nowhere else).
+- "No tasks yet" in place of the board when the project has no parsed
+  tasks and no filters; "No tasks match the filters" is unchanged.
+- Tests: grouping (no empty columns for fixed groups, none with no
+  tasks, a column coming and going as tasks change, and "no column is
+  empty" in the every-pair-of-fields check), the real fields' tests, the
+  filter tests (a filtered group with no tasks gives no column), and the
+  new closed-columns tests.
+- `AGENTS.md`: the board, the field definitions, Status, Day, Type,
+  filters, layouts and icons updated; the lock, automatic collapse and
+  "fixed groups as columns are all shown even when empty" removed.
+
+### How it was tested
+
+- `yarn lint`, `yarn test`.
+- The browser build with the standalone server on a demo repo with
+  to do, in progress and finished tasks of types feature and fix (no
+  backlog, cancelled or chore), driven by a headless Chrome script:
+  - Status columns: To do, In progress, Finished only; no lock anywhere.
+  - Closing In progress moves the focus to its expand chevron; it stays
+    closed after a layout switch, after switching the columns to Type
+    and back, and in both panes after a split.
+  - Type columns: Feature and Fix only; Fix closed.
+  - Live: moving the two in-progress tasks to cancelled and backlog
+    hid In progress and showed Backlog and Cancelled; moving them back
+    brought In progress back, still closed.
+  - A Status filter on Finished shows the Finished column alone.
+  - A project with no tasks shows "No tasks yet".
+- Screenshots (local, in the orchestrator's scratchpad `shots/`, `c1-`
+  prefix): `01-status-horizontal`, `02-status-vertical`,
+  `03-type-vertical`, `04-type-horizontal` (each `-light` and `-dark`,
+  one column closed), `05-live-moved-light`, `06-filtered-light`,
+  `07-split-light`, `08-no-tasks-light`.
+
+### Decisions
+
+- **The closed state moved from the board's React state into the
+  pane's state** (`BoardPaneState`), as the definition asks for a split
+  to copy it. Stored as a list of keys rather than a record, so the
+  default (`undefined`, all open) needs no entries.
+- **Per project**, like the filters: another project starts with every
+  column open, as the board did before (it was keyed by project). Closing
+  a column in another project drops the first project's closed columns,
+  as setting a filter there does.
+- **Closed is the only state stored**: open is the default, so a column
+  never touched and one opened again look the same, and nothing is
+  "automatic".
+- **"No tasks yet" counts parsed tasks:** with only unreadable files,
+  the broken-files strip shows above "No tasks yet".
+- The closed strip's look, animation and the chevrons' focus handling
+  are unchanged; only the lock was taken out of them.
+
+### Follow-ups
+
+- None found.
