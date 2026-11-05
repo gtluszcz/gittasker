@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { TaskCard } from '@monorepo/web/src/components/TaskCard'
+import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
 import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
@@ -82,6 +82,8 @@ export function GraphCanvas({
   zoom,
   onZoomChange,
   onOpenTask,
+  onMakeRoot,
+  focusRoot,
 }: {
   // The scroller, where the dialog looks for the node to focus
   ref: RefObject<HTMLDivElement | null>
@@ -94,6 +96,11 @@ export function GraphCanvas({
   zoom: number
   onZoomChange: (zoom: number) => void
   onOpenTask: (taskId: string) => void
+  // A task card's Shift+click or Shift+Enter (`rootGesture.ts`)
+  onMakeRoot: (taskId: string) => void
+  // Whether the root's card takes the focus once the canvas is first laid
+  // out (a root picked from a card that had it); read when it opens
+  focusRoot: boolean
 }) {
   const scroller = ref
   // The drawing's box: as large as the drawing at the zoom
@@ -127,6 +134,16 @@ export function GraphCanvas({
     viewSize,
   })
   useImperativeHandle(controls, () => view, [view])
+  // The root's card is focusable once it's placed (not hidden any more);
+  // without scrolling, so the view stays where `useView` put it
+  const focusing = useRef(focusRoot)
+  useLayoutEffect(() => {
+    if (!focusing.current || layout === undefined || rootId === undefined) {
+      return
+    }
+    focusing.current = false
+    taskCard(scroller.current, rootId)?.focus({ preventScroll: true })
+  }, [scroller, layout, rootId])
   const [dragging, setDragging] = useDragToPan(scroller)
   const width = layout?.width ?? 0
   const height = layout?.height ?? 0
@@ -202,6 +219,7 @@ export function GraphCanvas({
                     key={node.id}
                     task={node.task}
                     onOpen={onOpenTask}
+                    onMakeRoot={onMakeRoot}
                     style={style}
                   />
                 ) : (

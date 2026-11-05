@@ -2,13 +2,16 @@
 title: Make a Graph card the root with Shift+click
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T18:25:49.694Z
+status: in_progress
+updatedAt: 2026-11-05T18:31:22.618Z
 createdAt: 2026-11-05T18:25:49.694Z
 summary: >-
-  Shift+click on a task card in the Graph makes that task the pane's root
-  (a plain click still opens the task dialog), so the user can walk the
-  graph from card to card without the root combobox.
+  Shift+click anywhere on a Graph task card (its id button included), or
+  Shift+Enter on its focused title, makes that task the pane's root
+  through the combobox's own path (same Links and zoom, the new root's
+  start view), without opening the dialog or selecting text; the root's
+  own card and placeholders do nothing, Shift with another modifier
+  isn't the gesture, and the board's cards are unchanged.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, Qp1uxuDd7eIfVjAQmbcHJ]
@@ -81,3 +84,75 @@ into the root combobox.
 - The report has screenshots of a graph before and after a
   shift-click, in light and dark.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Shift+click (and Shift+Enter) on a Graph task card makes it the pane's
+root, exactly as a pick in the root combobox. A plain click still opens
+the dialog, and the board's cards behave as before.
+
+### What was done
+
+- The shared task card takes an optional "make root" handler, which
+  only the Graph's nodes get. With it, Shift + a click anywhere on the
+  card is caught in the capture phase, before the title button and the
+  subtitle's buttons. So a shift-click on the id button makes the card
+  the root and copies nothing, and nothing opens the dialog. Shift +
+  mouse down is prevented too, so the page's text selection isn't
+  extended and the focus doesn't move. Shift+Enter on the card's title
+  button does the same; the click Enter would make is prevented, so the
+  dialog doesn't open.
+- The Graph view turns the gesture into the combobox's own `setRoot`
+  call: the same Links settings and zoom, the pan reset to the new
+  root's start view, and the combobox shows the new title. A
+  shift-click on the root's own card changes nothing (no dialog, no
+  re-pick). Placeholder nodes have no handler, so they do nothing.
+- Focus: the canvas is keyed by the root, so a new root replaces it,
+  along with the focused card. When the focus was in the graph as the
+  root changed (Shift+Enter), the new canvas focuses the new root's
+  card once it's laid out, without scrolling, so the start view stays.
+  A root picked in the combobox, or by a mouse shift-click while the
+  focus is elsewhere, leaves the focus where it was.
+- Pure logic with tests: what counts as the gesture (Shift alone) and
+  what root it picks (none on the root's own card).
+- AGENTS.md documents the gesture in the Graph's Canvas paragraph.
+
+### How it was tested
+
+- `yarn lint` and `yarn test` pass (7 new tests).
+- In headless Chrome against this repo's tasks (standalone server on
+  port 3600, browser build), with the root "Add a Graph view of how
+  tasks relate":
+  - A shift-click on a child card's body made it the root: the
+    combobox showed its title, no dialog opened, no text was selected
+    and the focus stayed in the combobox.
+  - A shift-click on the root's own card changed nothing.
+  - A shift-click on another card's id button made that card the root
+    and copied nothing; a plain click on the id copied it.
+  - A plain click on a title opened the dialog.
+  - Shift+Enter on a focused card made it the root and focused the new
+    root's card, with no dialog. Enter alone then opened the dialog.
+- Screenshots (the blue outline marks the card about to be
+  shift-clicked; it was added by the script, not the app):
+  - `s1-01-before-light.png`, `s1-02-before-dark.png`
+  - `s1-03-after-dark.png`, `s1-04-after-light.png`
+
+### Decisions
+
+- Shift with Ctrl, Alt or Cmd isn't the gesture: those clicks behave
+  as before (they open the dialog), so modifier combinations the OS or
+  browser may use are left alone.
+- The card's own buttons: a shift-click on them makes the card the
+  root too (the orchestrator's default). It was simple, since the card
+  catches the click before its buttons.
+- Shift+Enter (the orchestrator's default) is handled as a key press on
+  the title button rather than relying on the click Enter makes
+  carrying the Shift key, which browsers don't promise.
+- The new root's card gets the focus only when the focus was in the
+  graph. Otherwise a keyboard user would lose the focus to the page
+  when the canvas is replaced; a combobox pick keeps its focus as
+  before.
+- Shift+Space isn't handled specially. The browser makes a click on key
+  release, and if that click carries Shift, it's the gesture.

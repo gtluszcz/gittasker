@@ -15,6 +15,7 @@ import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
 import { clampZoom, zoomStep } from '@monorepo/web/src/graphZoom'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
+import { gestureRoot } from '@monorepo/web/src/rootGesture'
 import { traverseGraph } from '@monorepo/web/src/taskGraph'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
@@ -29,7 +30,8 @@ const ZOOM_SAVE_DELAY = 200
 // control sets (`traverseGraph` with the pane's `graphRules`, laid out by
 // `layoutGraph`). Nodes are the
 // board's task cards, showing what the eye button chose; a click opens
-// the task dialog. The canvas zooms (`graphZoom.ts`), from a pinch,
+// the task dialog, Shift+click (or Shift+Enter) makes the task the root
+// (`rootGesture.ts`). The canvas zooms (`graphZoom.ts`), from a pinch,
 // Ctrl/Cmd + wheel or the controls row's zoom controls. Live: the graph
 // follows edits to the task files. Every setting is the pane's own
 // (`GraphPaneState`); the board's filters don't apply here.
@@ -94,6 +96,30 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     },
     [setState, zoom]
   )
+  const canvas = useRef<HTMLDivElement>(null)
+  // Whether the next canvas gives its root's card the focus: when the
+  // focus was in the graph as the root changed (Shift+Enter on a card),
+  // since that canvas, and so the focused card, is replaced. Not for a
+  // root picked in the combobox, which keeps the focus.
+  const [focusRoot, setFocusRoot] = useState(false)
+  const pickRoot = useCallback(
+    (root: string | undefined) => {
+      setFocusRoot(false)
+      setRoot(root)
+    },
+    [setRoot]
+  )
+  // A card's Shift+click or Shift+Enter: its task becomes the root, as if
+  // picked in the combobox; the root's own card changes nothing
+  const makeRoot = useCallback(
+    (taskId: string) => {
+      const next = gestureRoot(taskId, root)
+      if (next === undefined) return
+      setFocusRoot(canvas.current?.contains(document.activeElement) ?? false)
+      setRoot(next)
+    },
+    [root, setRoot]
+  )
   // A change applies at once; the pan, kept relative to the root's card,
   // keeps the root where it is
   const setLinks = useCallback(
@@ -125,7 +151,6 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const onOpenTask = useCallback((id: string) => {
     setOpenTask({ id, openedFrom: id })
   }, [])
-  const canvas = useRef<HTMLDivElement>(null)
   // The canvas's zoom: around the view's middle, keeping the pan in step.
   // With no graph, the zoom is just set, for the next one.
   const canvasControls = useRef<GraphCanvasControls>(null)
@@ -150,7 +175,7 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
         <GraphToolbar
           tasks={tasks}
           root={root === undefined ? undefined : tasksById.get(root)}
-          onPickRoot={setRoot}
+          onPickRoot={pickRoot}
           links={links}
           onLinksChange={setLinks}
           zoom={zoom}
@@ -173,6 +198,8 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
           zoom={zoom}
           onZoomChange={setZoom}
           onOpenTask={onOpenTask}
+          onMakeRoot={makeRoot}
+          focusRoot={focusRoot}
         />
       )}
 

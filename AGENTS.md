@@ -541,7 +541,18 @@ filesystem ──▶ server ──(websocket)──▶ web
   scale), and laid out again when one changes size (a title, the
   eye's choice), before paint. A click on a node opens the task dialog
   (every task, no filters; the focus goes back to the node), at any
-  zoom. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
+  zoom. **Shift+click** on a task node (task 6FtRjJ4PpIVDvt1n2VpP7, the
+  user's request), anywhere on it, its id button included (caught
+  before the button, so nothing is copied), or Shift+Enter on its
+  focused title, makes it the pane's root through the combobox's own
+  path (`GraphView`'s `setRoot`: same Links and zoom, the new root's
+  start view, the combobox shows its title), without opening the
+  dialog, selecting text or moving the focus. Shift with Ctrl, Alt or
+  Cmd isn't the gesture; the root's own card and placeholders do
+  nothing (`web/src/rootGesture.ts`, tested). When the focus was in the
+  graph (Shift+Enter), the new root's card gets it (without scrolling),
+  since the keyed canvas is replaced. `TaskCard` does it only with an
+  `onMakeRoot` prop, which the board doesn't pass. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside
   a box of the scaled size (so the scroll range fits it, and the layout
