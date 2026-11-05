@@ -490,12 +490,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   scroll (a scroll the browser makes to keep the position in range after
   a resize isn't saved). The board's filters don't apply.
   The Board view is **one kanban board for the
-  whole project**, never split by worktree: columns (with counts; the
-  board scrolls sideways when narrow; an empty column collapses to a
-  sideways strip, and its chevron overrides that by hand, kept in the
-  board's React state per field and group and never saved; a column set
-  by hand shows a lock next to its chevron, whose space slides open and
-  shut, and a click on the lock makes the column automatic again), each
+  whole project**, never split by worktree, inset from the pane's edges
+  by as much as the gap between its columns (16px on every side, in
+  both layouts; the user's review decision, "same as gap"): columns (with counts; the
+  board scrolls sideways when narrow), **only those with tasks** (task
+  8oMcRiXyA0FWX9FnFEoi1, the user's decision: "the columns on the board
+  that don't have any tasks should not be displayed"), whatever the
+  field, counting the tasks the pane's filters leave, so a column comes
+  and goes live with its tasks; with no tasks and no filters the board
+  says "No tasks yet". Each column opens and closes **with its chevron
+  only** (closed: a sideways strip with its name and count, compact
+  (the user's review): 34px wide, the 22px chevron (`CONTROL_SQUARE`)
+  with 6px (`p-1.5`) around it, 12px text), starting
+  open; nothing opens or closes one on its own, and there's no lock or
+  "automatic" state (removed by the same task). Which columns are closed
+  is the board pane's (`closedColumns` in `BoardPaneState`,
+  `web/src/closedColumns.ts`, tested): per field and group
+  (`columnKey`), for the project it was set on, like the filters, so a
+  column that goes and comes back, or a layout switch, keeps it; a split
+  copies it; never stored. Each column is
   optionally split into sections, wide rounded cards with the title and,
   below it, a subtitle of the items chosen with the toolbar's eye button
   (below, Card subtitle), and
@@ -548,9 +561,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   `BOARD_FIELDS` (`web/src/boardFields.ts`): its name, `groupsOf(task)`
   (the groups a task falls in; a list, so a field with several values per
   task fits; never empty, or the task isn't on the board, so a task with
-  no value gets a group of its own, e.g. "No area"), the groups' order (fixed `groups`, which as
-  columns are all shown even when empty, or `compare` for open-ended
-  groups, shown only with tasks), `label(group)` and an optional
+  no value gets a group of its own, e.g. "No area"), the groups' order (fixed `groups`
+  or, for open-ended groups, `compare`; either way only groups with
+  tasks are shown), `label(group)` and an optional
   `mark(group)`, a `GroupMark` (`web/src/boardGrouping.ts`): what sets a
   group apart before its label, as data, either `{ kind: 'dot', color }`
   (a background class) or `{ kind: 'icon', icon, color }` (an icon
@@ -563,8 +576,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   timeline, and the board then starts scrolled to the right end (when it
   opens, switches to those columns or to the horizontal layout), so the
   first groups are in view. `web/src/boardGrouping.ts` knows no
-  field: `groupBoard(tasks, columns, sections, layout)` (sections never
-  include empty groups; tasks keep their order everywhere), and `chooseColumns` /
+  field: `groupBoard(tasks, columns, sections, layout)` (columns and
+  sections never include empty groups; tasks keep their order everywhere), and `chooseColumns` /
   `chooseSections`, the selector rules (the columns' field is disabled in
   Sections; choosing the sections' field in Columns swaps the two, the
   user's decision). The board and the toolbar read everything from the
@@ -574,25 +587,24 @@ filesystem ──▶ server ──(websocket)──▶ web
   passed down through `BoardGroupingContext` (`useBoardGrouping()`, in
   `web/src/boardLayout.ts`), like the layout. **Status**
   (fixed groups in `TASK_STATUSES` order, each with its status color):
-  all five columns always shown; as sections, one per status with tasks
-  there, its label with the status dot. **Day** (the calendar day of
+  one column per status with tasks, in that order; as sections, one per
+  status with tasks there, its label with the status dot. **Day** (the calendar day of
   `updatedAt` in the viewer's time zone, `localDay`; later days are
   higher and further right, the user's review decision): as columns, one
   per day with tasks, oldest on the left and newest on the right in the
   horizontal layout (`reverseHorizontally`), newest at the top in the
-  vertical one (never empty, so never collapsed on their own; the chevron
-  still collapses one by hand), the header the date; as sections, newest
+  vertical one, the header the date; as sections, newest
   at the top, a small, quiet date label per day. Day labels are in
   the viewer's locale with the year (`formatDay`, `dateStyle: 'medium'`,
   e.g. "Oct 25, 2026"; never "Today", so it can't go stale overnight).
   Section labels show even when a column has only one section; in the
   vertical layout they span the full width. Counts are cards, not
-  sections; a collapsed column shows no sections. Version 1 and 2 files
+  sections; a closed column shows no sections. Version 1 and 2 files
   all fall on the migration constant's day. The web's Vitest config pins
   `TZ` (`Europe/Warsaw`), so day tests don't depend on the machine.
   **Type** (fixed groups in `TASK_TYPES` order: Feature, Fix, Chore, the
-  user's decision; pre-v5 files are features): all three columns always
-  shown, like the statuses; as sections, one per type with tasks there.
+  user's decision; pre-v5 files are features): one column per type with
+  tasks, like the statuses; as sections, one per type with tasks there.
   Each type's mark is a 16px icon in a system colour: Feature
   `BookmarkFill` (a ribbon banner with a swallowtail notch, the user's
   design), red; Fix `LadybugFill`, orange; Chore `WrenchFill`, gray. It
@@ -774,27 +786,28 @@ filesystem ──▶ server ──(websocket)──▶ web
   board, its counts and the task dialog all use only those; the
   broken-files strip isn't filtered), and `restrictField` narrows the
   columns' and sections' fields to the filter's groups, so the columns a
-  filter excludes are hidden, not shown empty (they come back with their
-  hand collapse setting when the filter goes). When no task matches, the
+  filter excludes are hidden (they come back, open or closed as they
+  were, when the filter goes). When no task matches, the
   board is hidden (kept mounted) behind "No tasks match the filters" and
   a Reset. Filters are the board pane's, kept with the project they were
   set on (another project, or a reload, starts with none), never stored
   or put in the URL. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
-  pane scrolls down). In vertical, an empty column collapses to a short
-  full-width strip with its title horizontal, animated by the grid row
-  (`1fr` → `0fr`, the `.board-column` block in `index.css`). Hand
-  collapse settings are shared by both layouts; a switch remounts the
+  pane scrolls down). In vertical, a closed column is one compact
+  full-width line (34px tall: the 22px chevron with 6px above and below,
+  `px-4` across like the open header, so the mark, name and chevron stay
+  put; 12px text) with its title horizontal, animated by the grid row
+  (`1fr` → `0fr`, the `.board-column` block in `index.css`). Closed
+  columns are shared by both layouts; a switch remounts the
   columns, so it jumps without animating. The layout is the board
   pane's (start: `horizontal`, `INITIAL_BOARD_PANE`), passed down through
   `BoardLayoutContext` (`web/src/boardLayout.ts`, `useBoardLayout()`),
   never stored, like the whole pane screen: navigating keeps it, a reload
-  starts horizontal. Hand-collapsed columns are the pane's board's own
-  React state (a split's new pane starts with none). **Icons:** one
+  starts horizontal. **Icons:** one
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
-  after the SF Symbol they resemble (`Chevron`, `LockFill`,
+  after the SF Symbol they resemble (`Chevron`,
   `RectangleSplit3x1`, `RectangleSplit2x1` and `RectangleSplit1x2` (the
   pane's split buttons), `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
@@ -970,7 +983,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   `**/*.vi.test.ts`, so a `.tsx` test would never run. Tests import through
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
-  pure modules (board grouping, fields and filters, the pane tree, the
+  pure modules (board grouping, fields and filters, closed columns, the pane tree, the
   board toolbar's steps, the Graph's traversal, layout, edge paths and
   root search, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and

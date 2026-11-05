@@ -47,7 +47,7 @@ function task(
   }
 }
 
-// Fixed groups, in this order: every one is a column, even empty
+// Fixed groups, in this order (only those with tasks are shown)
 const letter = defineField({
   name: 'Letter',
   groupsOf: (task) => [task.content.title.split('/')[0] as 'a' | 'b' | 'c'],
@@ -92,13 +92,31 @@ const summary = (groups: readonly BoardGroup[]) =>
   groups.map(({ group, tasks }) => `${group}: ${ids(tasks).join(' ')}`)
 
 describe('groupBoard', () => {
-  it('makes a column for every fixed group, in their order', () => {
+  it('makes columns only for fixed groups with tasks, in their order', () => {
     const columns = groupBoard(tasks, letter, undefined, 'horizontal')
-    expect(summary(columns)).toEqual(['c: ', 'a: t1 t3 t4', 'b: t2 t5'])
+    // No `c` column: it has no tasks
+    expect(summary(columns)).toEqual(['a: t1 t3 t4', 'b: t2 t5'])
     expect(columns.map(({ sections }) => sections)).toEqual([
       undefined,
       undefined,
-      undefined,
+    ])
+  })
+
+  it('makes no columns without tasks', () => {
+    expect(groupBoard([], letter, digit, 'horizontal')).toEqual([])
+    expect(groupBoard([], digit, undefined, 'vertical')).toEqual([])
+  })
+
+  it('shows and hides a column as its tasks come and go', () => {
+    // `c` gets a task: its column comes, in its place, first
+    const arrived = [...tasks, task('t6', 'c/1')]
+    expect(
+      summary(groupBoard(arrived, letter, undefined, 'horizontal'))
+    ).toEqual(['c: t6', 'a: t1 t3 t4', 'b: t2 t5'])
+    // `b` loses its last tasks: its column goes
+    const left = tasks.filter((t) => !t.content.title.startsWith('b/'))
+    expect(summary(groupBoard(left, letter, undefined, 'vertical'))).toEqual([
+      'a: t1 t3 t4',
     ])
   })
 
@@ -119,7 +137,6 @@ describe('groupBoard', () => {
     ])
     const byLetter = groupBoard(tasks, letter, digit, 'horizontal')
     expect(byLetter.map(({ sections }) => summary(sections ?? []))).toEqual([
-      [],
       ['2: t3', '1: t1 t4'],
       ['3: t5', '2: t2'],
     ])
@@ -135,7 +152,6 @@ describe('groupBoard', () => {
       ({ sections }) => summary(sections ?? [])
     )
     expect(sections).toEqual([
-      [],
       ['-: t3', 'x: t1', 'y: t4'],
       ['-: t5', 'x: t2', 'y: t2'],
     ])
@@ -158,7 +174,7 @@ describe('groupBoard', () => {
     // Sections keep the field's order, in either layout
     expect(
       summary(
-        groupBoard(tasks, letter, reversed, 'horizontal')[2]?.sections ?? []
+        groupBoard(tasks, letter, reversed, 'horizontal')[1]?.sections ?? []
       )
     ).toEqual(['3: t5', '2: t2'])
   })
@@ -207,6 +223,8 @@ describe('groupBoard', () => {
             board.length
           )
           for (const column of board) {
+            // No column is empty
+            expect(column.tasks.length).toBeGreaterThan(0)
             // A column holds exactly its group's tasks, in the given order…
             expect(ids(column.tasks)).toEqual(
               inGroup(tasks, columns, column.group)
