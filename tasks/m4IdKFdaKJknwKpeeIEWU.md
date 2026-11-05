@@ -3,7 +3,7 @@ title: Highlight a Graph edge's or card's links on hover
 version: 8
 type: feature
 status: finished
-updatedAt: 2026-11-05T18:52:15.993Z
+updatedAt: 2026-11-05T18:51:50.736Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
   Hovering in the Graph dims everything not connected to what's hovered
