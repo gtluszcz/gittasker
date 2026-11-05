@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events'
 import { existsSync, type FSWatcher, readFileSync, watch } from 'node:fs'
 import { basename, extname } from 'node:path'
-import { type Content, parseContent } from '@monorepo/filesystem/src/content'
+import { parseTaskFile } from '@monorepo/filesystem/src/taskFile/parseTaskFile'
+import type { Content } from '@monorepo/filesystem/src/taskFile/versions'
 
 export function taskId(filename: string) {
   return basename(filename, extname(filename))
@@ -49,7 +50,7 @@ export class Task extends EventEmitter<{ changed: [Task] }> {
       // Only the text counts: the modification time isn't used (a fresh
       // checkout changes it without changing the task)
       if (text === this.text) return
-      this.content = parseContent(text)
+      this.content = parseTaskFile(text)
       this.text = text
       this.emit('changed', this)
     } catch {

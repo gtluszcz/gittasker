@@ -53,9 +53,9 @@ them):
   are under "Verify before finishing" below; an orchestrator verifying a
   worker runs `yarn test --force`, so Turbo doesn't reuse the worker's
   cached results.
-- **Task file format versions** (`packages/filesystem/src/content.ts`): a new
-  version is needed only when a feature must store something tasks don't hold
-  yet. Only the user decides this: never add a version or change the format
+- **Task file format versions** (`packages/filesystem/src/taskFile/`;
+  how they're read is the next point): a new version is needed only when a
+  feature must store something tasks don't hold yet. Only the user decides this: never add a version or change the format
   without the user's explicit permission. v3 added `updatedAt` (required;
   exactly `new Date().toISOString()`), set by whoever edits the file on
   every edit. v1 and v2 files migrate with the fixed `updatedAt`
@@ -110,6 +110,34 @@ them):
   set to the v6 constant; for v2–v4, its real type; for v2/v3, the v4
   fields too), and v1 files stay v1. The first v8 file was
   a1YddpI18kVoJnIweIRyO, the task that added it, with no blockers.
+- **Reading task files** (`packages/filesystem/src/taskFile/`, built on
+  zod, task 4xDK3Xqv8c7Ibvs4no8vq; the user's design): `parseTaskFile`
+  (`parseTaskFile.ts`) is the one entry point. It splits off the
+  frontmatter, parses it as YAML, tries every version's schema from v1
+  (each schema's `version` is a `z.literal(n)`, so only the declared
+  version's can match), then migrates the result to the latest version.
+  `versions.ts` has one `z.object` schema per version (`contentV1` …),
+  listing all its fields in the order they're checked, its type
+  (`z.output`), `VERSIONS` and `Content` (the latest, what other packages
+  use). The body goes in as `description`; fields a version doesn't have
+  are ignored. `fields.ts` has the shared field schemas, one per field
+  whose form never changed (the user's rule), with `STATUSES`, `TYPES`
+  and the patterns; a version that changes a field's form writes the new
+  form inline in its own schema. Each field schema carries its own short
+  error messages (`Missing title`, `Invalid status: "done"`), never
+  zod's; a file breaking several rules gets the first field's, and a
+  file declaring a known version gets that version's error (the one
+  schema whose `version` matched), while a missing, malformed or unknown
+  version is reported before anything else. `migrations.ts` has the pure
+  migrations, `migrateVn`: version n → version n + 1 | `Error`, with the
+  fixed values they fill in, and `migrate`, which chains them. **Adding
+  a version:** its schema in `versions.ts` (reusing the shared fields),
+  added to `VERSIONS` and `Content`, its migration from the previous
+  version and a `case` in `migrate`, and tests (`parseTaskFile.vi.test.ts`,
+  `migrations.vi.test.ts`). The rewrite on zod was checked against the
+  old hand-written parser: every task blob in git history and every
+  checkout's task files, plus about 130,000 variants of them, parsed to
+  the same results and the same error messages.
 - **Scan task frontmatter first:** for an overview of the tasks, agents
   print every task's frontmatter (the command is in the `task-files` skill)
   and read a task's body only when they need its details. The dashboard

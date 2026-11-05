@@ -8,7 +8,8 @@ export type TaskContentDto = {
   status: TaskStatusDto
   // When the file was last edited (ISO 8601, UTC). Files from format
   // versions before 3 don't record it and get the fixed time version 3 was
-  // introduced (`VERSION_3_INTRODUCED_AT` in `filesystem/src/content.ts`).
+  // introduced (`VERSION_3_INTRODUCED_AT` in
+  // `filesystem/src/taskFile/migrations.ts`).
   updatedAt: string
   // For agents: what came out of the task, the packages it touches,
   // loosely connected task ids and its PR number. Files from format
@@ -22,7 +23,8 @@ export type TaskContentDto = {
   type: TaskTypeDto
   // When the file was created (ISO 8601, UTC). Files from format versions
   // before 6 don't record it and get the time of gittasker's first commit
-  // (`GITTASKER_FIRST_COMMIT_AT` in `filesystem/src/content.ts`).
+  // (`GITTASKER_FIRST_COMMIT_AT` in
+  // `filesystem/src/taskFile/migrations.ts`).
   createdAt: string
   // The parts of the product the task is about (`statistics`,
   // `card-subtitle`): lowercase letters, digits and hyphens, each once.

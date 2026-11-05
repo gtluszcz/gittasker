@@ -327,11 +327,11 @@ or blockers: never edit other files just to upgrade, tag them or record
 their blockers.
 
 **Never change the format.** The format is defined by gittasker's parser
-(`packages/filesystem/src/content.ts` in the gittasker repo), and only the
-user decides to change it, with a new version. Don't add fields or values
-the format doesn't have; the dashboard can't read them, or ignores them. If
-a task needs something the format can't hold, put it in the body and tell
-the user.
+(the version schemas in `packages/filesystem/src/taskFile/` in the
+gittasker repo), and only the user decides to change it, with a new
+version. Don't add fields or values the format doesn't have; the dashboard
+can't read them, or ignores them. If a task needs something the format
+can't hold, put it in the body and tell the user.
 
 ## Creating a task file
 
