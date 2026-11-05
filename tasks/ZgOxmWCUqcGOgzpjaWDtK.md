@@ -2,8 +2,8 @@
 title: Split the project page into panes, each with its own view
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-05T11:47:19.908Z
+status: in_progress
+updatedAt: 2026-11-05T11:48:30.715Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
   The project page is one screen of panes, like Blender's editor areas,
