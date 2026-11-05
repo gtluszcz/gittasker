@@ -1,9 +1,9 @@
 ---
 title: Split the project page into panes, each with its own view
-version: 7
+version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T11:45:23.158Z
+status: finished
+updatedAt: 2026-11-05T11:47:19.908Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
   The project page is one screen of panes, like Blender's editor areas,
@@ -17,6 +17,7 @@ summary: >-
   The screen lives in Root's state and is never stored.
 areas: [web]
 related: [DoRZimJcK0L0y2FVX317e, KA49brVl7A9Y9n6egeoFp, U960ZmVbpr4Od7RTmpbqh, wkSsgh5zllCPz63davoV1, W0sOFkLWlZpslcEl8bIyU]
+blockedBy: []
 pr: 41
 ---
 
@@ -303,6 +304,29 @@ to a board pane. Both files were removed afterwards.
   eslint disable.
 - **Broken-files cards** in a pane narrower than 18rem now take the
   pane's width instead of overflowing it.
+
+### Merge with format version 8
+
+- PR #40 (task a1YddpI18kVoJnIweIRyO: `blockedBy` in format version 8,
+  and the dialog's Blocked by row) was merged to `main` after this
+  branch started, so `main` was merged in. It conflicted only in the old
+  dashboard page, where #40 had added the blocker lookup. The page stays
+  the short header-and-screen page. The lookup moved to the board view,
+  per pane: "shown" is that pane's shown tasks (after its filters), and
+  titles and statuses come from all the board's tasks.
+- The task dialog merged on its own: #40's Blocked by row sits alongside
+  this task's per-dialog title id. In AGENTS.md, the Blocked by passage
+  now says the pane's filters decide whether a blocker is a button.
+- Checked again: `yarn lint` and `yarn test --force` pass. In headless
+  Chrome, a throwaway repo held a v8 chain (A finished; B blocked by A
+  and an unknown id; C blocked by B), split into two board panes, the
+  second filtered to To do.
+  - In the filtered pane, B's dialog shows A as plain text with
+    Finished, and the unknown id as "No task with this id".
+  - C's blocker B is a button there, and it opens B in the same dialog.
+  - In the unfiltered pane, A is a button.
+- This file was upgraded to version 8 (`blockedBy: []`) in the edit that
+  finished it again.
 
 ### Follow-ups
 
