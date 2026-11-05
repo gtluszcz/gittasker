@@ -53,7 +53,8 @@ The worker's prompt must include:
   that lists each question with its recommended answer. Small, reversible
   choices it makes itself and records under Decisions.
 - Before finishing: run the project's checks (named in its `CLAUDE.md` /
-  `AGENTS.md`), with no dev servers left running.
+  `AGENTS.md`) after its last change to the work, with no dev servers
+  left running. You rely on this run (see "Rerunning the checks").
 - Then, if the project uses pull requests: push its branch under a short
   descriptive name (`git push origin HEAD:<name>`, e.g.
   `fix-vite-proxy-errors`) and create the PR with `gh pr create --base
@@ -63,7 +64,8 @@ The worker's prompt must include:
   task file as `pr`, with its final `summary`, and pushes that commit too.
   It must not merge the PR.
 - Finish with a message starting `DONE:` giving the PR URL, the branch,
-  commits, a short summary and what you should check.
+  commits, whether the project's checks passed (and any it couldn't
+  run), a short summary and what you should check.
 
 After starting it, tell the user what you started and what you told it,
 including any decision you made on the user's behalf.
@@ -102,9 +104,9 @@ to `finished` again when the fix is done (`working-on-tasks`).
    worktree is clean, that the PR exists and its branch matches the local
    one, that the task's frontmatter is accurate (`status`, a `summary` of
    what came out of it, `tags`, `areas`, `related`, `blockedBy`, `pr`; a
-   new tag only with the user's approval), read the key code, and run the
-   project's checks in the worktree, without reusing the worker's cached
-   results.
+   new tag only with the user's approval), and read the key code. Don't
+   run the project's checks again unless there's a reason (below,
+   "Rerunning the checks").
 2. Report to the user: the PR link, what was built, decisions the worker
    made, anything that needs the user's judgement, and its follow-ups. Show
    key code (types, signatures) when the user would want to check the
@@ -128,6 +130,30 @@ done
 A blocker counts only when it's `finished` on the branch you run this
 on: a worker's finished copy waits in its worktree until it's merged.
 
+## Rerunning the checks
+
+Workers run the project's checks at the end of their work, and their
+`DONE:` message says whether they passed. So you don't run them again by
+default, neither on a finished worker's branch nor on the main branch
+after a merge. Run them only when something is suspicious about the work
+or the merge, or when you know the checks weren't run at the end of the
+work. For example:
+
+- the worker's report doesn't say the checks passed, or says they failed
+  or were skipped;
+- the worker committed changes after its last run of the checks (a
+  commit that only updates its task file doesn't count);
+- you changed something on the branch after the worker's checks;
+- the merged result has changes the checks never ran on: the branch was
+  behind the main branch and was merged without being brought up to
+  date, or conflicts were resolved after the worker's last run (on
+  GitHub or by you).
+
+Before a merge, run them in the worker's worktree, without reusing its
+cached results. If they fail, tell the user and send the worker back to
+fix it (above, "Answering questions"). After a merge, run them on the
+main branch (below, "Merging and cleanup").
+
 ## Merging and cleanup
 
 The user usually merges the PR on GitHub and tells you. Merge it yourself
@@ -138,8 +164,9 @@ to. Either way, once it's merged:
    push anything pending on the main branch the user asked for.
 2. Pull the main branch. Delete the PR's remote branch; GitHub usually
    doesn't (`git push origin --delete <name>`).
-3. Run the project's checks on the main branch. If something broke, fix it
-   or report it; say what you changed.
+3. Only when there's a reason (above, "Rerunning the checks"), run the
+   project's checks on the main branch. If something broke, fix it or
+   report it; say what you changed.
 4. Remove the worktree (`git worktree remove <path>`) and delete the local
    branch with `git branch -D <branch>`, so the dashboard no longer lists
    it. `-D` because a squash-merged branch's commits never land on the main

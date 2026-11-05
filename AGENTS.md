@@ -50,9 +50,11 @@ them):
   changes they ask the main session to make directly (tooling, docs,
   skills) don't need one. Work on tasks is usually done by worker agents
   that an orchestrator starts (`orchestrating-tasks`). The project's checks
-  are under "Verify before finishing" below; an orchestrator verifying a
-  worker runs `yarn test --force`, so Turbo doesn't reuse the worker's
-  cached results.
+  are under "Verify before finishing" below. An orchestrator doesn't rerun
+  them on a worker's branch or on `main` after a merge, unless there's a
+  reason (`orchestrating-tasks`, "Rerunning the checks"); when it does,
+  it runs `yarn lint --force` and `yarn test --force`, so Turbo doesn't
+  reuse the worker's cached results.
 - **Task file format versions** (`packages/filesystem/src/taskFile/`;
   how they're read is the next point): a new version is needed only when a
   feature must store something tasks don't hold yet. Only the user decides this: never add a version or change the format
