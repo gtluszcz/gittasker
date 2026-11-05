@@ -2,8 +2,8 @@
 title: Keep a narrow pane's board controls on one line
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T12:14:31.924Z
+status: in_progress
+updatedAt: 2026-11-05T12:19:16.183Z
 createdAt: 2026-11-05T12:14:31.924Z
 summary: >-
   A board pane's controls row (filters, Columns, Sections, layout, card
@@ -100,3 +100,9 @@ the pane's width, and every control should stay reachable.
   light and dark.
 - New logic (e.g. which step applies at which width) comes with tests.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Started: reading the board toolbar, the shared controls and the pane frame.
