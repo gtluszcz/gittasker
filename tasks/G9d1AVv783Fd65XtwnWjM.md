@@ -2,18 +2,20 @@
 title: Rerun a worker's checks only when there's a reason
 version: 8
 type: chore
-status: in_progress
-updatedAt: 2026-11-05T18:58:06.840Z
+status: finished
+updatedAt: 2026-11-05T18:58:42.350Z
 createdAt: 2026-11-05T18:53:24.266Z
 summary: >-
-  The orchestrating-tasks skill no longer has the orchestrator rerun the
-  project's checks on every finished worker's branch and again on the
-  main branch after every merge, since workers run them at the end of
-  their work; it runs them only when something is suspicious or it
-  knows the checks weren't run at the end of the work.
+  The orchestrating-tasks skill (new section "Rerunning the checks") and
+  AGENTS.md no longer have the orchestrator rerun the project's checks on
+  a finished worker's branch or on the main branch after a merge; it
+  relies on the worker's run, which the DONE message must now report,
+  and reruns them (with --force here) only when something is suspicious
+  or it knows they weren't run at the end of the work.
 areas: [repo]
 related: []
 blockedBy: []
+pr: 52
 ---
 
 ## Definition
@@ -100,7 +102,7 @@ The `orchestrating-tasks` skill and `AGENTS.md` no longer have the
 orchestrator rerun the project's checks on every finished worker's
 branch and on the main branch after every merge; it relies on the
 worker's run, reported in its `DONE:` message, and reruns them only when
-there's a reason. Checks pass; the PR is being opened.
+there's a reason. Checks pass; PR #52.
 
 ### What was done
 
