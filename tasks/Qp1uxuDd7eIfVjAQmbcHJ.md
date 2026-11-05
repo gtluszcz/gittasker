@@ -2,8 +2,8 @@
 title: Place listed tasks below the Graph's root and listing tasks above
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T17:57:52.311Z
+status: in_progress
+updatedAt: 2026-11-05T18:01:55.968Z
 createdAt: 2026-11-05T17:56:08.500Z
 summary: >-
   In the Graph, the tasks a task lists go below it and the tasks that list
@@ -117,3 +117,9 @@ by position.
   lists", "Tasks that list it" and "Both ways" (checkbox on and off), in
   light and dark, plus the panel open.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Started: reading the Graph's traversal, layout and Links control.
