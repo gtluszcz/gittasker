@@ -2,8 +2,8 @@
 title: Highlight a Graph edge's two cards on hover
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T18:27:22.641Z
+status: in_progress
+updatedAt: 2026-11-05T18:29:26.784Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
   Hovering over an edge in the Graph dims every card that isn't at either
@@ -82,3 +82,9 @@ should answer that at once.
 - The report has screenshots of this repo's graph with a line hovered,
   in light and dark.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+In progress: adding edge hover to the Graph's canvas.
