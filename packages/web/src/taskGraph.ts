@@ -11,6 +11,14 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 export const LINK_KINDS = ['blockedBy', 'related'] as const
 export type LinkKind = (typeof LINK_KINDS)[number]
 
+// The kinds of link from strongest to weakest (the user's decision:
+// "blocked is a stronger relationship than related"), for the rule that a
+// path never goes from a stronger link to a weaker one
+// (`GraphRules.noWeakerAfterStronger`). Data, so the order or more kinds
+// can come later; every kind is in it once. The Links panel lists the
+// kinds in this order.
+export const LINK_STRENGTH: readonly LinkKind[] = ['blockedBy', 'related']
+
 // Which way links are followed from a shown task: `listed`, the tasks it
 // lists itself (the start, the user's decision); `listing`, the tasks that
 // list it; `both`. An edge always points from the task that lists to the
@@ -26,15 +34,25 @@ export type GraphRules = {
   // in layers above this one (the root is layer 0), so 1 follows only the
   // root's links, `Infinity` goes all the way and 0 not at all
   depth: Readonly<Record<LinkKind, number>>
+  // Whether a path from the root never goes from a stronger link to a
+  // weaker one (`LINK_STRENGTH`): with this on, each link on a path is as
+  // strong as the one before it or stronger, so after a `blockedBy` link,
+  // `related` links aren't followed (root, blocked by X, X related to Y:
+  // Y isn't shown), while a `related` link may lead on to `blockedBy`
+  // ones. Links the rule doesn't follow aren't drawn either, even between
+  // shown tasks.
+  noWeakerAfterStronger: boolean
 }
 
 // The traversal's rules when none are given, and a Graph pane's at the
 // start (the user's decisions): what each task lists; `blockedBy` all the
 // way, `related` one step, so only the root's own related tasks ("the
-// default for a task should be related 1 level deep, blocked 'All'")
+// default for a task should be related 1 level deep, blocked 'All'"); no
+// weaker link after a stronger one
 export const DEFAULT_GRAPH_RULES: GraphRules = {
   direction: 'listed',
   depth: { blockedBy: Infinity, related: 1 },
+  noWeakerAfterStronger: true,
 }
 
 // A node of the graph: a task, or an id listed with no task to show (no
@@ -67,11 +85,13 @@ export type GraphLookup = {
 
 // The graph from `rootId`, by `rules`: the root in layer 0, the tasks its
 // links lead to in layer 1, theirs in layer 2, and so on until nothing new
-// is reached (breadth first). Each node appears once, in the shallowest
-// layer it's reached at; a link to a node already shown (a shared
-// dependency, or a cycle) is still an edge, to where that node is.
-// `undefined` when the root isn't a parsed task (gone, or its file can't
-// be read).
+// is reached (breadth first). A path from the root follows a link of a
+// kind only from a step above that kind's depth, and, with
+// `noWeakerAfterStronger`, never a weaker link after a stronger one. Each
+// node appears once, in the shallowest layer a path reaches it at; a link
+// followed to a node already shown (a shared dependency, or a cycle) is
+// still an edge, to where that node is. `undefined` when the root isn't a
+// parsed task (gone, or its file can't be read).
 export function traverseGraph(
   rootId: string,
   lookup: GraphLookup,
@@ -98,46 +118,85 @@ export function traverseGraph(
       edges.set(key, { ...current, kind: edge.kind })
     }
   }
-  // Reaches `id` from a node in `layer`: a new node in the next layer, or
-  // the one already shown
-  const reach = (id: string, layer: number) => {
-    if (nodes.has(id)) return
+
+  // Where paths from the root have got to: a task, how many steps from
+  // the root, and the weakest kind they may still follow (an index in
+  // `LINK_STRENGTH`: the kinds up to it). Without the rule, every path may
+  // follow every kind. With it, a task can be reached by paths of
+  // different strengths, e.g. one through a `blockedBy` link and a longer
+  // one through `related` links only, which may still follow `related`
+  // links: each pair of a task and a weakest kind is visited once, by its
+  // shortest path. Breadth first, a task's first visit is also the
+  // shallowest layer it's reached at.
+  const anyKind = LINK_STRENGTH.length - 1
+  const visits: Visit[] = [
+    { id: rootId, task: root, layer: 0, weakest: anyKind },
+  ]
+  const visited = new Set([`${rootId}\n${String(anyKind)}`])
+  // Follows a link of `kind` from `visit` to `id`: its edge, a new node in
+  // the next layer (or the one already shown) and, for a task, a visit to
+  // go on from
+  const follow = (
+    visit: Visit,
+    id: string,
+    kind: LinkKind,
+    edge: GraphEdge
+  ) => {
+    addEdge(edge)
+    const layer = visit.layer + 1
     const task = lookup.tasks.get(id)
-    const next = layer + 1
-    nodes.set(
-      id,
-      task !== undefined
-        ? { id, layer: next, kind: 'task', task }
-        : {
-            id,
-            layer: next,
-            kind: lookup.unreadable.has(id) ? 'unreadable' : 'unknown',
-          }
-    )
+    if (!nodes.has(id)) {
+      nodes.set(
+        id,
+        task !== undefined
+          ? { id, layer, kind: 'task', task }
+          : {
+              id,
+              layer,
+              kind: lookup.unreadable.has(id) ? 'unreadable' : 'unknown',
+            }
+      )
+    }
+    if (task === undefined) return
+    const weakest = rules.noWeakerAfterStronger
+      ? LINK_STRENGTH.indexOf(kind)
+      : anyKind
+    const key = `${id}\n${String(weakest)}`
+    if (visited.has(key)) return
+    visited.add(key)
+    visits.push({ id, task, layer, weakest })
   }
 
-  // Breadth first: the nodes are in layer order, so going through them as
-  // they're added visits each layer after the one above it
-  for (const node of nodes.values()) {
-    if (node.kind !== 'task') continue
+  // Breadth first: the visits are in layer order, so going through them
+  // as they're added visits each layer after the one above it
+  for (const visit of visits) {
     for (const kind of LINK_KINDS) {
-      if (node.layer >= rules.depth[kind]) continue
+      if (visit.layer >= rules.depth[kind]) continue
+      if (LINK_STRENGTH.indexOf(kind) > visit.weakest) continue
       if (rules.direction !== 'listing') {
-        for (const id of node.task.content[kind]) {
-          reach(id, node.layer)
-          addEdge({ from: node.id, to: id, kind })
+        for (const id of visit.task.content[kind]) {
+          follow(visit, id, kind, { from: visit.id, to: id, kind })
         }
       }
       if (listing !== undefined) {
-        for (const id of listing[kind].get(node.id) ?? []) {
-          reach(id, node.layer)
-          addEdge({ from: id, to: node.id, kind })
+        for (const id of listing[kind].get(visit.id) ?? []) {
+          follow(visit, id, kind, { from: id, to: visit.id, kind })
         }
       }
     }
   }
 
   return { nodes: [...nodes.values()], edges: [...edges.values()] }
+}
+
+// A task a path from the root has reached (`traverseGraph`)
+type Visit = {
+  id: string
+  task: ParsedProjectTask
+  layer: number
+  // The weakest kind of link the path may still follow, as an index in
+  // `LINK_STRENGTH`
+  weakest: number
 }
 
 // Per kind, the ids of the tasks that list each id, in the tasks' order

@@ -389,16 +389,21 @@ filesystem ──▶ server ──(websocket)──▶ web
   "Links", focus on the checked direction when it opens) with
   Direction, a `SegmentedControl` ("What each task lists", "Tasks that
   list it", "Both ways"), and Depth, one `SegmentedControl` per link kind
-  (Blocked by, Related: Off, 1, 2, 3 or All), each row with a short line
-  in its edge colour, so the panel is the graph's legend
-  (`LINK_KIND_STYLES`, also the canvas's edge colours), then Reset (back
-  to the start; disabled at the start). Every change redraws the graph
+  (Blocked by, Related: Off, 1, 2, 3 or All, strongest kind first), each
+  row with a short line in its edge colour, so the panel is the graph's
+  legend (`LINK_KIND_STYLES`, also the canvas's edge colours), then the
+  strength rule's checkbox, "Only equal or stronger links along a path"
+  (`noWeakerAfterStronger`, below, Strength), with a hint giving the
+  order ("Blocked by is stronger than Related: …", from
+  `LINK_STRENGTH`), then Reset (back to the start; disabled at the
+  start). Every change redraws the graph
   at once, the root staying where it is (the pan is relative to it).
   The start (`DEFAULT_LINK_SETTINGS`, the user's decision: "the default
-  for a task should be related 1 level deep, blocked 'All'"): what each
-  task lists, Blocked by All, Related 1, so only the root's own related
-  tasks, while blocking chains are followed all the way. The button says
-  how many of the three settings differ from the start ("Links · 2",
+  for a task should be related 1 level deep, blocked 'All'"; the rule
+  on, review round 1): what each task lists, Blocked by All, Related 1,
+  the strength rule on, so only the root's own related tasks, while
+  blocking chains are followed all the way. The button says how many of
+  the four settings differ from the start ("Links · 2",
   named "Links, 2 changed", `changedLinkSettings`), so a narrowed graph
   isn't mistaken for the whole picture, and its tooltip spells them out
   (`describeLinkSettings`). `graphRules(settings)` turns the panel's
@@ -422,9 +427,27 @@ filesystem ──▶ server ──(websocket)──▶ web
   followed, once per id. The rules are a parameter, `GraphRules`
   (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
   `Infinity` all the way, 0 off; a link is followed from layers above
-  its depth, so depth counts steps from the root), set per pane by the
+  its depth, so depth counts steps from the root along the path;
+  `noWeakerAfterStronger`, below), set per pane by the
   Links control; `DEFAULT_GRAPH_RULES` (listed, `blockedBy` all the way,
-  `related` 1) is the start, the user's decision. **Layout**
+  `related` 1, the rule on) is the start, the user's decision.
+  **Strength** (review round 1 of task 0yGEIbgcWGX35JYwEUY0x, the user's
+  words: "I think blocked is a stronger relationship than related; if a
+  chain goes through a stronger relationship I don't want to see the
+  weaker one then"): `LINK_STRENGTH` (`taskGraph.ts`) lists the kinds
+  strongest first, `blockedBy` then `related`, as data, so the order or
+  more kinds can come later (no way to reorder them yet). With
+  `noWeakerAfterStronger`, each link on a path from the root must be as
+  strong as the one before it or stronger: root, blocked by X, X related
+  to Y hides Y, while root, related to B, B blocked by C still shows C.
+  The traversal visits pairs of a task and the weakest kind its path may
+  still follow, each once by its shortest path, breadth first, so a task
+  reached both through a `blockedBy` link and, further, through
+  `related` links only still has its `related` links followed (from the
+  longer path's depth); each task is still shown once, in the shallowest
+  layer. A link the rule doesn't follow isn't drawn, even between shown
+  tasks, so the picture matches the rule. It applies to every direction.
+  Off is the behaviour from before it. **Layout**
   (`web/src/graphLayout.ts`, `layoutGraph(nodes, edges)`, pure,
   synchronous and tested; our own, not `elkjs`: ELK picks its own layers,
   but ours are fixed by the traversal, and it's async and large): each

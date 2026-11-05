@@ -2,16 +2,18 @@
 title: Choose which links the Graph follows and how deep
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T14:14:29.169Z
+status: finished
+updatedAt: 2026-11-05T14:20:10.593Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
   Added a Links control to the Graph's controls row: per pane, which way
   links are followed (what each task lists, the tasks that list it, or
-  both) and how deep Blocked by and Related go (Off, 1, 2, 3, All), with
-  the redraw at once, a count of changed settings on the button and a
-  Reset. The start is the user's decision: what each task lists, Blocked
-  by All, Related 1.
+  both), how deep Blocked by and Related go (Off, 1, 2, 3, All) and a
+  checkbox for the strength rule (Blocked by is stronger than Related, so
+  no Related link after a Blocked by one on a path), with the redraw at
+  once, a count of changed settings on the button and a Reset. The start
+  is the user's decision: what each task lists, Blocked by All, Related
+  1, the rule on.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, a1YddpI18kVoJnIweIRyO]
@@ -110,7 +112,7 @@ blocking chain.
 
 ### Summary
 
-PR #45; review round 1 in progress (below). Each Graph pane now has a Links control between the root combobox and
+PR #45, with review round 1 done (below). Each Graph pane now has a Links control between the root combobox and
 the eye. Its panel sets the direction and each link kind's depth; the
 graph redraws at once. The start settings are what each task lists,
 Blocked by All and Related 1 (the user's decision during the task). The
@@ -203,7 +205,7 @@ In the session's scratchpad (not committed), this repo's tasks, 1280×800:
   each task lists, Blocked by All, Related 1. This overrides the
   definition's start (All for both). The button's count and Reset
   compare against this start.
-- The button shows a count of changed settings ("Links · 2"), like the
+- The button shows a count of changed settings ("Links · 2"; four settings since review round 1), like the
   Filter button's "Filter · 2", rather than a dot. In icon form it keeps
   the count.
 - Direction is a segmented control rather than a menu, so all three
@@ -217,6 +219,102 @@ In the session's scratchpad (not committed), this repo's tasks, 1280×800:
   hold a depth the panel can't show.
 - The combobox keeps at least 128px before the Links button drops its
   name, so at the 288px pane minimum the button is still whole.
+
+### Review round 1
+
+The user's words: "I think blocked is a stronger relationship than
+related; if a chain goes through a stronger relationship I don't want to
+see the weaker one then." They proposed a checkbox "Show only
+monotonically equal or stronger relationships", and decided (asked with
+concrete cases):
+
+1. Blocked by is stronger than Related. The order is fixed for now, and
+   the panel lists the kinds strongest first. The order is data (a
+   list), so reordering or more kinds can come later.
+2. "No weaker after stronger": along a path from the root, each link is
+   as strong as the one before it or stronger. Root, blocked by X, X
+   related to Y hides Y. Root, related to B, B blocked by C still shows
+   C.
+3. The control is a checkbox in the Links panel.
+4. It's on in a new Graph pane: part of the start, so it counts in the
+   button's count and Reset turns it back on. Off is the behaviour
+   from before.
+
+What was done:
+
+- **Strength order:** `LINK_STRENGTH` is a list of the kinds, strongest
+  first (Blocked by, Related). The panel's depth rows and the tooltip
+  follow it.
+- **The rule:** a new traversal rule, `noWeakerAfterStronger`.
+  - The traversal visits pairs of a task and the weakest kind its path
+    may still follow, breadth first, each pair once by its shortest
+    path. Each task is still shown once, in its shallowest layer.
+  - A task reached both through a Blocked by link and, further on,
+    through Related links only still has its Related links followed,
+    as the coordinator asked. Their depth counts from the longer path:
+    root, blocked by T, and root, related to R, R related to T, T
+    related to U puts U 3 steps from the root, while T shows in layer
+    1.
+  - Off, it gives exactly the old graph.
+- **Panel:**
+  - The checkbox "Only equal or stronger links along a path" sits
+    under Depth, on at the start.
+  - A hint below it, generated from the order, wraps to the panel's
+    width rather than widening it: "Blocked by is stronger than
+    Related: after a Blocked by link, a path doesn't go on through
+    weaker ones."
+  - The button's count now covers four settings, and its tooltip ends
+    with the rule.
+- **Tests:**
+  - The user's two cases.
+  - The user's depth example (Blocked by 1, Related 1; A related to B,
+    B blocked by C gives A and B only, with the rule on or off).
+  - The multi-path case, with and without the related-only path.
+  - A link the rule skips isn't drawn even though both of its tasks are
+    shown.
+  - The rule in "Tasks that list it" and "Both ways".
+  - The strength order.
+  - The brute-force check now enumerates every walk from the root (up
+    to 9 links) under the rules, for all 150 combinations of the panel's
+    settings (75 with the rule on, 75 off), and compares both the
+    layers and the edges.
+- AGENTS.md: a Strength passage with the user's words and the rule, and
+  the panel and start values updated.
+
+Decisions:
+
+- **Skipped links aren't drawn**, even between shown tasks (the
+  coordinator's default), so the picture matches the rule. In this
+  repo, with Related 2 from the zoom task, the rule removes the gray
+  edges from "Choose which links the Graph follows" (reached by a
+  Blocked by link) to its related tasks. Those tasks stay, because a
+  Related-only path through "Add a Graph view…" reaches them.
+- **Depth along the path:** a link of a kind is followed only as one
+  of the first `depth` steps of the path that takes it. With the rule
+  off this is the same as before.
+- **Wording:** "Only equal or stronger links along a path", with the
+  hint giving the order. Off, the tooltip says "Any links along a
+  path".
+- The rule applies to all three directions.
+
+Screenshots (`l2-`, same folder as before, this repo's graph from the
+zoom task WCado3gcz3YJL1IsvCyKs):
+
+- `l2-01-start-light.png`: the start, rule on (4 tasks).
+- `l2-02-panel-light.png`, `l2-03-panel-dark.png`: the panel with the
+  checkbox and hint.
+- `l2-04-related-all-rule-on-light.png` and
+  `l2-05-related-all-rule-off-light.png`: Related All, rule on and off.
+  Both have 39 tasks here, since Related-only paths reach them all;
+  rule on draws fewer edges.
+- `l2-06-rule-off-panel-light.png`: the start with the rule off
+  ("Links · 1").
+- The blocker with related tasks ("Choose which links the Graph follows
+  and how deep", blocking the zoom task), Related 2:
+  - Rule on, its related edges gone: `l2-07-related-2-rule-on-light.png`
+    and `l2-10-related-2-rule-on-dark.png`.
+  - Rule off, they're drawn: `l2-08-related-2-rule-off-light.png` and
+    `l2-09-related-2-rule-off-dark.png`.
 
 ### Follow-ups
 

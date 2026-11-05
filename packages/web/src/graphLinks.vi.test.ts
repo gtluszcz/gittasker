@@ -7,6 +7,7 @@ import {
   describeLinkSettings,
   DIRECTIONS,
   graphRules,
+  strengthHint,
 } from '@monorepo/web/src/graphLinks'
 import type {
   DepthChoice,
@@ -16,6 +17,7 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   DEFAULT_GRAPH_RULES,
   LINK_KINDS,
+  LINK_STRENGTH,
   traverseGraph,
 } from '@monorepo/web/src/taskGraph'
 import type {
@@ -55,21 +57,28 @@ function task(
 const settings = (
   direction: GraphLinkSettings['direction'],
   blockedBy: DepthChoice,
-  related: DepthChoice
-): GraphLinkSettings => ({ direction, depth: { blockedBy, related } })
+  related: DepthChoice,
+  noWeakerAfterStronger = true
+): GraphLinkSettings => ({
+  direction,
+  depth: { blockedBy, related },
+  noWeakerAfterStronger,
+})
 
 // Every combination the panel can set
-const EVERY_SETTING: readonly GraphLinkSettings[] = DIRECTIONS.flatMap(
-  ({ value: direction }) =>
-    DEPTHS.flatMap(({ value: blockedBy }) =>
-      DEPTHS.map(({ value: related }) =>
-        settings(direction, blockedBy, related)
+const EVERY_SETTING: readonly GraphLinkSettings[] = [true, false].flatMap(
+  (rule) =>
+    DIRECTIONS.flatMap(({ value: direction }) =>
+      DEPTHS.flatMap(({ value: blockedBy }) =>
+        DEPTHS.map(({ value: related }) =>
+          settings(direction, blockedBy, related, rule)
+        )
       )
     )
 )
 
 describe('graphRules', () => {
-  it('starts with the default rules: listed, Blocked by all the way, Related one step', () => {
+  it('starts with the default rules: listed, Blocked by all the way, Related one step, no weaker after stronger', () => {
     expect(DEFAULT_LINK_SETTINGS).toEqual(settings('listed', 'all', '1'))
     expect(graphRules(DEFAULT_LINK_SETTINGS)).toEqual(DEFAULT_GRAPH_RULES)
   })
@@ -91,10 +100,12 @@ describe('graphRules', () => {
     expect(graphRules(settings('both', 'off', '2'))).toEqual({
       direction: 'both',
       depth: { blockedBy: 0, related: 2 },
+      noWeakerAfterStronger: true,
     })
-    expect(graphRules(settings('listing', '3', 'all'))).toEqual({
+    expect(graphRules(settings('listing', '3', 'all', false))).toEqual({
       direction: 'listing',
       depth: { blockedBy: 3, related: Infinity },
+      noWeakerAfterStronger: false,
     })
   })
 
@@ -117,38 +128,55 @@ describe('graphRules', () => {
       unreadable: new Set(),
     }
 
-    // Each node's layer, by brute force: the shortest path from the root
-    // where a step along a link of a kind is taken only from a layer above
-    // that kind's depth, in the directions the rules follow
-    function expectedLayers(
+    // The longest walk the brute force tries: longer than any shortest
+    // path in the fixture, so it never decides the result
+    const MAX_STEPS = 9
+
+    // The graph by brute force: every walk from the root of up to
+    // `MAX_STEPS` links, in the directions the rules follow, where a link
+    // of a kind is taken only as one of the first `depth` steps and, with
+    // the rule, never a weaker kind after a stronger one. Each node's layer
+    // is its shortest walk; the edges are every link a walk takes (one per
+    // pair, `blockedBy` when both kinds join it).
+    function expectedGraph(
       root: string,
       rules: GraphRules
-    ): Map<string, number> {
-      const steps = (id: string, kind: LinkKind): string[] => {
-        const listed =
-          rules.direction === 'listing'
-            ? []
-            : (lookup.tasks.get(id)?.content[kind] ?? [])
-        const listing =
-          rules.direction === 'listed'
-            ? []
-            : tasks
-                .filter((other) => other.content[kind].includes(id))
-                .map((other) => other.task.id)
-        return [...listed, ...listing]
-      }
+    ): { layers: Map<string, number>; edges: string[] } {
+      const links = (id: string, kind: LinkKind) => [
+        ...(rules.direction === 'listing'
+          ? []
+          : (lookup.tasks.get(id)?.content[kind] ?? []).map((to) => ({
+              to,
+              edge: `${id}>${to}`,
+            }))),
+        ...(rules.direction === 'listed'
+          ? []
+          : tasks
+              .filter((other) => other.content[kind].includes(id))
+              .map((other) => ({
+                to: other.task.id,
+                edge: `${other.task.id}>${id}`,
+              }))),
+      ]
       const layers = new Map([[root, 0]])
-      for (let layer = 0; ; layer++) {
-        const reached = [...layers]
-          .filter(([, at]) => at === layer)
-          .flatMap(([id]) =>
-            LINK_KINDS.filter((kind) => layer < rules.depth[kind]).flatMap(
-              (kind) => steps(id, kind)
-            )
-          )
-          .filter((id) => !layers.has(id))
-        if (reached.length === 0) return layers
-        for (const id of reached) layers.set(id, layer + 1)
+      const edges = new Map<string, LinkKind>()
+      const walk = (id: string, steps: number, last: number) => {
+        if (steps === MAX_STEPS) return
+        for (const kind of LINK_KINDS) {
+          const strength = LINK_STRENGTH.indexOf(kind)
+          if (steps >= rules.depth[kind]) continue
+          if (rules.noWeakerAfterStronger && strength > last) continue
+          for (const { to, edge } of links(id, kind)) {
+            if (edges.get(edge) !== 'blockedBy') edges.set(edge, kind)
+            layers.set(to, Math.min(layers.get(to) ?? Infinity, steps + 1))
+            walk(to, steps + 1, strength)
+          }
+        }
+      }
+      walk(root, 0, LINK_STRENGTH.length - 1)
+      return {
+        layers,
+        edges: [...edges].map(([edge, kind]) => `${edge} ${kind}`).sort(),
       }
     }
 
@@ -157,12 +185,18 @@ describe('graphRules', () => {
         const rules = graphRules(choice)
         for (const root of ['a', 'c', 'e']) {
           const graph = traverseGraph(root, lookup, rules)
-          const layers = new Map(
-            graph?.nodes.map((node) => [node.id, node.layer])
-          )
-          expect(layers, `${root} ${JSON.stringify(choice)}`).toEqual(
-            expectedLayers(root, rules)
-          )
+          const expected = expectedGraph(root, rules)
+          const message = `${root} ${JSON.stringify(choice)}`
+          expect(
+            new Map(graph?.nodes.map((node) => [node.id, node.layer])),
+            message
+          ).toEqual(expected.layers)
+          expect(
+            graph?.edges
+              .map((edge) => `${edge.from}>${edge.to} ${edge.kind}`)
+              .sort(),
+            message
+          ).toEqual(expected.edges)
         }
       }
     })
@@ -203,6 +237,8 @@ describe('changedLinkSettings', () => {
     expect(changedLinkSettings(settings('both', 'all', '1'))).toBe(1)
     expect(changedLinkSettings(settings('listing', '2', '1'))).toBe(2)
     expect(changedLinkSettings(settings('both', 'off', 'all'))).toBe(3)
+    expect(changedLinkSettings(settings('listed', 'all', '1', false))).toBe(1)
+    expect(changedLinkSettings(settings('both', 'off', 'all', false))).toBe(4)
   })
 
   it('is 0 only for the start', () => {
@@ -214,12 +250,20 @@ describe('changedLinkSettings', () => {
 })
 
 describe('describeLinkSettings', () => {
-  it('names the direction and each kind’s depth', () => {
+  it('names the direction, each kind’s depth and the strength rule', () => {
     expect(describeLinkSettings(DEFAULT_LINK_SETTINGS)).toBe(
-      'What each task lists; Blocked by: All; Related: 1'
+      'What each task lists; Blocked by: All; Related: 1; Only equal or stronger links along a path'
     )
-    expect(describeLinkSettings(settings('listing', 'off', '3'))).toBe(
-      'Tasks that list it; Blocked by: Off; Related: 3'
+    expect(describeLinkSettings(settings('listing', 'off', '3', false))).toBe(
+      'Tasks that list it; Blocked by: Off; Related: 3; Any links along a path'
+    )
+  })
+})
+
+describe('strengthHint', () => {
+  it('says the kinds’ strength order', () => {
+    expect(strengthHint()).toBe(
+      'Blocked by is stronger than Related: after a Blocked by link, a path doesn’t go on through weaker ones.'
     )
   })
 })

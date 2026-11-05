@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskDto } from '@monorepo/server/src/messages'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
-import { DEFAULT_GRAPH_RULES, traverseGraph } from '@monorepo/web/src/taskGraph'
+import {
+  DEFAULT_GRAPH_RULES,
+  LINK_KINDS,
+  LINK_STRENGTH,
+  traverseGraph,
+} from '@monorepo/web/src/taskGraph'
 import type {
   GraphLookup,
   GraphRules,
@@ -61,10 +66,12 @@ function edgesOf(graph: TaskGraph | undefined): string[] {
   )
 }
 
-// Both kinds followed all the way: most tests follow every link
+// Both kinds followed all the way, in any order: most tests follow every
+// link
 const ALL_THE_WAY: GraphRules = {
   direction: 'listed',
   depth: { blockedBy: Infinity, related: Infinity },
+  noWeakerAfterStronger: false,
 }
 
 function traverse(
@@ -245,6 +252,7 @@ describe('traverseGraph', () => {
     expect(DEFAULT_GRAPH_RULES).toEqual({
       direction: 'listed',
       depth: { blockedBy: Infinity, related: 1 },
+      noWeakerAfterStronger: true,
     })
     expect(nodesOf(traverseGraph('a', lookup))).toEqual([
       'a@0',
@@ -318,6 +326,124 @@ describe('traverseGraph', () => {
         'lister>a blockedBy',
         'a>r related',
       ])
+    })
+  })
+
+  describe('no weaker link after a stronger one', () => {
+    const rule: GraphRules = { ...ALL_THE_WAY, noWeakerAfterStronger: true }
+
+    it('ranks blockedBy above related', () => {
+      expect(LINK_STRENGTH).toEqual(['blockedBy', 'related'])
+      expect([...LINK_STRENGTH].sort()).toEqual([...LINK_KINDS].sort())
+    })
+
+    it('stops following related links after a blockedBy link', () => {
+      // root, blocked by X, X related to Y: Y is hidden
+      const lookup = lookupOf([
+        task('root', { blockedBy: ['x'] }),
+        task('x', { related: ['y'] }),
+        task('y'),
+      ])
+      expect(nodesOf(traverse('root', lookup, rule))).toEqual(['root@0', 'x@1'])
+      expect(nodesOf(traverse('root', lookup))).toEqual([
+        'root@0',
+        'x@1',
+        'y@2',
+      ])
+    })
+
+    it('follows blockedBy links after a related link', () => {
+      // root, related to B, B blocked by C: C is shown
+      const lookup = lookupOf([
+        task('root', { related: ['b'] }),
+        task('b', { blockedBy: ['c'] }),
+        task('c', { related: ['d'] }),
+        task('d'),
+      ])
+      expect(nodesOf(traverse('root', lookup, rule))).toEqual([
+        'root@0',
+        'b@1',
+        'c@2',
+      ])
+    })
+
+    it('counts depth from the root, whatever the rule (the user’s example)', () => {
+      // Blocked by 1, Related 1; A related to B, B blocked by C: A and B
+      const lookup = lookupOf([
+        task('a', { related: ['b'] }),
+        task('b', { blockedBy: ['c'] }),
+        task('c'),
+      ])
+      for (const noWeakerAfterStronger of [true, false]) {
+        const graph = traverse('a', lookup, {
+          direction: 'listed',
+          depth: { blockedBy: 1, related: 1 },
+          noWeakerAfterStronger,
+        })
+        expect(nodesOf(graph)).toEqual(['a@0', 'b@1'])
+      }
+    })
+
+    it('follows related links from a task one path reaches through related links only', () => {
+      // T is blocked by the root (layer 1, where it's shown), and also
+      // reached through R by related links only (2 steps): that path may
+      // still follow T's related links, so U is 3 steps from the root
+      const lookup = lookupOf([
+        task('root', { blockedBy: ['t'], related: ['r'] }),
+        task('r', { related: ['t'] }),
+        task('t', { related: ['u'] }),
+        task('u'),
+      ])
+      const graph = traverse('root', lookup, rule)
+      expect(nodesOf(graph)).toEqual(['root@0', 't@1', 'r@1', 'u@3'])
+      expect(edgesOf(graph)).toEqual([
+        'root>t blockedBy',
+        'root>r related',
+        'r>t related',
+        't>u related',
+      ])
+      // With the blockedBy path only, U is hidden
+      const blockedOnly = lookupOf([
+        task('root', { blockedBy: ['t'] }),
+        task('t', { related: ['u'] }),
+        task('u'),
+      ])
+      expect(nodesOf(traverse('root', blockedOnly, rule))).toEqual([
+        'root@0',
+        't@1',
+      ])
+    })
+
+    it('doesn’t draw a link the rule doesn’t follow, even between shown tasks', () => {
+      const lookup = lookupOf([
+        task('root', { blockedBy: ['x'], related: ['y'] }),
+        task('x', { related: ['y'] }),
+        task('y'),
+      ])
+      expect(edgesOf(traverse('root', lookup, rule))).toEqual([
+        'root>x blockedBy',
+        'root>y related',
+      ])
+      expect(edgesOf(traverse('root', lookup))).toContain('x>y related')
+    })
+
+    it('applies to the tasks that list a task, and to both ways', () => {
+      // B is blocked by the root, and R is related to B: from the root,
+      // following the tasks that list it reaches B, then not R
+      const lookup = lookupOf([
+        task('root'),
+        task('b', { blockedBy: ['root'] }),
+        task('r', { related: ['b'] }),
+        task('s', { related: ['root'] }),
+        task('c', { blockedBy: ['s'] }),
+      ])
+      for (const direction of ['listing', 'both'] as const) {
+        const graph = traverse('root', lookup, { ...rule, direction })
+        expect(nodesOf(graph)).toEqual(['root@0', 'b@1', 's@1', 'c@2'])
+        expect(
+          nodesOf(traverse('root', lookup, { ...ALL_THE_WAY, direction }))
+        ).toContain('r@2')
+      }
     })
   })
 })
