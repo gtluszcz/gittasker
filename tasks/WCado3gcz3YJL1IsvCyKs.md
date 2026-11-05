@@ -2,8 +2,8 @@
 title: Zoom the Graph's canvas in and out
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T13:46:37.294Z
+status: in_progress
+updatedAt: 2026-11-05T17:06:28.878Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
   The Graph's canvas zooms in and out: pinch on a trackpad or Ctrl/Cmd +
@@ -93,3 +93,9 @@ size, and today the canvas only pans.
 - The report has screenshots of this repo's graph fitted, at 100% and
   zoomed in, in light and dark, plus a narrow pane.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+In progress: the zoom's pure logic, the canvas's scaling, the controls.
