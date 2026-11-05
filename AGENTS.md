@@ -76,21 +76,40 @@ them):
   Older files migrate with `GITTASKER_FIRST_COMMIT_AT`
   (`2025-11-20T09:19:47.000Z`, the time of this repo's first commit,
   chosen by the user; a constant, never read from git). The first v6 file
-  was qiefWEAOkVmyHw32jtUpy, the task that added it. The current version
-  is **7**, which adds the optional `tags` (the user's request: grouping
+  was qiefWEAOkVmyHw32jtUpy, the task that added it. v7 added the
+  optional `tags` (the user's request: grouping
   tasks by the lasting part of the product they're about, chosen over
   parent tasks because a tag never ends): a one-line list like `areas`,
   each tag lowercase letters and digits, words joined by single hyphens
   (`TAG_PATTERN`, e.g. `card-subtitle`), so a tag can't be spelled two
   ways; any other tag, or a `tags` that isn't a list, makes the file
   unparsable. A repeated tag is dropped, keeping the first. Older files
-  migrate with no tags (`tags` in a v6 file is ignored). This repo's files
-  are **not** upgraded or tagged in bulk (the user's decision): an agent
-  that edits a v2 to v6 file upgrades it to v7 in the same edit, with the
-  tags that fit, if any (and, for v2–v5, `createdAt` set to the v6
-  constant; for v2–v4, its real type; for v2/v3, the v4 fields too), and
-  v1 files stay v1. The first v7 file was UMc5Z47vJhBxKJ9Cm3lA3, the task
-  that added it, with no tags.
+  migrate with no tags (`tags` in a v6 file is ignored). The first v7
+  file was UMc5Z47vJhBxKJ9Cm3lA3, the task that added it, with no tags.
+  The current version is **8**, which adds the **required** `blockedBy`
+  (the user's request, so chains of tasks that depend on each other are
+  in the frontmatter): the ids of the tasks that must be `finished`
+  before this one can be worked on, a one-line list like `related`,
+  `blockedBy: []` for none. A v8 file without it can't be parsed, nor one
+  with an entry that isn't a task id (`TASK_ID_PATTERN`: letters, digits,
+  `_` and `-`, so nanoids and names like `task_001` fit, but not `x.md`, a
+  path or a title; a default of task a1YddpI18kVoJnIweIRyO) or a
+  `blockedBy` that isn't a list; a repeated id is dropped, keeping the
+  first. Whether the ids exist or form a cycle isn't checked (one file
+  can't know). Older files migrate with an empty list (`blockedBy` in a
+  v7 file is ignored). **`related` vs `blockedBy`** (the user's words):
+  `related` is "a pointer for humans and AI to understand that those
+  tasks are loosely coupled and it can be useful to read the other one
+  while implementing"; `blockedBy` means "there is no point, or it's
+  straight up impossible, to implement this task while the other is not
+  finished yet". An id may be in both, but a blocker doesn't have to be
+  in `related`. This repo's files are **not** upgraded, tagged or given
+  blockers in bulk (the user's decision): an agent that edits a v2 to v7
+  file upgrades it to v8 in the same edit, with its blockers (or `[]`)
+  and, for v2–v6, the tags that fit, if any (and, for v2–v5, `createdAt`
+  set to the v6 constant; for v2–v4, its real type; for v2/v3, the v4
+  fields too), and v1 files stay v1. The first v8 file was
+  a1YddpI18kVoJnIweIRyO, the task that added it, with no blockers.
 - **Scan task frontmatter first:** for an overview of the tasks, agents
   print every task's frontmatter (the command is in the `task-files` skill)
   and read a task's body only when they need its details. The dashboard
@@ -429,7 +448,15 @@ filesystem ──▶ server ──(websocket)──▶ web
   outside the app and, in Electron, repo-relative links open the file from
   the task's worktree (`root={task.worktreePath}`; see `window.native`),
   styled by the `.markdown` block in `index.css`); the narrow
-  one has status, type (plain text), id (a click copies it), worktree, file path, created
+  one has status, then "Blocked by" (each blocker's title, its status
+  dot and name, and its id, in `blockedBy` order, so it's visible
+  whether the task can start; a blocker the pane's filters show is a
+  button that shows it in the same dialog, one they hide is plain text
+  with the same details, since its status comes from all the board's
+  tasks
+  (`describeBlockers`, `web/src/blockers.ts`, tested); an id with no
+  task says so, an unreadable one that its file can't be read), type
+  (plain text), id (a click copies it), worktree, file path, created
   and updated times (`createdAt`, `updatedAt`; migrated tasks show the
   v6 constant as created), tags and areas (chips), related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`; a link
@@ -444,7 +471,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   that pane's shown tasks by id (after its filters), so file edits show
   while it's open, and it closes if the task leaves that pane's board or
   stops matching its filters; a related task its filters hide is plain
-  text, like an id not on the board. **Board toolbar**
+  text, like an id not on the board, and so is a blocker (with its
+  status, above). **Board toolbar**
   (`web/src/components/BoardToolbar.tsx`): in the board pane's header
   (`PaneToolbar`), between the view picker and the pane's buttons, its
   controls on the right. Controls that change what the board shows go

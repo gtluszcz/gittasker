@@ -27,14 +27,23 @@ task's body only when you need its details. Don't guess what exists.
   small fixes the user asks for in passing don't. If you're unsure, ask the
   user once and follow the answer from then on.
 - **One task per piece of work** that one agent can finish and that can be
-  reviewed on its own. Split a large request into several tasks, connected
-  with `related`, and say in each definition what order they go in.
+  reviewed on its own. Split a large request into several tasks.
+- **Tasks that must go in order are chained with `blockedBy`**
+  (`task-files`), not only described in prose: each task lists the ones
+  that must be finished before working on it makes sense, so an
+  orchestrator can read the order from the frontmatter. A chain is each
+  task blocked by the one before. List only existing ids (create the
+  blockers first) and never make a cycle. Tasks that are only loosely
+  coupled, worth reading while working on the other but not waiting for
+  it, go in `related` instead; a blocker doesn't need to be in `related`
+  too. The definition can still say why the order matters.
 - **Status of a new task:** `backlog` unless the user says otherwise. When
   the user asks you to do the work now and you'll do it yourself, create it
   as `to_do` and take it at once (`working-on-tasks`).
 - **The definition** is for an agent with no context. Write every new
   task's definition with the template below. The `summary` states the
-  goal; `areas` and `related` as far as you know them.
+  goal; `blockedBy` with the tasks it waits for (`[]` for none), and
+  `areas` and `related` as far as you know them.
 - **The type** (`task-files`): `feature` when the task adds or changes what
   the product does, `fix` when it corrects something that's wrong, `chore`
   when it changes only tooling, docs, dependencies, agent skills or the

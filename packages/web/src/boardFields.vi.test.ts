@@ -37,7 +37,7 @@ function task(
       ok: true,
       value: {
         title: id,
-        version: 7,
+        version: 8,
         status,
         updatedAt,
         summary: '',
@@ -47,6 +47,7 @@ function task(
         type,
         createdAt: '2025-11-20T09:19:47.000Z',
         tags,
+        blockedBy: [],
         description: '',
       },
     },

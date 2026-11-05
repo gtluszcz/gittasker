@@ -10,6 +10,7 @@ import {
   migrateV4,
   migrateV5,
   migrateV6,
+  migrateV7,
   type Migrations,
   parseContent,
   parseRaw,
@@ -27,8 +28,9 @@ const FIRST_COMMIT_AT = '2025-11-20T09:19:47.000Z'
 
 // What a task migrated from before version 4 has in the fields for agents,
 // the type every task migrated from before version 5 gets, the `createdAt`
-// of every task migrated from before version 6 and the tags of every task
-// migrated from before version 7.
+// of every task migrated from before version 6, the tags of every task
+// migrated from before version 7 and the blockers of every task migrated
+// from before version 8.
 const NO_AGENT_FIELDS = {
   summary: '',
   areas: [],
@@ -37,10 +39,128 @@ const NO_AGENT_FIELDS = {
   type: 'feature',
   createdAt: FIRST_COMMIT_AT,
   tags: [],
+  blockedBy: [],
 }
 
 describe('parseContent', () => {
-  it('parses a version 7 task', () => {
+  it('parses a version 8 task', () => {
+    const text = [
+      '---',
+      'title: Parse task files',
+      'version: 8',
+      'status: finished',
+      'updatedAt: 2026-10-25T10:42:07.123Z',
+      'summary: Task files are parsed in filesystem.',
+      'areas: [filesystem, server]',
+      'related: [abc, def]',
+      'pr: 16',
+      'type: chore',
+      'createdAt: 2026-10-20T08:01:02.003Z',
+      'tags: [statistics, card-subtitle, v2]',
+      'blockedBy: [jBf6xnMJ9tkm9W09dcyTI, task_001]',
+      '---',
+      '',
+      'Do the thing.',
+      '',
+    ].join('\n')
+
+    expect(parseContent(text)).toEqual({
+      title: 'Parse task files',
+      version: 8,
+      status: 'finished',
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      summary: 'Task files are parsed in filesystem.',
+      areas: ['filesystem', 'server'],
+      related: ['abc', 'def'],
+      pr: 16,
+      type: 'chore',
+      createdAt: '2026-10-20T08:01:02.003Z',
+      tags: ['statistics', 'card-subtitle', 'v2'],
+      blockedBy: ['jBf6xnMJ9tkm9W09dcyTI', 'task_001'],
+      description: 'Do the thing.',
+    })
+  })
+
+  const v8 =
+    '---\ntitle: A\nversion: 8\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: 2026-10-20T08:01:02.003Z\n'
+
+  it('parses a version 8 task with no blockers', () => {
+    expect(parseContent(`${v8}blockedBy: []\n---\n`)).toMatchObject({
+      version: 8,
+      blockedBy: [],
+    })
+  })
+
+  it('fails on a version 8 task without blockedBy', () => {
+    const missing = 'Missing blockedBy (write blockedBy: [] for no blockers)'
+    expectError(parseContent(`${v8}---\n`), missing)
+    expectError(parseContent(`${v8}blockedBy:\n---\n`), missing)
+  })
+
+  it('accepts blockedBy written as a block list or quoted', () => {
+    expect(
+      parseContent(`${v8}blockedBy:\n  - abc\n  - "def"\n---\n`)
+    ).toMatchObject({ blockedBy: ['abc', 'def'] })
+  })
+
+  it('drops a repeated blocker, keeping the first', () => {
+    expect(
+      parseContent(`${v8}blockedBy: [def, abc, def]\n---\n`)
+    ).toMatchObject({ blockedBy: ['def', 'abc'] })
+  })
+
+  it('allows an id in both related and blockedBy', () => {
+    expect(
+      parseContent(`${v8}related: [abc]\nblockedBy: [abc]\n---\n`)
+    ).toMatchObject({ related: ['abc'], blockedBy: ['abc'] })
+  })
+
+  it('fails on a version 8 task with a malformed blocker', () => {
+    expectError(
+      parseContent(`${v8}blockedBy: abc\n---\n`),
+      'Invalid blockedBy: not a list'
+    )
+    for (const id of [
+      'abc.md',
+      'tasks/abc',
+      'two words',
+      "' abc'",
+      "''",
+      "'#16'",
+      '16',
+      'true',
+      '[nested]',
+      '{ id: abc }',
+    ]) {
+      expectError(
+        parseContent(`${v8}blockedBy: [ok, ${id}]\n---\n`),
+        /^Invalid blockedBy: .* \(expected a task id, e\.g\. jBf6xnMJ9tkm9W09dcyTI\)$/
+      )
+    }
+  })
+
+  it('checks the version 7 fields in a version 8 task', () => {
+    expectError(
+      parseContent(`${v8}tags: [Board]\nblockedBy: []\n---\n`),
+      /^Invalid tags/
+    )
+    expectError(
+      parseContent(
+        '---\ntitle: A\nversion: 8\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\nblockedBy: []\n---\n'
+      ),
+      'Missing createdAt'
+    )
+  })
+
+  it('ignores blockedBy in a version 7 task', () => {
+    expect(
+      parseContent(
+        `${v8.replace('version: 8', 'version: 7')}blockedBy: [a.md]\n---\n`
+      )
+    ).toMatchObject({ version: 8, blockedBy: [] })
+  })
+
+  it('parses a version 7 task with no blockers', () => {
     const text = [
       '---',
       'title: Parse task files',
@@ -62,7 +182,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T10:42:07.123Z',
       summary: 'Task files are parsed in filesystem.',
@@ -72,6 +192,7 @@ describe('parseContent', () => {
       type: 'chore',
       createdAt: '2026-10-20T08:01:02.003Z',
       tags: ['statistics', 'card-subtitle', 'v2'],
+      blockedBy: [],
       description: 'Do the thing.',
     })
   })
@@ -80,7 +201,7 @@ describe('parseContent', () => {
     '---\ntitle: A\nversion: 7\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: 2026-10-20T08:01:02.003Z\n'
 
   it('reads a version 7 task without tags as having none', () => {
-    expect(parseContent(`${v7}---\n`)).toMatchObject({ version: 7, tags: [] })
+    expect(parseContent(`${v7}---\n`)).toMatchObject({ version: 8, tags: [] })
     expect(parseContent(`${v7}tags:\n---\n`)).toMatchObject({ tags: [] })
     expect(parseContent(`${v7}tags: []\n---\n`)).toMatchObject({ tags: [] })
   })
@@ -138,7 +259,7 @@ describe('parseContent', () => {
       parseContent(
         '---\ntitle: A\nversion: 6\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: 2026-10-20T08:01:02.003Z\ntags: [Not A Tag]\n---\n'
       )
-    ).toMatchObject({ version: 7, tags: [] })
+    ).toMatchObject({ version: 8, tags: [] })
   })
 
   it('parses a version 6 task with no tags', () => {
@@ -162,7 +283,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T10:42:07.123Z',
       summary: 'Task files are parsed in filesystem.',
@@ -172,6 +293,7 @@ describe('parseContent', () => {
       type: 'chore',
       createdAt: '2026-10-20T08:01:02.003Z',
       tags: [],
+      blockedBy: [],
       description: 'Do the thing.',
     })
   })
@@ -215,7 +337,7 @@ describe('parseContent', () => {
       parseContent(
         '---\ntitle: A\nversion: 6\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: "2026-10-20T08:01:02.003Z"\n---\n'
       )
-    ).toMatchObject({ version: 7, createdAt: '2026-10-20T08:01:02.003Z' })
+    ).toMatchObject({ version: 8, createdAt: '2026-10-20T08:01:02.003Z' })
   })
 
   it('checks the version 5 fields in a version 6 task', () => {
@@ -251,7 +373,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T10:42:07.123Z',
       summary: 'Task files are parsed in filesystem.',
@@ -261,6 +383,7 @@ describe('parseContent', () => {
       type: 'chore',
       createdAt: FIRST_COMMIT_AT,
       tags: [],
+      blockedBy: [],
       description: 'Do the thing.',
     })
   })
@@ -270,7 +393,7 @@ describe('parseContent', () => {
       parseContent(
         '---\ntitle: A\nversion: 5\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\ntype: fix\ncreatedAt: not a time\n---\n'
       )
-    ).toMatchObject({ version: 7, createdAt: FIRST_COMMIT_AT })
+    ).toMatchObject({ version: 8, createdAt: FIRST_COMMIT_AT })
   })
 
   it('parses each type', () => {
@@ -278,7 +401,7 @@ describe('parseContent', () => {
       '---\ntitle: A\nversion: 5\nstatus: to_do\nupdatedAt: 2026-10-25T10:42:07.123Z\nsummary: S\n'
     for (const type of ['feature', 'chore', 'fix']) {
       expect(parseContent(`${v5}type: ${type}\n---\n`)).toMatchObject({
-        version: 7,
+        version: 8,
         type,
       })
     }
@@ -322,7 +445,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T10:42:07.123Z',
       summary: 'Task files are parsed in filesystem.',
@@ -332,6 +455,7 @@ describe('parseContent', () => {
       type: 'feature',
       createdAt: FIRST_COMMIT_AT,
       tags: [],
+      blockedBy: [],
       description: 'Do the thing.',
     })
   })
@@ -382,7 +506,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'Parse task files',
-      version: 7,
+      version: 8,
       status: 'in_progress',
       updatedAt: '2026-10-25T10:42:07.123Z',
       ...NO_AGENT_FIELDS,
@@ -402,7 +526,7 @@ describe('parseContent', () => {
         parseContent(`---\ntitle: A\nversion: 2\nstatus: ${status}\n---\n`)
       ).toEqual({
         title: 'A',
-        version: 7,
+        version: 8,
         status,
         updatedAt: '2026-10-25T09:59:31.862Z',
         ...NO_AGENT_FIELDS,
@@ -411,10 +535,10 @@ describe('parseContent', () => {
     }
   })
 
-  it('migrates a version 1 task to version 7 as a finished feature', () => {
+  it('migrates a version 1 task to version 8 as a finished feature', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---\nBody\n')).toEqual({
       title: 'A',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       ...NO_AGENT_FIELDS,
@@ -426,7 +550,7 @@ describe('parseContent', () => {
     expect(
       parseContent('---\ntitle: A\nversion: 1\nstatus: to_do\n---\n')
     ).toMatchObject({
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
     })
@@ -435,7 +559,7 @@ describe('parseContent', () => {
   it('parses an empty body', () => {
     expect(parseContent('---\ntitle: A\nversion: 1\n---')).toEqual({
       title: 'A',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       ...NO_AGENT_FIELDS,
@@ -448,7 +572,7 @@ describe('parseContent', () => {
 
     expect(parseContent(text)).toEqual({
       title: 'A',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       ...NO_AGENT_FIELDS,
@@ -497,8 +621,8 @@ describe('parseContent', () => {
 
   it('fails on an unknown version', () => {
     expectError(
-      parseContent('---\ntitle: A\nversion: 8\n---\n'),
-      'Unknown version: 8'
+      parseContent('---\ntitle: A\nversion: 9\n---\n'),
+      'Unknown version: 9'
     )
     expectError(
       parseContent('---\ntitle: A\nversion: 0\n---\n'),
@@ -564,6 +688,41 @@ describe('migrateV1', () => {
       version: 2,
       title: 'Old',
       status: 'finished',
+      description: 'Definition',
+    })
+  })
+})
+
+describe('migrateV7', () => {
+  it('keeps every field and gives the task no blockers', () => {
+    expect(
+      migrateV7({
+        version: 7,
+        title: 'Old',
+        status: 'to_do',
+        updatedAt: '2026-10-25T10:42:07.123Z',
+        summary: 'S',
+        areas: ['web'],
+        related: ['abc'],
+        pr: 16,
+        type: 'fix',
+        createdAt: '2026-10-20T08:01:02.003Z',
+        tags: ['board'],
+        description: 'Definition',
+      })
+    ).toEqual({
+      version: 8,
+      title: 'Old',
+      status: 'to_do',
+      updatedAt: '2026-10-25T10:42:07.123Z',
+      summary: 'S',
+      areas: ['web'],
+      related: ['abc'],
+      pr: 16,
+      type: 'fix',
+      createdAt: '2026-10-20T08:01:02.003Z',
+      tags: ['board'],
+      blockedBy: [],
       description: 'Definition',
     })
   })

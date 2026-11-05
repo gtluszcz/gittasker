@@ -42,7 +42,7 @@ function task(id: string, title = id): TaskDto {
       ok: true,
       value: {
         title,
-        version: 7,
+        version: 8,
         status: 'to_do',
         updatedAt: '2026-10-25T09:59:31.862Z',
         summary: '',
@@ -52,6 +52,7 @@ function task(id: string, title = id): TaskDto {
         type: 'feature',
         createdAt: '2025-11-20T09:19:47.000Z',
         tags: [],
+        blockedBy: [],
         description: '',
       },
     },

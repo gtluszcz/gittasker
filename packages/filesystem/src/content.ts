@@ -159,6 +159,40 @@ export type ContentV7 = ContentVersion<{
   description: string
 }>
 
+// Format version 8: adds the tasks that must be finished before this one
+// can be worked on, so chains of tasks that depend on each other are
+// recorded in the frontmatter, not only in prose.
+export type ContentV8 = ContentVersion<{
+  version: 8
+  title: string
+  status: Status
+  // As in version 3.
+  updatedAt: string
+  // As in version 4.
+  summary: string
+  areas: string[]
+  // Loosely coupled tasks worth reading while working on this one. An id
+  // may be in both `related` and `blockedBy`.
+  related: string[]
+  pr: number | null
+  // As in version 5.
+  type: Type
+  // As in version 6.
+  createdAt: string
+  // As in version 7.
+  tags: string[]
+  // Ids of the tasks that must be `finished` before this one can be worked
+  // on; a chain is each task blocked by the one before. Required: `[]` for
+  // a task with no blockers, and for tasks migrated from older versions.
+  // Each one looks like a task id (`TASK_ID_PATTERN`); any other entry
+  // makes the file unreadable. A repeated id is dropped, keeping the
+  // first. Whether the ids exist, or form a cycle, isn't checked: one file
+  // can't know.
+  blockedBy: string[]
+  // The whole Markdown body after the frontmatter, trimmed
+  description: string
+}>
+
 // Every format version, oldest first: element `n - 1` has `version: n`. To
 // add a version, add its type here, its parser to `PARSERS` and the migration
 // from the previous version to `MIGRATIONS`; the compiler flags a missing one.
@@ -173,6 +207,7 @@ export type Versions = [
   ContentV5,
   ContentV6,
   ContentV7,
+  ContentV8,
 ]
 
 // A task file in the latest format version, parsed.
@@ -322,6 +357,15 @@ export function parseV7(raw: RawContent): ContentV7 | Error {
   return { ...v6, version: 7, tags }
 }
 
+export function parseV8(raw: RawContent): ContentV8 | Error {
+  const v7 = parseV7(raw)
+  if (v7 instanceof Error) return v7
+  const blockedBy = parseBlockedBy(raw.frontmatter['blockedBy'])
+  if (blockedBy instanceof Error) return blockedBy
+
+  return { ...v7, version: 8, blockedBy }
+}
+
 // Version 1 had no status. Tasks written before version 2 are treated as done.
 export function migrateV1(content: ContentV1): ContentV2 {
   return {
@@ -423,6 +467,25 @@ export function migrateV6(content: ContentV6): ContentV7 {
   }
 }
 
+// Version 7 had no blockers.
+export function migrateV7(content: ContentV7): ContentV8 {
+  return {
+    version: 8,
+    title: content.title,
+    status: content.status,
+    updatedAt: content.updatedAt,
+    summary: content.summary,
+    areas: content.areas,
+    related: content.related,
+    pr: content.pr,
+    type: content.type,
+    createdAt: content.createdAt,
+    tags: content.tags,
+    blockedBy: [],
+    description: content.description,
+  }
+}
+
 export const PARSERS: Parsers<Versions> = [
   parseV1,
   parseV2,
@@ -431,6 +494,7 @@ export const PARSERS: Parsers<Versions> = [
   parseV5,
   parseV6,
   parseV7,
+  parseV8,
 ]
 export const MIGRATIONS: Migrations<Versions> = [
   migrateV1,
@@ -439,6 +503,7 @@ export const MIGRATIONS: Migrations<Versions> = [
   migrateV4,
   migrateV5,
   migrateV6,
+  migrateV7,
 ]
 export const FORMAT: Format<Versions> = {
   parsers: PARSERS,
@@ -621,6 +686,30 @@ function parseTags(list: unknown): string[] | Error {
     if (!tags.includes(tag)) tags.push(tag)
   }
   return tags
+}
+
+// A task id (version 8's `blockedBy`): letters, digits, `_` and `-`, so
+// nanoids (`jBf6xnMJ9tkm9W09dcyTI`) and names like `task_001` fit, while a
+// file name (`….md`), a path or a title doesn't.
+export const TASK_ID_PATTERN = /^[A-Za-z0-9_-]+$/
+
+// A required list of task ids, e.g. `[jBf6xnMJ9tkm9W09dcyTI]` or `[]`. A
+// repeated id is dropped, keeping the first.
+function parseBlockedBy(list: unknown): string[] | Error {
+  if (list === undefined || list === null) {
+    return new Error('Missing blockedBy (write blockedBy: [] for no blockers)')
+  }
+  if (!Array.isArray(list)) return new Error('Invalid blockedBy: not a list')
+  const ids: string[] = []
+  for (const id of list) {
+    if (typeof id !== 'string' || !TASK_ID_PATTERN.test(id)) {
+      return new Error(
+        `Invalid blockedBy: ${JSON.stringify(id)} (expected a task id, e.g. jBf6xnMJ9tkm9W09dcyTI)`
+      )
+    }
+    if (!ids.includes(id)) ids.push(id)
+  }
+  return ids
 }
 
 // A positive whole number, or `null` when left out.
