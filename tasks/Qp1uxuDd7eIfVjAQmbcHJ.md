@@ -3,13 +3,17 @@ title: Place listed tasks below the Graph's root and listing tasks above
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-05T18:10:24.011Z
+updatedAt: 2026-11-05T18:15:04.425Z
 createdAt: 2026-11-05T17:56:08.500Z
 summary: >-
-  In the Graph, the tasks a task lists go below it and the tasks that list
-  it go above it, so with "Both ways" the root sits in the middle; a new
-  "Keep each path's direction" checkbox in the Links panel (on at the
-  start) stops paths from zig-zagging between the two.
+  The Graph now places what a task lists a row below it and the tasks that
+  list it a row above, so "Tasks that list it" has the root at the bottom
+  and "Both ways" in the middle, and every blockedBy arrow points up. A
+  new "Keep each path’s direction" checkbox in the Links panel (on at the
+  start, disabled except with Both ways, counted and reset like the
+  others) stops paths from zig-zagging; off, tasks are placed by the steps
+  along their shortest path, ties going below. A new root with rows above
+  it starts centred in the pane, otherwise near the top as before.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 0yGEIbgcWGX35JYwEUY0x]
@@ -122,6 +126,97 @@ by position.
 
 ### Summary
 
-In progress: the traversal places tasks above and below the root, the
-"Keep each path’s direction" checkbox and the start view are in, with
-tests. Next: screenshots, AGENTS.md, the PR.
+Done. The Graph places the tasks a task lists below it and the tasks
+that list it above it, so the root is at the top with "What each task
+lists", at the bottom with "Tasks that list it" and in the middle with
+"Both ways". The Links panel has a second checkbox, "Keep each path’s
+direction", on at the start. A new root with rows above it starts
+centred in the pane. Every blockedBy arrow now points up.
+
+### What was done
+
+- **Signed rows in the traversal.** A step down (to a listed task) is a
+  row lower, a step up (to a listing task) a row higher; a node's layer
+  is its row relative to the root's, negative above. The layout needed
+  no change: it already sorted layers and routed edges between any rows.
+- **The direction rule** (`keepDirection` in the rules and the panel's
+  settings): a path keeps the way of its first step. Off, paths may turn
+  and tasks are placed by the steps along them (a sibling reached down
+  then up is in the root's row). Links the rule doesn't follow aren't
+  drawn, like the consecutive rule's. Depth still counts steps from the
+  root, down or up alike.
+- **Placement of a task reached in different rows**: its shortest path
+  decides; among paths as short, below the root beats the root's row,
+  which beats above (ties go below), then nearer the root wins. The root
+  never moves.
+- **The traversal now visits states** (task, kind it may follow, way it
+  may go) by their shortest paths only, once per row those paths put
+  them in, step by step. Keeping every row at the shortest length (not
+  only the first) is what makes the result exactly "the shortest walk,
+  ties by the rule above": a row that loses for one task can win for a
+  task further on.
+- **The checkbox** in the Links panel under "Consecutive links of one
+  kind", with its hint ("A path from the root goes only down, to what
+  tasks list, or only up, to the tasks that list them."). With "What
+  each task lists" or "Tasks that list it" it's disabled and dimmed,
+  keeping its value, with the tooltip "Only matters with Both ways". The
+  button's count, its tooltip and Reset include it. Both checkboxes are
+  now one small component.
+- **Start view**: picking a root leaves the pane's pan unset; once the
+  canvas has laid out the graph, it centres the root in the pane when
+  there are rows above it, or puts it 24px from the top as before, then
+  saves that pan. After that the view keeps its place relative to the
+  root as settings, zoom and pane size change. Fit is unchanged and fits
+  the whole graph.
+- **Tests**: the traversal (each direction, both rule settings, ties,
+  depth either way, the root never moving), the tie rule, the start view,
+  and the settings (count, tooltip, which directions use the rule). The
+  brute-force test of every combination of settings now also walks up
+  and down with the direction rule and checks each node's row. The
+  arrowhead test now checks that every blockedBy arrowhead is on the
+  blocked task's bottom and points up, in every direction with the rule
+  on and off. AGENTS.md describes placement, the checkbox and the start
+  view.
+
+### Screenshots
+
+In the session's scratchpad `shots` folder (this repo's tasks, 1280×800
+at 2x), `p1-` with root "Add a Graph view of how tasks relate", Related
+1: 01/02 What each task lists (light/dark), 03/04 the panel with the
+checkbox disabled, 05/06 Tasks that list it (root at the bottom), 07/08
+the panel with Both ways, 09/10 Both ways with the checkbox on (root in
+the middle), 11/12 with it off. `p1-r2-` is the same with Related 2, where
+off differs visibly (siblings in the root's row, many more tasks).
+`p1-links-` uses root "Choose which links the Graph follows and how deep",
+whose dependent is blocked by it: its red arrow, above the root, points
+up into the blocked task.
+
+### Key findings
+
+- No layout change was needed: every route already leaves its source's
+  bottom, so the blockedBy arrowhead (at the source, the blocked task) is
+  always on a card's bottom pointing up, wherever the rows are.
+- Picking the same root again doesn't restart the view (the canvas is
+  keyed by the root, so it isn't remounted); that was already so before
+  this task.
+
+### Decisions
+
+- Ties among paths of the same length: below, then the root's row, then
+  above (the definition's default), and then the row nearer the root.
+  "Nearer" was needed for paths that are equally short but end in
+  different rows on the same side (only possible with the rule off).
+- The checkbox counts as changed (and is described in the tooltip) with
+  every direction, not only Both ways, so Reset and the count never hide
+  a setting that will apply when Both ways is picked.
+- The start view is worked out by the canvas after the first layout (the
+  pan is `undefined` until then), because centring needs the root
+  card's height and the pane's height.
+- Label "Keep each path’s direction" and the defaults (on at the start,
+  disabled with a tooltip outside Both ways, root centred when there are
+  rows above) as the definition proposed.
+
+### Follow-ups
+
+- Picking the root that's already shown could restart its view (today
+  nothing happens).

@@ -357,9 +357,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   store, so splitting opens no connection. The theme picker stays global.
   **Graph view** (task h4ByUELIYc0AyrpNtAy2g, the user's request: "all
   about relations between tasks"; `web/src/components/GraphView.tsx`):
-  pick a root task, and the pane shows it at the top of a canvas with
-  the tasks it links to below it, layer by layer, as deep as the pane's
-  Links control says.
+  pick a root task, and the pane shows it on a canvas with the tasks it
+  lists (what it depends on) below it and the tasks that list it (what
+  depends on it) above it, row by row, as the pane's Links control says
+  (below, Placement).
   **Controls row:** the root combobox (`RootCombobox`, the ARIA combobox
   pattern on a `Popover`: a text box with a magnifying glass listing the
   tasks whose title contains the typed text, ignoring case, in the
@@ -397,15 +398,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`LINK_KIND_STYLES`, also the canvas's edge colours and arrowheads), then the
   checkbox "Consecutive links of one kind" (`consecutive`, below,
   Consecutive links) with its hint ("A path from the root follows only
-  the kind of its first link."), then Reset (back to the start; disabled
-  at the start). Every change redraws the graph
-  at once, the root staying where it is (the pan is relative to it).
-  The start (`DEFAULT_LINK_SETTINGS`, the user's decision: "the default
-  for a task should be related 1 level deep, blocked 'All'"; consecutive
-  on, the orchestrator's call in review round 2): what each task lists,
-  Blocked by All, Related 1, consecutive links, so only the root's own
-  related tasks, while blocking chains are followed all the way. The button says how many of
-  the four settings differ from the start ("Links · 2",
+  the kind of its first link."), then the checkbox "Keep each path’s
+  direction" (`keepDirection`, below, Placement; task
+  Qp1uxuDd7eIfVjAQmbcHJ, the user asked for it) with its hint ("A path
+  from the root goes only down, to what tasks list, or only up, to the
+  tasks that list them."), only with Both ways: with the other
+  directions it's disabled and dimmed, keeping its value, with the
+  tooltip "Only matters with Both ways" (`keepsDirection`). The two
+  combine freely. Each checkbox with its hint is `RuleCheckbox`. Then
+  Reset (back to the start; disabled at the start). Every change
+  redraws the graph at once, the root staying where it is (the pan is
+  relative to it). The start (`DEFAULT_LINK_SETTINGS`, the user's
+  decision: "the default for a task should be related 1 level deep,
+  blocked 'All'"; consecutive on, the orchestrator's call in review
+  round 2; keep direction on, the orchestrator's default): what each
+  task lists, Blocked by All, Related 1, consecutive links, each path
+  keeping its direction, so only the root's own related tasks, while
+  blocking chains are followed all the way. The button says how many of
+  the five settings differ from the start (Keep each path's direction
+  counts with every direction; "Links · 2",
   named "Links, 2 changed", `changedLinkSettings`), so a narrowed graph
   isn't mistaken for the whole picture, and its tooltip spells them out
   (`describeLinkSettings`). `graphRules(settings)` turns the panel's
@@ -414,26 +425,49 @@ filesystem ──▶ server ──(websocket)──▶ web
   that's gone or unreadable shows an empty pane saying so (its id is
   kept, so it comes back with its file). **Traversal**
   (`web/src/taskGraph.ts`, `traverseGraph(root, lookup, rules)`, pure and
-  tested): breadth first from the root (layer 0), following from each
-  shown task the ids it lists itself (`blockedBy`, then `related`, each
-  in its list order) and, by the Links control's direction, the tasks
-  that list it, each kind as deep as its depth, so with C blocked by B
-  and B by A, root C shows B, then A (with "Tasks that list it", root A
-  shows B, then C). An edge always runs from the task that lists the
-  link to the listed one (`GraphEdge`), whichever way it was followed;
-  where its arrowhead goes is the edge's kind's (below, Layout). Each task
-  appears once, in the shallowest layer it's reached at; a link to a task
+  tested): breadth first from the root (row 0), by steps from it,
+  following from each shown task the ids it lists itself (`blockedBy`,
+  then `related`, each in its list order) and, by the Links control's
+  direction, the tasks that list it, each kind as deep as its depth, so
+  with C blocked by B and B by A, root C shows B, then A, below it (with
+  "Tasks that list it", root A shows B, then C, above it). An edge
+  always runs from the task that lists the link to the listed one
+  (`GraphEdge`), whichever way it was followed; where its arrowhead goes
+  is the edge's kind's (below, Layout). **Placement** (task
+  Qp1uxuDd7eIfVjAQmbcHJ, the user's words: "if a node lists other
+  nodes, the other ones go below; if a node is listed by other nodes,
+  the others go above"): a step `down` (to a task the current one
+  lists) goes a row lower, a step `up` (to a task that lists it) a row
+  higher (`GraphStep`); a node's `layer` is its row relative to the
+  root's, negative above. So "What each task lists" has the root at the
+  top, "Tasks that list it" at the bottom, and "Both ways" in the middle,
+  what it depends on below and what depends on it above. With
+  `keepDirection` (on at the start), a path keeps the way of its first
+  step: down paths follow only what tasks list, up paths only what lists
+  them, so the two sides never mix and nothing but the root is in its
+  row; links it doesn't follow aren't drawn. Off, a path may turn (down
+  to a blocker, then up to that blocker's other dependents), and a task
+  is placed by the steps along it (a sibling, down then up, lands in the
+  root's row). Depth counts steps along the path, down or up alike. Each
+  task appears once, placed by its shortest path (fewest steps); when
+  paths that short put it in different rows, `betterRow` decides: below
+  the root before the root's row before above ("ties go below", the
+  orchestrator's default), then nearer the root. The root never moves.
+  With every link placed this way, the lister is above the listed task,
+  so every `blockedBy` arrow points up (it's at the blocked task's
+  bottom, below, Arrowheads; tested for every direction and both
+  settings of the rule). A link to a task
   already shown (a shared dependency, a cycle, a task listing itself) is
   still an edge, to where it is. A task listed in both lists of another
   is one `blockedBy` edge. An id with no task, or whose file can't be
   read, is a small dashed placeholder node saying so (with the id), not
   followed, once per id. The rules are a parameter, `GraphRules`
   (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
-  `Infinity` all the way, 0 off; a link is followed from layers above
-  its depth, so depth counts steps from the root along the path;
-  `consecutive`, below), set per pane by the
-  Links control; `DEFAULT_GRAPH_RULES` (listed, `blockedBy` all the way,
-  `related` 1, the rule on) is the start, the user's decision.
+  `Infinity` all the way, 0 off; a link is followed from tasks fewer
+  steps from the root than its depth, so depth counts steps from the
+  root along the path; `consecutive`, below; `keepDirection`, above),
+  set per pane by the Links control; `DEFAULT_GRAPH_RULES` (listed,
+  `blockedBy` all the way, `related` 1, both rules on) is the start.
   **Consecutive links** (review round 2 of task 0yGEIbgcWGX35JYwEUY0x,
   the user's words: "each next link needs to be the same type as the
   first one from root when its checked"; it replaced a "no weaker link
@@ -443,11 +477,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   that starts with `related` only `related` links; mixed chains are
   never followed, in either order (root, related to B, B blocked by C
   doesn't show C; root, blocked by X, X related to Y doesn't show Y).
-  The traversal visits pairs of a task and what its path may still
-  follow (any kind for the root, one kind for every other task), each
-  once by its shortest path, breadth first, so a task reached by paths
-  of both kinds goes on along each, from each one's own length; each
-  task is still shown once, in the shallowest layer. A link the rule
+  The traversal visits states, a task and what its path may still
+  follow (any kind and either way for the root; one kind with
+  `consecutive`, one way with `keepDirection`), each by its shortest
+  paths only, once per row they put it in, breadth first, so a task
+  reached by paths of both kinds (or from both sides) goes on along
+  each, from each one's own length; each task is still shown once, by
+  its shortest path. A brute force over every walk checks this for
+  every combination of settings (`graphLinks.vi.test.ts`). A link the rule
   doesn't follow isn't drawn, even between shown tasks, so the picture
   matches the rule. It applies to every direction. There's no strength
   order between the kinds; `LINK_KINDS` order only decides that a task
@@ -456,7 +493,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/graphLayout.ts`, `layoutGraph(nodes, edges)`, pure,
   synchronous and tested; our own, not `elkjs`: ELK picks its own layers,
   but ours are fixed by the traversal, and it's async and large): each
-  layer a row, top-aligned, as tall as its tallest node; rows ordered by
+  layer a row, from the lowest (the highest row above the root) down,
+  top-aligned, as tall as its tallest node; rows ordered by
   the barycenter heuristic (sweeps down and up, keeping the order with
   the fewest crossings), nodes evenly spaced, every row centred on one
   axis (so the root is centred). Edges are orthogonal: each leaves its
@@ -476,8 +514,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   links should have an arrow that points from the blocking node to the
   blocked"): each kind's is in `LINK_KIND_STYLES` (`arrow`): a
   `blockedBy` edge's at the blocked task (the listing task, the route's
-  `start`), so it points from the blocker to the task it blocks (up, at
-  the start settings); a `related` edge has none, its line running from
+  `start`), so it points from the blocker to the task it blocks; every
+  route leaves its source's bottom, so the arrowhead is always on the
+  blocked task's bottom pointing up (with Placement, the blocker is
+  below); a `related` edge has none, its line running from
   card to card. The same in every direction setting, for a task in both
   lists of another (one `blockedBy` edge), cycles and a task listing
   itself (tested through the traversal and the layout in
@@ -507,7 +547,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   a box of the scaled size (so the scroll range fits it, and the layout
   is the same at every zoom); nodes, edges, arrowheads and spacing scale
   together, the text is drawn sharp (no `will-change`), the 24px margin
-  of a new root and of Fit (`GRAPH_MARGIN`) stays 24 screen pixels, and
+  of a new root at the top and of Fit (`GRAPH_MARGIN`) stays 24 screen pixels, and
   an edge's line is never thinner than one
   screen pixel. Range 10% to 200% (`MIN_ZOOM`, `MAX_ZOOM`). **Gestures:**
   a trackpad pinch arrives as `wheel` events with `ctrlKey`, and Ctrl or
@@ -543,9 +583,16 @@ filesystem ──▶ server ──(websocket)──▶ web
   The pan is kept
   relative to the root's card, in the graph's units (pixels at 100%, so
   it means the same at every zoom; `x`: the view's middle right of the
-  root's middle; `y`: the view's top below the root's top; start: the
-  root centred, 24 screen pixels from the top, also for a newly picked
-  root, which keeps the zoom: `startPan`), so the
+  root's middle; `y`: the view's top below the root's top). **Where the
+  view starts** (task Qp1uxuDd7eIfVjAQmbcHJ; the orchestrator's default)
+  for a newly picked root, which keeps the zoom (`startView`): with
+  nothing above the root, the root centred sideways, 24 screen pixels
+  from the top (`startPan`); with rows above it, the root centred in the
+  pane, so both sides are in view. It depends on the graph and the
+  pane's height, so a new root's pan is `undefined` in the pane's state
+  until the canvas lays the graph out and works it out (and saves it);
+  a split before then starts its own. Only a new root starts again:
+  changing the settings keeps the view, so the
   view stays put as the graph, a setting or the zoom changes and as the
   pane is resized; it's
   read back from the user's scrolling and saved 200ms after the last
