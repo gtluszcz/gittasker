@@ -2,18 +2,22 @@
 title: Split the project page into panes, each with its own view
 version: 7
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T11:43:04.128Z
+status: finished
+updatedAt: 2026-11-05T11:44:17.363Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
-  The project page becomes one screen of panes, like Blender's editor
-  areas. Any pane can be split again side by side or stacked, as often as
-  you like, with draggable dividers, and panes can be closed. Each pane
-  has a view picker (only Board for now; other views come as later
-  tasks) and its own settings: grouping, filters, layout and card
-  subtitle.
+  The project page is one screen of panes, like Blender's editor areas,
+  starting with one board pane. Any pane can be split side by side or
+  stacked, again and again, and the new pane copies the split one.
+  Dividers move by drag or keyboard, and closing a pane gives its space
+  to its neighbour (the last pane can't close). Panes keep 288x160px
+  minimums and shrink in proportion when the window is too small. Each
+  pane has a view picker (Board only; a view is one PANE_VIEWS entry)
+  and its own grouping, filters, layout, card subtitle and task dialog.
+  The screen lives in Root's state and is never stored.
 areas: [web]
 related: [DoRZimJcK0L0y2FVX317e, KA49brVl7A9Y9n6egeoFp, U960ZmVbpr4Od7RTmpbqh, wkSsgh5zllCPz63davoV1, W0sOFkLWlZpslcEl8bIyU]
+pr: 41
 ---
 
 ## Definition
