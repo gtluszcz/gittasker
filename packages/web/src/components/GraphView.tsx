@@ -4,10 +4,11 @@ import { CardSubtitleContext } from '@monorepo/web/src/boardLayout'
 import type { CardSubtitleState } from '@monorepo/web/src/boardLayout'
 import { GraphCanvas } from '@monorepo/web/src/components/GraphCanvas'
 import { PaneToolbar } from '@monorepo/web/src/components/PaneToolbar'
-import { RootCombobox } from '@monorepo/web/src/components/RootCombobox'
-import { SubtitlePicker } from '@monorepo/web/src/components/SubtitlePicker'
+import { GraphToolbar } from '@monorepo/web/src/components/GraphToolbar'
 import { taskCard } from '@monorepo/web/src/components/TaskCard'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
+import { graphRules } from '@monorepo/web/src/graphLinks'
+import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
 import { START_PAN } from '@monorepo/web/src/graphPane'
 import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
@@ -17,9 +18,10 @@ import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 // The Graph view of a pane (`paneViews.ts`): how tasks relate. The task
 // picked in the controls row's combobox is the root, at the top of a
-// canvas that pans, and under it, layer by layer, the tasks it lists in
-// `blockedBy` (red edges) and `related` (gray edges), theirs, and so on to
-// the leaves (`traverseGraph`, laid out by `layoutGraph`). Nodes are the
+// canvas that pans, and under it, layer by layer, the tasks its links lead
+// to, `blockedBy` (red edges) and `related` (gray edges), as the Links
+// control sets (`traverseGraph` with the pane's `graphRules`, laid out by
+// `layoutGraph`). Nodes are the
 // board's task cards, showing what the eye button chose; a click opens
 // the task dialog. Live: the graph follows edits to the task files. Every
 // setting is the pane's own (`GraphPaneState`); the board's filters don't
@@ -27,7 +29,7 @@ import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const { project } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
-  const { root, subtitle } = state
+  const { root, subtitle, links } = state
   const tasksById = useMemo(
     () => new Map(tasks.map((task) => [task.task.id, task] as const)),
     [tasks]
@@ -42,8 +44,12 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     () =>
       root === undefined
         ? undefined
-        : traverseGraph(root, { tasks: tasksById, unreadable }),
-    [root, tasksById, unreadable]
+        : traverseGraph(
+            root,
+            { tasks: tasksById, unreadable },
+            graphRules(links)
+          ),
+    [root, tasksById, unreadable, links]
   )
   const cardSubtitleState = useMemo<CardSubtitleState>(
     () => ({
@@ -58,6 +64,14 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     (root: string | undefined) => {
       // A new root starts with it in view, near the top
       setState((current) => ({ ...current, root, pan: START_PAN }))
+    },
+    [setState]
+  )
+  // A change applies at once; the pan, kept relative to the root's card,
+  // keeps the root where it is
+  const setLinks = useCallback(
+    (links: GraphLinkSettings) => {
+      setState((current) => ({ ...current, links }))
     },
     [setState]
   )
@@ -91,21 +105,13 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   return (
     <CardSubtitleContext value={cardSubtitleState}>
       <PaneToolbar>
-        {/* One line at every width: the combobox takes the free space and
-            shrinks, the eye stays at the right end */}
-        <div className="flex items-center gap-3">
-          <RootCombobox
-            tasks={tasks}
-            root={root === undefined ? undefined : tasksById.get(root)}
-            onPick={setRoot}
-            onClear={() => {
-              setRoot(undefined)
-            }}
-          />
-          <div className="ml-auto flex shrink-0 items-center">
-            <SubtitlePicker />
-          </div>
-        </div>
+        <GraphToolbar
+          tasks={tasks}
+          root={root === undefined ? undefined : tasksById.get(root)}
+          onPickRoot={setRoot}
+          links={links}
+          onLinksChange={setLinks}
+        />
       </PaneToolbar>
 
       {graph === undefined ? (

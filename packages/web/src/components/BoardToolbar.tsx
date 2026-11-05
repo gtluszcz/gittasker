@@ -1,6 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
-import { flushSync } from 'react-dom'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { BOARD_FIELD_IDS, BOARD_FIELDS } from '@monorepo/web/src/boardFields'
 import type { BoardFieldId } from '@monorepo/web/src/boardFields'
 import type { BoardFilter } from '@monorepo/web/src/boardFilters'
@@ -33,6 +32,13 @@ import { Eye } from '@monorepo/web/src/components/icons/Eye'
 import { RectangleGrid1x2Fill } from '@monorepo/web/src/components/icons/RectangleGrid1x2Fill'
 import { RectangleSplit1x3 } from '@monorepo/web/src/components/icons/RectangleSplit1x3'
 import { RectangleSplit3x1 } from '@monorepo/web/src/components/icons/RectangleSplit3x1'
+import {
+  Measure,
+  Measures,
+  measuredWidth,
+  measuredWidths,
+  useControlWidths,
+} from '@monorepo/web/src/components/Measures'
 import {
   Popover,
   popoverTriggerClass,
@@ -67,7 +73,10 @@ export function BoardToolbar({
   const row = useRef<HTMLDivElement>(null)
   const measures = useRef<HTMLDivElement>(null)
   const { grouping } = useBoardGrouping()
-  const widths = useToolbarWidths(row, measures, [filters, grouping])
+  const widths = useControlWidths(row, measures, readWidths, [
+    filters,
+    grouping,
+  ])
   const step: ToolbarStep =
     widths === undefined ? ROOMIEST_STEP : fitToolbar(widths)
   const compact = step.selectors === 'compact'
@@ -99,68 +108,20 @@ export function BoardToolbar({
           ))
         )}
       </div>
-      <Measures ref={measures} filters={filters} />
+      <BoardMeasures ref={measures} filters={filters} />
     </div>
   )
 }
 
 // The widths `fitToolbar` needs: the row's, and every control's in each
-// of its forms, read from `Measures`. Read whenever the row or a measured
-// control changes size (a divider dragged, the window resized, a font
-// loaded) and whenever `content` (what the measured controls show)
-// changes, before the browser paints, so the row never shows a step that
-// doesn't fit. `undefined` until the first reading, also before the first
-// paint.
-function useToolbarWidths(
-  row: RefObject<HTMLDivElement | null>,
-  measures: RefObject<HTMLDivElement | null>,
-  content: readonly unknown[]
-): ToolbarWidths | undefined {
-  const [widths, setWidths] = useState<ToolbarWidths | undefined>(undefined)
-  useLayoutEffect(() => {
-    const rowElement = row.current
-    const measuresElement = measures.current
-    if (rowElement === null || measuresElement === null) return
-    // A resize observer reports every element it starts observing, and
-    // every change of size after that, before the browser paints
-    const observer = new ResizeObserver(() => {
-      const next = readWidths(rowElement, measuresElement)
-      // Otherwise React renders after the paint, showing the old step for
-      // a frame
-      // eslint-disable-next-line @eslint-react/dom/no-flush-sync
-      flushSync(() => {
-        setWidths((current) =>
-          current !== undefined &&
-          JSON.stringify(current) === JSON.stringify(next)
-            ? current
-            : next
-        )
-      })
-    })
-    observer.observe(rowElement)
-    measuresElement.querySelectorAll('[data-measure]').forEach((element) => {
-      observer.observe(element)
-    })
-    return () => {
-      observer.disconnect()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [row, measures, ...content])
-  return widths
-}
-
+// of its forms, read from `Measures` (by `useControlWidths`)
 function readWidths(row: HTMLElement, measures: HTMLElement): ToolbarWidths {
-  const all = (name: string) =>
-    Array.from(
-      measures.querySelectorAll(`[data-measure="${name}"]`),
-      (element) => element.getBoundingClientRect().width
-    )
-  const one = (name: string) => all(name)[0] ?? 0
+  const one = (name: string) => measuredWidth(measures, name)
   return {
     available: row.getBoundingClientRect().width,
     filter: one('filter'),
     filterCollapsed: one('filter-collapsed'),
-    chips: all('chip'),
+    chips: measuredWidths(measures, 'chip'),
     reset: one('reset'),
     columns: { full: one('columns-full'), compact: one('columns-compact') },
     sections: { full: one('sections-full'), compact: one('sections-compact') },
@@ -171,9 +132,9 @@ function readWidths(row: HTMLElement, measures: HTMLElement): ToolbarWidths {
 }
 
 // Every control of the row in every form it can take, drawn as in the row
-// but hidden, so `useToolbarWidths` can measure them whatever the row
-// shows. Inert: nothing here can be focused, clicked or heard.
-function Measures({
+// but hidden (`Measures`), so `useControlWidths` can measure them whatever
+// the row shows
+function BoardMeasures({
   ref,
   filters,
 }: {
@@ -183,86 +144,72 @@ function Measures({
   const { grouping } = useBoardGrouping()
   const ignore = () => undefined
   return (
-    <div
-      aria-hidden="true"
-      inert
-      className="pointer-events-none invisible absolute top-0 left-0 h-0 w-full overflow-hidden"
-    >
-      <div ref={ref} className="flex w-max items-start">
-        <Measure name="filter">
-          <span className={popoverTriggerClass}>
-            <FilterButtonContent count={0} />
-          </span>
-        </Measure>
-        <Measure name="filter-collapsed">
-          <span className={popoverTriggerClass}>
-            <FilterButtonContent count={filters.length} />
-          </span>
-        </Measure>
-        {filters.map((filter) => (
-          <Measure key={filter.field} name="chip">
-            <FilterChip
-              field={BOARD_FIELDS[filter.field]}
-              condition={filter.condition}
-              open={false}
-              onEdit={ignore}
-              onRemove={ignore}
-            />
-          </Measure>
-        ))}
-        <Measure name="reset">
-          <ResetButton onReset={ignore} />
-        </Measure>
-        {(['full', 'compact'] as const).map((form) => (
-          <Fragment key={form}>
-            <Measure name={`columns-${form}`}>
-              <span className={popoverTriggerClass}>
-                <SelectorText
-                  selector="columns"
-                  value={columnsValue(grouping.columns)}
-                  compact={form === 'compact'}
-                />
-              </span>
-            </Measure>
-            <Measure name={`sections-${form}`}>
-              <span className={popoverTriggerClass}>
-                <SelectorText
-                  selector="sections"
-                  value={sectionsValue(grouping.sections)}
-                  compact={form === 'compact'}
-                />
-              </span>
-            </Measure>
-          </Fragment>
-        ))}
-        <Measure name="layout">
-          <SegmentedControl
-            label="Board layout"
-            options={layouts}
-            value="horizontal"
-            onChange={ignore}
+    <Measures ref={ref}>
+      <Measure name="filter">
+        <span className={popoverTriggerClass}>
+          <FilterButtonContent count={0} />
+        </span>
+      </Measure>
+      <Measure name="filter-collapsed">
+        <span className={popoverTriggerClass}>
+          <FilterButtonContent count={filters.length} />
+        </span>
+      </Measure>
+      {filters.map((filter) => (
+        <Measure key={filter.field} name="chip">
+          <FilterChip
+            field={BOARD_FIELDS[filter.field]}
+            condition={filter.condition}
+            open={false}
+            onEdit={ignore}
+            onRemove={ignore}
           />
         </Measure>
-        <Measure name="subtitle">
-          <span className={popoverTriggerClass}>
-            <Eye className={CONTROL_ICON} />
-          </span>
-        </Measure>
-        <Measure name="more">
-          <span className={popoverTriggerClass}>
-            <Ellipsis className={CONTROL_ICON} />
-          </span>
-        </Measure>
-      </div>
-    </div>
-  )
-}
-
-function Measure({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div data-measure={name} className="flex">
-      {children}
-    </div>
+      ))}
+      <Measure name="reset">
+        <ResetButton onReset={ignore} />
+      </Measure>
+      {(['full', 'compact'] as const).map((form) => (
+        <Fragment key={form}>
+          <Measure name={`columns-${form}`}>
+            <span className={popoverTriggerClass}>
+              <SelectorText
+                selector="columns"
+                value={columnsValue(grouping.columns)}
+                compact={form === 'compact'}
+              />
+            </span>
+          </Measure>
+          <Measure name={`sections-${form}`}>
+            <span className={popoverTriggerClass}>
+              <SelectorText
+                selector="sections"
+                value={sectionsValue(grouping.sections)}
+                compact={form === 'compact'}
+              />
+            </span>
+          </Measure>
+        </Fragment>
+      ))}
+      <Measure name="layout">
+        <SegmentedControl
+          label="Board layout"
+          options={layouts}
+          value="horizontal"
+          onChange={ignore}
+        />
+      </Measure>
+      <Measure name="subtitle">
+        <span className={popoverTriggerClass}>
+          <Eye className={CONTROL_ICON} />
+        </span>
+      </Measure>
+      <Measure name="more">
+        <span className={popoverTriggerClass}>
+          <Ellipsis className={CONTROL_ICON} />
+        </span>
+      </Measure>
+    </Measures>
   )
 }
 

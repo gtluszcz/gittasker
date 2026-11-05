@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { TaskCard } from '@monorepo/web/src/components/TaskCard'
 import { edgeShape } from '@monorepo/web/src/edgePath'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
+import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
 import type { GraphLayout, Rect } from '@monorepo/web/src/graphLayout'
 import { GRAPH_MARGIN } from '@monorepo/web/src/graphPane'
 import type { GraphPan } from '@monorepo/web/src/graphPane'
@@ -22,16 +23,8 @@ const NODE_WIDTH = 256
 // pane's state (saving re-renders the pane screen, so not on every frame)
 const PAN_SAVE_DELAY = 200
 
-// Each kind of link's colour (the user's decision): red for `blockedBy`,
-// gray for `related`, as a stroke and a fill
-const EDGE_COLORS: Readonly<
-  Record<LinkKind, { stroke: string; fill: string }>
-> = {
-  blockedBy: { stroke: 'stroke-system-red', fill: 'fill-system-red' },
-  related: { stroke: 'stroke-system-gray', fill: 'fill-system-gray' },
-}
-
-// Drawn first, so under the others where they meet: gray under red
+// Each kind's edges in its colour (`LINK_KIND_STYLES`), drawn in this
+// order, so under the later ones where they meet: gray under red
 const EDGE_ORDER: readonly LinkKind[] = ['related', 'blockedBy']
 
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
@@ -214,9 +207,9 @@ function Edges({
                   fill="none"
                   strokeWidth={1.5}
                   strokeLinecap="round"
-                  className={EDGE_COLORS[kind].stroke}
+                  className={LINK_KIND_STYLES[kind].stroke}
                 />
-                <path d={shape.arrow} className={EDGE_COLORS[kind].fill} />
+                <path d={shape.arrow} className={LINK_KIND_STYLES[kind].fill} />
               </g>
             )
           )
