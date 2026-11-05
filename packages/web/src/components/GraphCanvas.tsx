@@ -9,7 +9,7 @@ import {
 import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { TaskCard } from '@monorepo/web/src/components/TaskCard'
-import { edgeShape } from '@monorepo/web/src/edgePath'
+import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
 import type { GraphLayout, Rect } from '@monorepo/web/src/graphLayout'
@@ -38,9 +38,6 @@ const NODE_WIDTH = 256
 // in the pane's state (saving re-renders the pane screen, so not on every
 // frame)
 const PAN_SAVE_DELAY = 200
-
-// An edge's line, at 100%
-const EDGE_WIDTH = 1.5
 
 // Each kind's edges in its colour (`LINK_KIND_STYLES`), drawn in this
 // order, so under the later ones where they meet: gray under red
@@ -249,9 +246,9 @@ function Placeholder({
   )
 }
 
-// The edges, under the nodes: each a rounded orthogonal line with an
-// arrowhead at the listed task, red for `blockedBy` and gray for
-// `related`. Decoration only (hidden from screen readers). Scaled with the
+// The edges, under the nodes: each a rounded orthogonal line, red for
+// `blockedBy`, with an arrowhead pointing from the blocker to the blocked
+// task, and gray for `related`, with none (`LINK_KIND_STYLES`). Decoration only (hidden from screen readers). Scaled with the
 // drawing, but a line is never thinner than a screen pixel, so the edges
 // stay visible when zoomed far out.
 function Edges({
@@ -266,7 +263,10 @@ function Edges({
   const strokeWidth = Math.max(EDGE_WIDTH, 1 / zoom)
   const shapes = edges.map((edge, index) => ({
     edge,
-    shape: edgeShape(layout.edges[index] ?? []),
+    shape: edgeShape(
+      layout.edges[index] ?? [],
+      LINK_KIND_STYLES[edge.kind].arrow
+    ),
   }))
   return (
     <svg
@@ -288,7 +288,12 @@ function Edges({
                   strokeLinecap="round"
                   className={LINK_KIND_STYLES[kind].stroke}
                 />
-                <path d={shape.arrow} className={LINK_KIND_STYLES[kind].fill} />
+                {shape.arrow === undefined ? null : (
+                  <path
+                    d={shape.arrow}
+                    className={LINK_KIND_STYLES[kind].fill}
+                  />
+                )}
               </g>
             )
           )

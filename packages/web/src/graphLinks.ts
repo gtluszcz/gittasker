@@ -1,3 +1,4 @@
+import type { ArrowEnd } from '@monorepo/web/src/edgePath'
 import { LINK_KINDS } from '@monorepo/web/src/taskGraph'
 import type {
   GraphDirection,
@@ -28,27 +29,32 @@ export const DEPTHS = [
 ] as const
 export type DepthChoice = (typeof DEPTHS)[number]['value']
 
-// Each kind of link as the panel and the graph show it: its name, and its
-// edges' colour (the user's decision: red for `blockedBy`, gray for
-// `related`) as a stroke and a fill (the canvas's edges) and a background
-// (the panel's legend)
+// Each kind of link as the panel's legend and the graph's edges show it:
+// its name, its edges' colour (the user's decision: red for `blockedBy`,
+// gray for `related`) as a stroke (the line) and a fill (the arrowhead),
+// and where its arrowhead is (`arrow`, the user's decision: "the related
+// links should have no arrow; the blocked links should have an arrow that
+// points from the blocking node to the blocked"). An edge's route runs
+// from the task that lists the link to the listed one (`GraphEdge`,
+// whichever way the link was followed), so `start` is the listing task's
+// end: for `blockedBy`, the blocked task's.
 export const LINK_KIND_STYLES: Readonly<
   Record<
     LinkKind,
-    { name: string; stroke: string; fill: string; background: string }
+    { name: string; stroke: string; fill: string; arrow: ArrowEnd }
   >
 > = {
   blockedBy: {
     name: 'Blocked by',
     stroke: 'stroke-system-red',
     fill: 'fill-system-red',
-    background: 'bg-system-red',
+    arrow: 'start',
   },
   related: {
     name: 'Related',
     stroke: 'stroke-system-gray',
     fill: 'fill-system-gray',
-    background: 'bg-system-gray',
+    arrow: 'none',
   },
 }
 

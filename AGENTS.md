@@ -390,9 +390,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   "Links", focus on the checked direction when it opens) with
   Direction, a `SegmentedControl` ("What each task lists", "Tasks that
   list it", "Both ways"), and Depth, one `SegmentedControl` per link kind
-  (Blocked by, Related: Off, 1, 2, 3 or All), each row with a short line
-  in its edge colour, so the panel is the graph's legend
-  (`LINK_KIND_STYLES`, also the canvas's edge colours), then the
+  (Blocked by, Related: Off, 1, 2, 3 or All), each row with a short
+  line drawn like its edges (`LinkSwatch`: `edgeShape`, the edge width
+  and colour; Blocked by with an arrowhead at its right end, Related a
+  plain line), so the panel is the graph's legend
+  (`LINK_KIND_STYLES`, also the canvas's edge colours and arrowheads), then the
   checkbox "Consecutive links of one kind" (`consecutive`, below,
   Consecutive links) with its hint ("A path from the root follows only
   the kind of its first link."), then Reset (back to the start; disabled
@@ -417,8 +419,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   in its list order) and, by the Links control's direction, the tasks
   that list it, each kind as deep as its depth, so with C blocked by B
   and B by A, root C shows B, then A (with "Tasks that list it", root A
-  shows B, then C). Edges always point at the listed task, whichever
-  way they were followed. Each task
+  shows B, then C). An edge always runs from the task that lists the
+  link to the listed one (`GraphEdge`), whichever way it was followed;
+  where its arrowhead goes is the edge's kind's (below, Layout). Each task
   appears once, in the shallowest layer it's reached at; a link to a task
   already shown (a shared dependency, a cycle, a task listing itself) is
   still an edge, to where it is. A task listed in both lists of another
@@ -467,7 +470,18 @@ filesystem ──▶ server ──(websocket)──▶ web
   along each other and no edge passes through a node; channels grow with
   their tracks. `web/src/edgePath.ts` (`edgeShape`, tested) draws a route
   with rounded corners (8px, smaller where a segment is short) and an
-  arrowhead at the listed task's end. Colours: `blockedBy` red
+  arrowhead at its `start`, its `end` or `none` (`ArrowEnd`), its tip on
+  the card's edge. **Arrowheads** (task JFPPxuf4jwyVcbk8hF0Mt, the
+  user's words: "the related links should have no arrow; the blocked
+  links should have an arrow that points from the blocking node to the
+  blocked"): each kind's is in `LINK_KIND_STYLES` (`arrow`): a
+  `blockedBy` edge's at the blocked task (the listing task, the route's
+  `start`), so it points from the blocker to the task it blocks (up, at
+  the start settings); a `related` edge has none, its line running from
+  card to card. The same in every direction setting, for a task in both
+  lists of another (one `blockedBy` edge), cycles and a task listing
+  itself (tested through the traversal and the layout in
+  `graphLinks.vi.test.ts`). Colours: `blockedBy` red
   (`system-red`), `related` gray (`system-gray`), red drawn over gray.
   **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
   by scrolling (trackpad or wheel) or by dragging the background (a
@@ -871,7 +885,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
   badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web
-  app. No inline `<svg>` elsewhere. **Theme:** Apple's system
+  app. No inline `<svg>` elsewhere, except the Graph's drawing (its
+  edges, and the Links panel's legend lines, drawn like them). **Theme:** Apple's system
   colors as Tailwind v4 tokens in `web/src/index.css` (`@theme`, light
   values; the dark values override the same variables once, in
   `:root { @variant dark { … } }`): `grouped`,

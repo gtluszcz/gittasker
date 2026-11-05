@@ -1,16 +1,24 @@
 import type { Point } from '@monorepo/web/src/graphLayout'
 
 // How the Graph view draws an edge's route (`graphLayout.ts`, horizontal
-// and vertical segments): as one SVG path with rounded corners, ending in
-// an arrowhead at the target's end. Pure, for the tests.
+// and vertical segments): as one SVG path with rounded corners and, at
+// one end or neither, an arrowhead. Pure, for the tests.
+
+// Where an edge's arrowhead is: at its route's first point (`start`), its
+// last (`end`), or nowhere (`none`)
+export type ArrowEnd = 'start' | 'end' | 'none'
 
 export type EdgeShape = {
-  // The line, `d` of a stroked path: up to the arrowhead's base
+  // The line, `d` of a stroked path: from end to end of the route, but
+  // only up to the arrowhead's base at the arrowhead's end
   line: string
   // The arrowhead, `d` of a filled path: a triangle whose tip is the
-  // route's last point
-  arrow: string
+  // route's point at that end; `undefined` with no arrowhead
+  arrow: string | undefined
 }
+
+// An edge's line width, at 100%
+export const EDGE_WIDTH = 1.5
 
 // The arrowhead's length along the edge and its width across
 export const ARROW_LENGTH = 7
@@ -21,9 +29,16 @@ export const CORNER_RADIUS = 8
 
 export function edgeShape(
   points: readonly Point[],
+  arrowAt: ArrowEnd,
   radius: number = CORNER_RADIUS
 ): EdgeShape | undefined {
   const route = withoutRepeats(points)
+  if (route.length < 2) return undefined
+  if (arrowAt === 'none') {
+    return { line: roundedPath(route, radius), arrow: undefined }
+  }
+  // The arrowhead's end last: a route drawn backwards is the same line
+  if (arrowAt === 'start') route.reverse()
   const last = route.at(-1)
   const before = route.at(-2)
   if (last === undefined || before === undefined) return undefined
