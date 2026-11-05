@@ -3,14 +3,14 @@ title: Hide empty board columns and drop the lock
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-05T17:30:39.023Z
+updatedAt: 2026-11-05T17:32:42.222Z
 createdAt: 2026-11-05T17:14:34.970Z
 summary: >-
   The board shows only columns with tasks for every field and layout
   (Status and Type included), live as tasks and filters change; each
   column opens and closes with its chevron alone, starting open, with no
-  lock or automatic collapse. A closed column is a compact strip, 30px
-  wide or tall, a 22px chevron with 4px around it (review round 1).
+  lock or automatic collapse. A closed column is a compact strip, 34px
+  wide or tall, a 22px chevron with 6px around it (review round 1).
   Closed columns are kept in the board pane's state per field, group and
   project, copied by a split, never stored; an empty project says "No
   tasks yet".
@@ -56,7 +56,8 @@ tasks) or not, and the user opens and closes it by hand.
   in horizontal and vertical, make it narrower" (the closed strip just
   wide, or tall, enough for its chevron, about 22px like the compact
   controls, its mark, name and count), then "just a tiny bit more
-  padding please, like p-1" (about 4px around the strips' contents).
+  padding please, like p-1" (about 4px around the strips' contents),
+  then "eh maybe p-1.5?" (about 6px, replacing the p-1 note).
 
 ### Behaviour
 
@@ -116,8 +117,8 @@ The board shows only columns with tasks, for every field and in both
 layouts; each column opens and closes with its chevron alone, starting
 open; the lock and the automatic collapse are gone. Which columns are
 closed is now part of the board pane's state, so a split copies it.
-After review round 1, the closed strips are compact: 30px wide
-(horizontal) or tall (vertical), a 22px chevron with 4px around it.
+After review round 1, the closed strips are compact: 34px wide
+(horizontal) or tall (vertical), a 22px chevron with 6px around it.
 Finished, PR #47.
 
 ### What was done
@@ -187,22 +188,23 @@ Finished, PR #47.
 ### Review round 1
 
 The user asked for tighter closed-column strips in both layouts, then
-for "a tiny bit more padding, like p-1".
+for "a tiny bit more padding, like p-1", then "eh maybe p-1.5?".
 
-- **Horizontal:** the sideways strip went from 44px to 30px wide: the
+- **Horizontal:** the sideways strip went from 44px to 34px wide: the
   chevron is a 22px compact-control square (`CONTROL_SQUARE`, 14px
-  icon) with 4px (`p-1`) around it, 8px between the chevron, mark, name
-  and count (was 12px), 12px text (was 13px), 8px corners (was 12px).
-- **Vertical:** the strip went from 40px to 30px tall: the same 22px
-  chevron with 4px above and below, 12px text, 8px corners.
+  icon) with 6px (`p-1.5`) around it, 8px between the chevron, mark,
+  name and count (was 12px), 12px text (was 13px), 8px corners (was
+  12px).
+- **Vertical:** the strip went from 40px to 34px tall: the same 22px
+  chevron with 6px above and below, 12px text, 8px corners.
 - Unchanged: the chevron opens it (checked with Enter, the focus going
   to the open column's chevron), the focus ring shows whole around the
   chevron in both layouts, and the open/close animation is the same
   (only the closed sizes changed). The open column's header is
   unchanged.
 - Checked: `yarn lint`, `yarn test`, and the browser build measured in
-  headless Chrome (horizontal strip 30px wide, vertical 30px tall,
-  chevron 22px at 4px from the strip's top and left edge).
+  headless Chrome (horizontal strip 34px wide, vertical 34px tall,
+  chevron 22px at 6px from the strip's top and left edge).
 - Screenshots (`c2-` prefix, local): `01-horizontal` and `03-vertical`
   (each `-light` and `-dark`, In progress closed), and close-ups with
   the keyboard focus ring, `02-horizontal-focused` and
@@ -210,16 +212,17 @@ for "a tiny bit more padding, like p-1".
 
 Decisions:
 
-- **Sizes:** 30px both ways, from the user's `p-1` around the 22px
-  chevron; first 28px (3px around), which the user found a bit tight.
+- **Sizes:** 34px both ways, from the user's `p-1.5` around the 22px
+  chevron. First 28px (3px around), then 30px (the user's `p-1`), both
+  of which the user found a bit tight.
 - **12px text** in both strips, the compact controls' size, so the
   sideways name fits the narrow strip; still uppercase and medium
   weight like the header.
 - **The vertical strip keeps `px-4` across** (only the height was
   tightened): it lines up the mark, name and chevron with the open
   column's header and the cards, so closing a column doesn't shift
-  them sideways; `p-1` all round would put the dot against the strip's
-  rounded edge. Its order stays mark, name, chevron, count, like the
+  them sideways; `p-1.5` all round would put the dot close to the
+  strip's rounded edge. Its order stays mark, name, chevron, count, like the
   header.
 
 ### Follow-ups

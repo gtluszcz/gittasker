@@ -437,7 +437,7 @@ function Column({
     <section
       aria-label={label}
       data-collapsed={collapsed ? '' : undefined}
-      className={`board-column relative -mt-1 flex flex-col overflow-hidden ${collapsed ? 'w-7.5 min-w-7.5 grow-0' : 'w-64 min-w-64 grow'}`}
+      className={`board-column relative -mt-1 flex flex-col overflow-hidden ${collapsed ? 'w-8.5 min-w-8.5 grow-0' : 'w-64 min-w-64 grow'}`}
     >
       {/* The full column. Hidden (and out of the page's height) when
           collapsed; its fixed minimum width keeps the cards from reflowing
@@ -471,11 +471,11 @@ function Column({
       </div>
 
       {/* The collapsed strip: as tall as the board, the title sideways.
-          Compact (the user's review): 30px wide, just the 22px chevron
-          (`CONTROL_SQUARE`) with 4px (`p-1`) around it, compact text */}
+          Compact (the user's review): 34px wide, just the 22px chevron
+          (`CONTROL_SQUARE`) with 6px (`p-1.5`) around it, compact text */}
       <div
         inert={!collapsed}
-        className={`board-column-strip absolute inset-x-0 top-1 bottom-0 flex flex-col items-center gap-2 rounded-lg bg-grouped-secondary p-1 text-xs font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
+        className={`board-column-strip absolute inset-x-0 top-1 bottom-0 flex flex-col items-center gap-2 rounded-lg bg-grouped-secondary p-1.5 text-xs font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
         <button
           ref={expandButton}
@@ -522,7 +522,7 @@ function VerticalColumn({
     <section
       aria-label={label}
       data-collapsed={collapsed ? '' : undefined}
-      className={`board-column relative grid min-h-7.5 overflow-hidden ${collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
+      className={`board-column relative grid min-h-8.5 overflow-hidden ${collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
     >
       {/* The full section. Its row shrinks to nothing when collapsed; the
           cards keep their width, so they don't reflow meanwhile */}
@@ -555,14 +555,14 @@ function VerticalColumn({
         />
       </div>
 
-      {/* The collapsed strip: one compact line (the user's review), 30px
-          tall, just the 22px chevron (`CONTROL_SQUARE`) with 4px (`py-1`)
-          above and below, the title horizontal, compact text. Laid out
-          across like the header (`px-4`), so the mark, name and chevron
-          stay where they were */}
+      {/* The collapsed strip: one compact line (the user's review), 34px
+          tall, just the 22px chevron (`CONTROL_SQUARE`) with 6px
+          (`py-1.5`) above and below, the title horizontal, compact text.
+          Laid out across like the header (`px-4`), so the mark, name and
+          chevron stay where they were */}
       <div
         inert={!collapsed}
-        className={`board-column-strip absolute inset-x-0 top-0 flex h-7.5 items-center gap-2 rounded-lg bg-grouped-secondary px-4 py-1 text-xs font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
+        className={`board-column-strip absolute inset-x-0 top-0 flex h-8.5 items-center gap-2 rounded-lg bg-grouped-secondary px-4 py-1.5 text-xs font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
         <Mark mark={mark} />
         {label}
