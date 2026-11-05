@@ -2,8 +2,8 @@
 title: Split the project page into panes, each with its own view
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-05T11:54:02.453Z
+status: in_progress
+updatedAt: 2026-11-05T11:56:32.141Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
   Under a slim top bar (back link, project name and connection on the
