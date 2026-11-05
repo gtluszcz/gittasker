@@ -2,8 +2,8 @@
 title: Parse task files with a zod schema per format version
 version: 8
 type: chore
-status: to_do
-updatedAt: 2026-11-05T11:39:56.867Z
+status: in_progress
+updatedAt: 2026-11-05T11:43:40.419Z
 createdAt: 2026-11-05T11:36:25.006Z
 summary: >-
   Rewrite the filesystem package's task file parsing with zod: one schema
@@ -107,3 +107,9 @@ adding a version is one schema and one migration.
   change (checked by running the old and new parser over all of them;
   the report says how).
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Started: reading the current parser and planning the zod layout.
