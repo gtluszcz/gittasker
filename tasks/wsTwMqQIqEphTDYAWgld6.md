@@ -2,8 +2,8 @@
 title: Keep a narrow pane's board controls on one line
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-05T12:35:52.218Z
+status: in_progress
+updatedAt: 2026-11-05T12:45:38.600Z
 createdAt: 2026-11-05T12:14:31.924Z
 summary: >-
   A board pane's controls row never wraps: it stays one 22px line at every
