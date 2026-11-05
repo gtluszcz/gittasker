@@ -526,6 +526,18 @@ filesystem ──▶ server ──(websocket)──▶ web
   move, skipping disabled items (`web/src/menuNavigation.ts`, tested);
   Enter or Space picks; Escape closes it back to the button; Tab closes
   it and moves on. Build new dropdowns on these, not another popover.
+  **Control size** (`web/src/controls.ts`, the user's decision: compact
+  controls, all one height): every control in the top bar, a pane's
+  header and a view's controls row is as tall as the theme picker (22px,
+  12px text, little padding), icon or not. `CONTROL_SIZE` (height and
+  text) is used by `popoverTriggerClass` (so every dropdown trigger, the
+  Filter button and the view picker), `SegmentedControl` (one size now,
+  no size prop), the filter chips and Reset; `CONTROL_SQUARE` is an
+  icon-only button (the pane's split and close buttons); `CONTROL_ICON`
+  (14px) is an icon inside a control, scaled to fit, never making it
+  taller (the layout switcher's segments, the eye, the Filter icon, the
+  pane buttons). Give new controls these, not sizes of their own. Menus
+  and popover panels keep their own, roomier rows.
   **Filters** (`web/src/boardFilters.ts`, the logic,
   and `web/src/components/BoardFilters.tsx`, the controls): a Filter
   button (it opens a popover: the fields with no filter yet, then the
@@ -595,7 +607,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   keeps the chosen theme in a `useState` (start: `auto`) and renders
   every page under one slim top bar spanning the window (36px, a
   `separator` line under it; the user's request, so little room goes to
-  it), with the theme's segmented picker (`size="small"`) at its right
+  it), with the theme's segmented picker at its right
   end. The page fills the rest of the window and scrolls inside it. A
   page puts its own part on the bar's left with `TopBarContent` (a portal
   into the bar, `web/src/topBar.ts`): the project page puts "‹ Projects",

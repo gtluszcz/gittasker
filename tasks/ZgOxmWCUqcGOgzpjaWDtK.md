@@ -2,8 +2,8 @@
 title: Split the project page into panes, each with its own view
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T12:00:29.594Z
+status: finished
+updatedAt: 2026-11-05T12:03:27.316Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
   Under a slim top bar (back link, project name and connection on the
@@ -17,7 +17,8 @@ summary: >-
   neighbour (the last pane can't close). Panes keep 288x160px minimums
   and shrink in proportion when the window is too small. Each pane has a
   generic header (view picker; split and close buttons), then its view's
-  controls row, then its content. A view is one PANE_VIEWS entry; Board
+  controls row, then its content. Every control is one compact size,
+  as tall as the theme picker. A view is one PANE_VIEWS entry; Board
   is the only one. Each pane has its own grouping, filters, layout, card
   subtitle and task dialog. The screen lives in Root's state and is
   never stored.
@@ -398,6 +399,49 @@ to a board pane. Both files were removed afterwards.
   scripted headless Chrome run passes as before. New screenshots
   (`r3-`): one pane in light and dark, the nested split in light and
   dark, and the other states.
+
+### Review round 3: one compact control size
+
+- **User's words:** "the controls of ours need to have less padding and
+  should not be that tall. I'd like them all to be the height of the
+  Auto/Light/Dark switcher, even if they contain an icon."
+- **One shared size** in a small module, used instead of per-control
+  sizes:
+  - `CONTROL_SIZE`: 22px tall (the theme picker's height), 12px text;
+  - `CONTROL_SQUARE`: an icon-only button, 22px square;
+  - `CONTROL_ICON`: 14px icons, scaled down to fit rather than making a
+    control taller.
+- **Where it's used:**
+  - The shared dropdown trigger class uses it, so the view picker,
+    Filter, Columns, Sections and the eye all follow. Padding is down to
+    8px, with smaller corners.
+  - The segmented control now has only this one size; the small-size
+    option from round 1 is gone. That covers the theme picker and the
+    layout switcher.
+  - The filter chips (with a smaller remove button) and Reset use it.
+  - So do the pane's split, split stacked and close buttons.
+- **Measured** in the headless run: every one of these is 22px tall,
+  the same as the theme picker.
+- **Pane rows:**
+  - The header has 4px of padding top and bottom, so it's 30px tall.
+  - The controls row has no top padding, since there's no line between
+    the rows anymore, and 4px at the bottom.
+  - The board toolbar's gaps are tighter, and wrapped lines are 4px
+    apart.
+- **Decision, menus and popover panels:** they keep their roomier rows
+  (13px text), which look fine next to the smaller triggers in the
+  screenshots.
+- **Decision, trade-off:** 22px controls are smaller targets than the
+  28px ones before. That's still fine for a pointer, and every control
+  keeps its full keyboard behaviour and its 2px focus ring. On a touch
+  screen they'd be tight, but this is a desktop app.
+- AGENTS.md has a "Control size" passage: the shared size, what uses
+  it, and that new controls take it rather than sizes of their own.
+- Checked again: `yarn lint` and `yarn test --force` pass, and the
+  scripted headless Chrome run passes as before. Screenshots (`r4-`):
+  one pane in light and dark, the nested split in light and dark, an
+  open Columns dropdown, the filter popover (fields, then values), and
+  the other states.
 
 ### Merge with format version 8
 

@@ -16,6 +16,7 @@ import type { BoardField } from '@monorepo/web/src/boardGrouping'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { LineHorizontal3Decrease } from '@monorepo/web/src/components/icons/LineHorizontal3Decrease'
 import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
+import { CONTROL_ICON, CONTROL_SIZE } from '@monorepo/web/src/controls'
 import { Mark } from '@monorepo/web/src/components/Mark'
 import {
   Popover,
@@ -71,7 +72,7 @@ export function BoardFilters<Id extends string>({
   }
 
   return (
-    <div className="flex min-w-60 grow basis-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-60 grow basis-0 flex-wrap items-center gap-x-2 gap-y-1">
       <Popover
         label="Add a filter"
         open={editing?.from === 'button'}
@@ -93,7 +94,7 @@ export function BoardFilters<Id extends string>({
           }}
           className={popoverTriggerClass}
         >
-          <LineHorizontal3Decrease />
+          <LineHorizontal3Decrease className={CONTROL_ICON} />
           Filter
         </button>
         {editing?.from === 'button' &&
@@ -181,7 +182,7 @@ export function ResetButton({ onReset }: { onReset: () => void }) {
     <button
       type="button"
       onClick={onReset}
-      className="h-7 rounded-lg px-2 text-[13px] text-system-blue hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+      className={`${CONTROL_SIZE} rounded-md px-1.5 text-system-blue hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue`}
     >
       Reset
     </button>
@@ -343,7 +344,9 @@ function FilterChip({
 }) {
   const text = `${field.name}: ${describeCondition(field, condition)}`
   return (
-    <div className="flex h-7 max-w-80 items-center rounded-full bg-fill-tertiary text-[13px]">
+    <div
+      className={`flex ${CONTROL_SIZE} max-w-80 items-center rounded-full bg-fill-tertiary`}
+    >
       <button
         type="button"
         title={text}
@@ -351,7 +354,7 @@ function FilterChip({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onEdit}
-        className="flex h-full min-w-0 items-center gap-1.5 rounded-l-full pr-2 pl-3 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+        className="flex h-full min-w-0 items-center gap-1 rounded-l-full pr-1.5 pl-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
       >
         <span className="shrink-0 text-label-secondary">{field.name}:</span>
         <span className="truncate text-label">
@@ -363,7 +366,7 @@ function FilterChip({
         aria-label={`Remove the ${field.name} filter`}
         title={`Remove the ${field.name} filter`}
         onClick={onRemove}
-        className="mr-1 shrink-0 rounded-full p-1 text-label-secondary hover:bg-fill focus-visible:outline-2 focus-visible:outline-system-blue"
+        className="mr-0.5 shrink-0 rounded-full p-0.5 text-label-secondary hover:bg-fill focus-visible:outline-2 focus-visible:outline-system-blue"
       >
         <Xmark className="size-3" />
       </button>

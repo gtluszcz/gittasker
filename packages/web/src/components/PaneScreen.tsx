@@ -21,6 +21,7 @@ import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { RectangleSplit1x2 } from '@monorepo/web/src/components/icons/RectangleSplit1x2'
 import { RectangleSplit2x1 } from '@monorepo/web/src/components/icons/RectangleSplit2x1'
 import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
+import { CONTROL_ICON, CONTROL_SQUARE } from '@monorepo/web/src/controls'
 import {
   PANE_SIZES,
   PaneToolbarSlotContext,
@@ -281,7 +282,7 @@ function Pane({
               onSplit(paneId, 'row')
             }}
           >
-            <RectangleSplit2x1 />
+            <RectangleSplit2x1 className={CONTROL_ICON} />
           </PaneButton>
           <PaneButton
             label="Split stacked"
@@ -291,7 +292,7 @@ function Pane({
               onSplit(paneId, 'column')
             }}
           >
-            <RectangleSplit1x2 />
+            <RectangleSplit1x2 className={CONTROL_ICON} />
           </PaneButton>
           <PaneButton
             label="Close pane"
@@ -301,12 +302,12 @@ function Pane({
               onClose(paneId)
             }}
           >
-            <Xmark className="size-4" />
+            <Xmark className={CONTROL_ICON} />
           </PaneButton>
         </div>
       </header>
       {/* The view's controls row */}
-      <div ref={setToolbarSlot} className="shrink-0 px-2 py-1 empty:hidden" />
+      <div ref={setToolbarSlot} className="shrink-0 px-2 pb-1 empty:hidden" />
       {/* The view scrolls its own content */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <PaneToolbarSlotContext value={toolbarSlot}>
@@ -370,7 +371,7 @@ function PaneButton({
       title={disabled ? disabledTitle : label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-7 items-center justify-center rounded-md text-label-secondary hover:bg-fill-tertiary hover:text-label focus-visible:outline-2 focus-visible:outline-system-blue disabled:text-label-tertiary disabled:hover:bg-transparent"
+      className={`flex ${CONTROL_SQUARE} items-center justify-center rounded-md text-label-secondary hover:bg-fill-tertiary hover:text-label focus-visible:outline-2 focus-visible:outline-system-blue disabled:text-label-tertiary disabled:hover:bg-transparent`}
     >
       {children}
     </button>

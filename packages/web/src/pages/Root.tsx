@@ -70,7 +70,7 @@ export function Root() {
   )
 }
 
-// The theme's segmented control, small, at the top bar's right end
+// The theme's segmented control, at the top bar's right end
 function ThemePicker({
   theme,
   onChange,
@@ -84,7 +84,6 @@ function ThemePicker({
       options={themes}
       value={theme}
       onChange={onChange}
-      size="small"
     />
   )
 }

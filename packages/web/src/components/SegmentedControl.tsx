@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
+import { CONTROL_SIZE } from '@monorepo/web/src/controls'
 
 export type SegmentedOption<T extends string> = {
   value: T
@@ -13,29 +14,27 @@ export type SegmentedOption<T extends string> = {
   disabledTitle?: string
 }
 
-// An Apple-style segmented control. Native radio buttons (visually hidden)
-// give it the keyboard behavior: Tab to the group, arrow keys to change.
-// `small`: smaller text and segments, for the slim top bar.
+// An Apple-style segmented control, of the controls' one size
+// (`controls.ts`; icons are `CONTROL_ICON`). Native radio buttons
+// (visually hidden) give it the keyboard behavior: Tab to the group, arrow
+// keys to change.
 export function SegmentedControl<T extends string>({
   label,
   options,
   value,
   onChange,
-  size = 'regular',
 }: {
   label: string
   options: readonly SegmentedOption<T>[]
   value: T
   onChange: (value: T) => void
-  size?: 'regular' | 'small'
 }) {
-  const small = size === 'small'
   const name = useId()
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={`flex rounded-lg bg-fill p-0.5 ${small ? 'text-xs' : 'text-[13px]'}`}
+      className={`flex ${CONTROL_SIZE} rounded-md bg-fill p-0.5`}
     >
       {options.map((option) => (
         <label
@@ -47,9 +46,7 @@ export function SegmentedControl<T extends string>({
                 ? undefined
                 : option.label
           }
-          // `min-h-[1.5em]`: as tall as a text segment's line, so icon
-          // segments are the same height as text ones
-          className={`relative flex min-h-[1.5em] cursor-default items-center rounded-[7px] text-label ${small ? 'py-0' : 'py-0.5'} select-none has-checked:bg-grouped-secondary has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-system-blue has-disabled:text-label-tertiary dark:has-checked:bg-system-gray/60 ${small ? 'px-2' : option.icon === undefined ? 'px-3' : 'px-2.5'}`}
+          className={`relative flex cursor-default items-center rounded-[5px] text-label select-none has-checked:bg-grouped-secondary has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-system-blue has-disabled:text-label-tertiary dark:has-checked:bg-system-gray/60 ${option.icon === undefined ? 'px-2' : 'px-1.5'}`}
         >
           <input
             type="radio"
