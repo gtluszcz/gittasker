@@ -361,7 +361,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   lists (what it depends on) below it and the tasks that list it (what
   depends on it) above it, row by row, as the pane's Links control says
   (below, Placement).
-  **Controls row:** the root combobox (`RootCombobox`, the ARIA combobox
+  **Controls row:** Back and Forward (below, History), then the root
+  combobox (`RootCombobox`, the ARIA combobox
   pattern on a `Popover`: a text box with a magnifying glass listing the
   tasks whose title contains the typed text, ignoring case, in the
   board's order, each with a check on the current root, its type icon,
@@ -375,10 +376,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   tested), then, at the right end, the Links control (below), the zoom
   controls (below, Zoom) and the eye button, choosing what the nodes
   show, as on the board (`web/src/components/GraphToolbar.tsx`). One
-  line at every width: the combobox takes the free space (at most 24rem)
+  line at every width: Back and Forward are in every step; the combobox
+  takes the free space (at most 24rem)
   and shrinks first, down to `ROOT_MIN_WIDTH` (128px); past that the
   Links button keeps only its icon (and its count), then the zoom
-  controls fold into their level's menu; the eye never moves. Which step fits is pure and
+  controls fold into their level's menu; the eye never moves; past the
+  last step the combobox shrinks on (about 70px in a 288px pane, its
+  list keeping its own width). Which step fits is pure and
   tested (`web/src/graphToolbarFit.ts`, `fitGraphToolbar`, like the
   board's `fitToolbar`), from widths measured in a hidden copy of the
   controls; the measuring is shared with the board toolbar
@@ -541,7 +545,18 @@ filesystem ──▶ server ──(websocket)──▶ web
   scale), and laid out again when one changes size (a title, the
   eye's choice), before paint. A click on a node opens the task dialog
   (every task, no filters; the focus goes back to the node), at any
-  zoom. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
+  zoom. **Shift+click** on a task node (task 6FtRjJ4PpIVDvt1n2VpP7, the
+  user's request), anywhere on it, its id button included (caught
+  before the button, so nothing is copied), or Shift+Enter on its
+  focused title, makes it the pane's root through the combobox's own
+  path (`GraphView`'s `setRoot`: same Links and zoom, the new root's
+  start view, the combobox shows its title), without opening the
+  dialog, selecting text or moving the focus. Shift with Ctrl, Alt or
+  Cmd isn't the gesture; the root's own card and placeholders do
+  nothing (`web/src/rootGesture.ts`, tested). When the focus was in the
+  graph (Shift+Enter), the new root's card gets it (without scrolling),
+  since the keyed canvas is replaced. `TaskCard` does it only with an
+  `onMakeRoot` prop, which the board doesn't pass. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside
   a box of the scaled size (so the scroll range fits it, and the layout
@@ -578,8 +593,28 @@ filesystem ──▶ server ──(websocket)──▶ web
   the graph is recomputed from the store's tasks, so titles, statuses
   and links follow the files. **Per pane** (`GraphPaneState`,
   `web/src/graphPane.ts`): the root, the eye's choice (start: the board's
-  default), the link settings (`links`, start above), the pan and the
-  zoom (`zoom`, start 1, i.e. 100%), copied by a split, never stored.
+  default), the link settings (`links`, start above), the pan, the
+  zoom (`zoom`, start 1, i.e. 100%) and the history of roots (below),
+  copied by a split, never stored. **History** (task
+  6FtRjJ4PpIVDvt1n2VpP7, review round 1, the user's request: "undo and
+  redo buttons like in a browser"; `web/src/graphHistory.ts`, pure and
+  tested): each pane keeps its earlier roots like a browser tab, in
+  memory, starting empty. Every root change adds an entry: a
+  combobox pick, a Shift+click / Shift+Enter, and clearing the root (an
+  entry with no root, so Back brings it back). Picking the current
+  root again adds nothing, a new root after going back drops the
+  forward entries, and at most `GRAPH_HISTORY_LIMIT` (50) entries are
+  kept, the current one included, the oldest dropped. Each entry keeps
+  the pan its root was left with (read live from the canvas, so a
+  scroll not saved yet counts). Back and Forward, at the left end of
+  the controls row (icon-only `Chevron`s with the zoom buttons' look),
+  go one entry that way without adding one. The view comes back where
+  it was when that root was left. The zoom and Links settings stay.
+  A gone or unreadable root shows the usual empty state. Each button is
+  named after where it goes ("Back to <title>", "Back to no root", the
+  id for a task that's gone), and is disabled with nothing that way. A
+  button disabled by its own click hands the focus to the other one, or
+  to the combobox.
   The pan is kept
   relative to the root's card, in the graph's units (pixels at 100%, so
   it means the same at every zoom; `x`: the view's middle right of the
