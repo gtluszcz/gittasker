@@ -249,10 +249,51 @@ filesystem ──▶ server ──(websocket)──▶ web
   `selectProjectTasks` (each task once, the Latest snapshot rule, with the
   worktree its copy came from) and `selectBoardTasks` (the parsed tasks,
   newest `updatedAt` first, then by id, plus the unparsable files, by id;
-  the Dashboard filters them, below, outside the selectors). Status labels and
+  each board pane filters them, below, outside the selectors). Status labels and
   colors, and type labels, order (`TASK_TYPES`) and icons, are in
-  `web/src/taskStatus.ts`. The
-  dashboard is **one kanban board for the
+  `web/src/taskStatus.ts`. **Pane screen** (the user's request, like
+  Blender's editor areas): under the project page's header (once), the
+  page is one window tall and is a screen of panes
+  (`web/src/components/PaneScreen.tsx`), each showing a view picked in its
+  own header; each pane scrolls its own content, never the page. The
+  arrangement is a binary tree (`web/src/paneTree.ts`, pure and tested):
+  a split divides its space side by side (`row`) or stacked (`column`) at
+  a `ratio`, its sides panes or further splits. A pane's header has the
+  view picker (a `DropdownMenu`, at the start), the view's toolbar
+  (`PaneToolbar` portals it into the header; in a pane under `@2xl` wide
+  it goes on its own line under the picker and the buttons) and three
+  buttons: split side by side, split stacked (the new pane, right or
+  below, starts as a copy of the split one, view and settings; disabled
+  with a tooltip when the halves wouldn't fit the minimum size) and close
+  (the sibling, a pane or a whole split, takes the space, and the focus
+  goes to its pane nearest the closed one; disabled for the last pane).
+  The 8px gaps between panes are the dividers (`role="separator"`, the
+  window splitter pattern): drag them, or focus one and use the arrow
+  keys along its split (16px, 64px with Shift), Home and End;
+  `aria-valuenow` is the first side's share in percent. Panes keep a
+  minimum size (`PANE_SIZES` in `web/src/paneScreen.ts`: 288×160px, a
+  board column plus padding) while the screen has room; when it doesn't
+  (a narrow window), `layoutPanes` shrinks the panes in proportion to
+  their minimums instead, so the page never scrolls sideways. The stored
+  `ratio` stays as dragged, so a wider window gives it back. Every pane
+  and divider is laid out by `layoutPanes` for the screen's measured
+  size (a `ResizeObserver`, applied with `flushSync` so panes don't lag
+  a window resize) and absolutely positioned, all siblings in one list
+  in reading order: splitting or closing never remounts another pane, so
+  panes keep their scroll, focus and open menus. **Views**
+  (`web/src/paneViews.ts`): each is defined once in `PANE_VIEWS` (its
+  `name` in the picker, its `initialState` and its `Component`, which
+  gets `state` and `setState`), so **adding a view is one entry there**
+  plus its component (shown in task ZgOxmWCUqcGOgzpjaWDtK's report with a
+  temporary Task list view). Board is the only view so far
+  (`web/src/components/BoardView.tsx`). A pane keeps its view's state in
+  the tree; picking another view starts that view afresh. **The screen's
+  state** (arrangement, views, every pane's settings) is a `useState` in
+  `Root`, shared through `PaneScreenContext` (`usePaneScreen()`), never
+  stored, like the theme: navigating keeps it (to another project too), a
+  reload starts with one board pane. All panes read the same project
+  store, so splitting opens no connection. The theme picker stays global.
+  The Board view is **one kanban board for the
   whole project**, never split by worktree: columns (with counts; the
   board scrolls sideways when narrow; an empty column collapses to a
   sideways strip, and its chevron overrides that by hand, kept in the
@@ -295,10 +336,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   tested) gives the chosen items the task has a value for, in
   `SUBTITLE_ITEMS` order, split by place; with none, the card shows just
   its title, no empty line. Start (`DEFAULT_SUBTITLE`): Type, Id and
-  Worktree, the subtitle from before it could be chosen (Tags off). The choice is a
-  `useState` in `Root` passed down through `CardSubtitleContext`
-  (`useCardSubtitle()`, in `web/src/boardLayout.ts`), never stored, like
-  the layout. **Grouping fields:** what
+  Worktree, the subtitle from before it could be chosen (Tags off). The choice is
+  the board pane's (`BoardPaneState`, in `web/src/boardLayout.ts`, part
+  of the pane screen's state), passed down through `CardSubtitleContext`
+  (`useCardSubtitle()`), like the layout. **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
   Type | Tag; Sections: Status | Day | Type | Tag | None; start: status
@@ -325,12 +366,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   include empty groups; tasks keep their order everywhere), and `chooseColumns` /
   `chooseSections`, the selector rules (the columns' field is disabled in
   Sections; choosing the sections' field in Columns swaps the two, the
-  user's decision). The Dashboard and the toolbar read everything from the
+  user's decision). The board and the toolbar read everything from the
   field definitions, so **adding a field is one entry in `BOARD_FIELDS`**,
   nothing else (its tests: `boardGrouping.vi.test.ts` uses made-up fields
-  and checks every pair of fields). The choice is a `useState` in `Root`
+  and checks every pair of fields). The choice is the board pane's,
   passed down through `BoardGroupingContext` (`useBoardGrouping()`, in
-  `web/src/boardLayout.ts`), never stored, like the layout. **Status**
+  `web/src/boardLayout.ts`), like the layout. **Status**
   (fixed groups in `TASK_STATUSES` order, each with its status color):
   all five columns always shown; as sections, one per status with tasks
   there, its label with the status dot. **Day** (the calendar day of
@@ -397,17 +438,17 @@ filesystem ──▶ server ──(websocket)──▶ web
   plain text) and format version, leaving
   out empty rows. Under `md` the columns stack and the whole dialog
   scrolls. The X, a click on the backdrop and Escape close it, and the
-  focus goes back to the card. The dashboard keeps only the open task's
-  id (React state, never stored or put in the URL) and reads the task
-  live from the shown tasks by id (after the filters), so file edits show
-  while it's open, and it closes if the task leaves the board or stops
-  matching the filters; a related task the filters hide is plain text,
-  like an id not on the board. **Board toolbar**
-  (`web/src/components/BoardToolbar.tsx`): a row right below the project
-  page's header, above the broken-files strip and the columns, its
-  controls on the right (it scrolls with the page, clear of the theme
-  picker). Controls that change what the board shows go there, in that
-  one row (it wraps only when the window is too narrow): the filters at
+  focus goes back to the card (in the pane it was opened from). Each
+  board pane has its own dialog: it keeps only the open task's id (React
+  state, never stored or put in the URL) and reads the task live from
+  that pane's shown tasks by id (after its filters), so file edits show
+  while it's open, and it closes if the task leaves that pane's board or
+  stops matching its filters; a related task its filters hide is plain
+  text, like an id not on the board. **Board toolbar**
+  (`web/src/components/BoardToolbar.tsx`): in the board pane's header
+  (`PaneToolbar`), between the view picker and the pane's buttons, its
+  controls on the right. Controls that change what the board shows go
+  there, in that one row (it wraps only when the pane is too narrow): the filters at
   the left end (below), and on the right the Columns and
   Sections selectors (above, Grouping fields), then the layout switcher
   and, right after it, the eye button (an icon-only `DropdownMenu` in
@@ -469,30 +510,33 @@ filesystem ──▶ server ──(websocket)──▶ web
   be another kind, with its picker in `BoardFilters`; a field offered
   only as a filter would be one more id in the list the toolbar passes
   to `BoardFilters` (`fieldIds`), kept out of the grouping selectors.
-  The Dashboard applies them: `filterTasks` gives the shown tasks (the
+  The board pane applies them: `filterTasks` gives the shown tasks (the
   board, its counts and the task dialog all use only those; the
   broken-files strip isn't filtered), and `restrictField` narrows the
   columns' and sections' fields to the filter's groups, so the columns a
   filter excludes are hidden, not shown empty (they come back with their
   hand collapse setting when the filter goes). When no task matches, the
   board is hidden (kept mounted) behind "No tasks match the filters" and
-  a Reset. Filters are the Dashboard's React state, kept per project
-  (another project, or a reload, starts with none), never stored or put
-  in the URL. **Two layouts:** horizontal (the default;
+  a Reset. Filters are the board pane's, kept with the project they were
+  set on (another project, or a reload, starts with none), never stored
+  or put in the URL. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
-  page scrolls down). In vertical, an empty column collapses to a short
+  pane scrolls down). In vertical, an empty column collapses to a short
   full-width strip with its title horizontal, animated by the grid row
   (`1fr` → `0fr`, the `.board-column` block in `index.css`). Hand
   collapse settings are shared by both layouts; a switch remounts the
-  columns, so it jumps without animating. The layout is a `useState` in
-  `Root` (start: `horizontal`), passed down through `BoardLayoutContext`
-  (`web/src/boardLayout.ts`, `useBoardLayout()`), never stored, like the
-  theme: navigating keeps it, a reload starts horizontal. **Icons:** one
+  columns, so it jumps without animating. The layout is the board
+  pane's (start: `horizontal`, `INITIAL_BOARD_PANE`), passed down through
+  `BoardLayoutContext` (`web/src/boardLayout.ts`, `useBoardLayout()`),
+  never stored, like the whole pane screen: navigating keeps it, a reload
+  starts horizontal. Hand-collapsed columns are the pane's board's own
+  React state (a split's new pane starts with none). **Icons:** one
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`, `LockFill`,
-  `RectangleSplit3x1`, `Xmark`, `LadybugFill`, `WrenchFill`,
+  `RectangleSplit3x1`, `RectangleSplit2x1` and `RectangleSplit1x2` (the
+  pane's split buttons), `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
   menus), `Eye` (the card subtitle button);
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
@@ -656,7 +700,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   `**/*.vi.test.ts`, so a `.tsx` test would never run. Tests import through
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
-  pure modules (board grouping, fields and filters, repo links, the project
+  pure modules (board grouping, fields and filters, the pane tree, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of

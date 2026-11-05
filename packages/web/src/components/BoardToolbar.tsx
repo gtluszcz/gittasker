@@ -40,7 +40,7 @@ export function BoardToolbar({
   onFiltersChange: (filters: readonly BoardFilter<BoardFieldId>[]) => void
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start gap-x-5 gap-y-2">
+    <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
       {/* Every field the board can group by is a filter's dimension */}
       <BoardFilters
         fields={BOARD_FIELDS}

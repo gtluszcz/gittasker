@@ -1,23 +1,11 @@
 import { Outlet } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
-import { DEFAULT_GROUPING } from '@monorepo/web/src/boardFields'
-import type { BoardFieldId } from '@monorepo/web/src/boardFields'
-import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
-import {
-  BoardGroupingContext,
-  BoardLayoutContext,
-  CardSubtitleContext,
-} from '@monorepo/web/src/boardLayout'
-import type {
-  BoardGroupingState,
-  BoardLayout,
-  BoardLayoutState,
-  CardSubtitleState,
-} from '@monorepo/web/src/boardLayout'
-import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
-import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
 import { SegmentedControl } from '@monorepo/web/src/components/SegmentedControl'
 import type { SegmentedOption } from '@monorepo/web/src/components/SegmentedControl'
+import { PaneScreenContext } from '@monorepo/web/src/paneScreen'
+import type { PaneScreen, PaneScreenState } from '@monorepo/web/src/paneScreen'
+import { singlePane } from '@monorepo/web/src/paneTree'
+import { INITIAL_PANE } from '@monorepo/web/src/paneViews'
 
 type Theme = 'auto' | 'light' | 'dark'
 
@@ -28,31 +16,22 @@ const themes: readonly SegmentedOption<Theme>[] = [
 ]
 
 // The root route's component: every page, with the theme picker on top.
-// The theme, the board layout, the board's grouping and the cards'
-// subtitle are this component's state only, never stored anywhere (the
-// user's decision): they last as long as the window, so navigating keeps
-// them and a reload starts at Auto, horizontal, status columns with day
-// sections and the default subtitle again. Pages read them through React
-// contexts from here (`BoardLayoutContext`, `BoardGroupingContext`,
-// `CardSubtitleContext`).
+// The theme and the project page's screen of panes (their arrangement,
+// each pane's view and its settings: the boards' grouping, filters,
+// layout and card subtitle) are this component's state only, never stored
+// anywhere (the user's decision): they last as long as the window, so
+// navigating keeps them (to another project too; filters are kept per
+// project) and a reload starts at Auto and one board pane again. Pages
+// read the screen through a React context from here
+// (`PaneScreenContext`).
 export function Root() {
   const [theme, setTheme] = useState<Theme>('auto')
-  const [layout, setLayout] = useState<BoardLayout>('horizontal')
-  const boardLayout = useMemo<BoardLayoutState>(
-    () => ({ layout, setLayout }),
-    [layout]
+  const [screen, setScreen] = useState<PaneScreen>(() =>
+    singlePane(INITIAL_PANE)
   )
-  const [grouping, setGrouping] =
-    useState<BoardGrouping<BoardFieldId>>(DEFAULT_GROUPING)
-  const boardGrouping = useMemo<BoardGroupingState>(
-    () => ({ grouping, setGrouping }),
-    [grouping]
-  )
-  const [subtitle, setSubtitle] =
-    useState<readonly SubtitleItemId[]>(DEFAULT_SUBTITLE)
-  const cardSubtitle = useMemo<CardSubtitleState>(
-    () => ({ subtitle, setSubtitle }),
-    [subtitle]
+  const paneScreen = useMemo<PaneScreenState>(
+    () => ({ screen, setScreen }),
+    [screen]
   )
 
   // `index.css` reads `data-theme` on `<html>`: none means Auto (the
@@ -68,13 +47,9 @@ export function Root() {
 
   return (
     <>
-      <BoardLayoutContext value={boardLayout}>
-        <BoardGroupingContext value={boardGrouping}>
-          <CardSubtitleContext value={cardSubtitle}>
-            <Outlet />
-          </CardSubtitleContext>
-        </BoardGroupingContext>
-      </BoardLayoutContext>
+      <PaneScreenContext value={paneScreen}>
+        <Outlet />
+      </PaneScreenContext>
       <ThemePicker theme={theme} onChange={setTheme} />
     </>
   )

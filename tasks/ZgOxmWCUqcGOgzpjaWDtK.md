@@ -2,8 +2,8 @@
 title: Split the project page into panes, each with its own view
 version: 7
 type: feature
-status: to_do
-updatedAt: 2026-11-05T11:21:19.545Z
+status: in_progress
+updatedAt: 2026-11-05T11:43:04.128Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
   The project page becomes one screen of panes, like Blender's editor
@@ -143,3 +143,170 @@ added later as more picker options.
 - The report has screenshots of a nested split with differently set-up
   boards, in light and dark themes.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Done. The project page is now one screen of panes under the project's
+header, starting with one board pane. Any pane can be split side by side
+or stacked, again and again. The dividers can be dragged or moved from
+the keyboard, and a pane can be closed, the last one excepted. Each pane
+has a view picker (Board only) and its own board settings. Adding a view
+is one definition, shown with a temporary second view that was removed
+before finishing.
+
+### What was done
+
+- **Pane tree** (pure, tested): a binary tree whose leaves are panes and
+  whose splits divide their space side by side or stacked at a ratio.
+  It has split (the new pane is a copy, on the right or below), close
+  (the sibling, a pane or a whole split, takes the space; it also names
+  the pane nearest the closed one, where the focus goes), resize, update
+  a pane, and the layout. The layout places every pane and divider for
+  the screen's size, keeps each side at least its minimum size (adding up
+  the minimums of nested splits along the axis), and shrinks panes in
+  proportion when the screen is too small. It also gives each divider its
+  bounds, the position a drag or an arrow key moves it to, and whether a
+  pane has room to split. 24 tests.
+- **Pane screen:** the page is one window tall. Under the header (once)
+  sits the screen, and each pane scrolls its own content. Each pane has a
+  slim header with:
+  - the view picker, a `DropdownMenu` like the board's other dropdowns;
+  - the view's toolbar, portalled into the header;
+  - Split side by side, Split stacked and Close pane buttons, with new
+    split icons drawn in the SF Symbols style.
+
+  A split button is disabled, with a tooltip, when the halves wouldn't
+  fit the minimum size. Close is disabled for the last pane ("The last
+  pane can't be closed").
+- **Dividers:** the 8px gaps between panes, following the window
+  splitter pattern:
+  - `role="separator"`, its orientation set, `aria-valuenow` the first
+    side's share in percent, with min and max, and `aria-controls` the
+    panes on its first side;
+  - pointer drag with pointer capture, and a cover over the screen
+    during a drag that keeps the resize cursor;
+  - the arrow keys along its split (16px, 64px with Shift), Home and End;
+  - a blue line on hover (after a short delay), while dragging and on
+    keyboard focus.
+- **Views:** `PANE_VIEWS` defines each view once: its name, its initial
+  state and its component, which gets `state` and `setState`. The picker,
+  the panes and splitting all work from that list. Board is the only
+  entry.
+- **Board view:** the old dashboard's board, toolbar and dialog now make
+  up one pane's view. The grouping, layout, card subtitle and filters are
+  the pane's state, held in the screen's tree. The board view provides
+  them through the existing `useBoardGrouping`, `useBoardLayout` and
+  `useCardSubtitle` contexts, so the toolbar and the board needed almost
+  no change. Filters are still kept with the project they were set on.
+  Hand-collapsed columns, the broken-files strip and "No tasks match the
+  filters" work per pane as before.
+- **Task dialog:** each board pane has its own dialog. It follows that
+  pane's shown tasks: it closes when the task leaves the pane, and a
+  related task the pane's filters hide is plain text. On close, the focus
+  goes back to the card in that pane. The dialog's title id is now
+  unique per dialog (`useId`), the only change to the dialog.
+- **The screen's state** (arrangement, views and every pane's settings)
+  lives in `Root`, replacing the three board settings it held. It is
+  never stored.
+- AGENTS.md: a "Pane screen" passage (splits, dividers, closing, minimum
+  sizes and narrow windows, the view picker, how to add a view, the
+  state in `Root`). The board passages now say the settings, filters and
+  dialog are per pane. The icons list and the test list are updated.
+
+### Adding a view (shown, then removed)
+
+A temporary "Task list" view (task titles, with a toolbar button
+toggling newest or oldest first as its own state) took two changes:
+
+1. Its component file. The component takes `PaneViewProps<State>` and
+   puts its button in the header with `PaneToolbar`.
+2. One entry in `PANE_VIEWS`:
+   `list: definePaneView({ name: 'Task list', initialState: { ascending: false }, Component: TaskListView })`.
+
+Nothing else changed: type check and lint passed as they were. The
+picker listed both views. A pane switched to Task list, toggled its
+state, and a split of it gave a copy with the same view and state, next
+to a board pane. Both files were removed afterwards.
+
+### How it was checked
+
+- `yarn lint` and `yarn test --force` pass (web: 207 tests, 24 of them
+  new for the pane tree).
+- A scripted run in headless Chrome against a standalone server (port
+  3200, a temporary data folder, this repo as the project). Steps and
+  results:
+  - Split to a | (b over c) and set each board up differently:
+    - a: Type columns with Status sections, Status and Tags in the
+      subtitle;
+    - b: vertical layout, no sections, filtered to Type Fix;
+    - c: Day columns (they start scrolled to the latest day), filtered
+      to Type Feature.
+  - Dragged the main divider from 50% to 37%.
+  - Opened a card's dialog from b: one dialog opened, and closing it
+    focused the card in b.
+  - Keyboard on the stacked divider: two Arrow Downs took it from 50 to
+    54, and End to 82, its maximum.
+  - Narrowed the window to 700px: the panes shrank in proportion, the
+    page didn't scroll sideways, and Split side by side was disabled.
+  - Closed b: c took its space and got the focus. Closed another pane:
+    one pane was left, and its Close was disabled.
+- Screenshots (handed to the orchestrator, not committed): one board
+  pane; the nested split with three differently set-up boards in light
+  and in dark; the dialog opened from the filtered pane; a focused
+  divider; the narrow window; the view picker with the temporary second
+  view; and Task list panes next to a board.
+
+### Decisions
+
+- **Panes are laid out by the tree, absolutely positioned, as siblings
+  in one list** (in reading order, which is also the tab order), not as
+  nested flex boxes. Nested boxes would remount a pane whenever its
+  place in the tree changed (every split and close), losing its scroll
+  position, focus, open menus and hand-collapsed columns. Laid out this
+  way, a split keeps the focus on the split button, and other panes stay
+  as they were.
+- **The screen's state lives in `Root`**, like the board settings did
+  before. Navigating keeps the arrangement (to the welcome page and back
+  too), and going to another project keeps it with each pane's settings
+  (the definition's default). Filters start empty for another project.
+- **Minimum pane size 288×160px** (a 16rem board column plus padding),
+  8px dividers. **Narrow windows:** when the screen can't fit every
+  minimum, the panes shrink in proportion to their minimums, so the page
+  never scrolls sideways and each pane scrolls its own content. The
+  stored ratio stays as dragged, so a wider window brings it back.
+  Splitting is disabled in a pane too small for two minimum halves.
+- **The toolbar goes in the pane's header,** to save height in stacked
+  panes. A pane narrower than about 42rem puts the toolbar on its own
+  line under the picker and the buttons, and the toolbar wraps as
+  before.
+- **The horizontal board scrolls inside the pane in both directions,**
+  with a minimum height of 16rem, so a short pane with a tall
+  broken-files strip still shows columns, and the pane then scrolls.
+- **Hand-collapsed columns aren't copied by a split** (they're the
+  board's own state, not a setting). A new pane's columns start
+  automatic.
+- **Picking another view starts it afresh** (its initial state); a pane
+  doesn't remember its earlier view's settings. With one view, this
+  can't happen yet.
+- **The pane's buttons** are icon buttons in the header, not Blender's
+  corner drag, so they can be found and used from the keyboard (the
+  definition's default).
+- **`flushSync` on resize:** the screen is measured with a
+  `ResizeObserver`, and the new layout is rendered at once. Without it
+  the panes lag a frame behind a window resize. It needed a commented
+  eslint disable.
+- **Broken-files cards** in a pane narrower than 18rem now take the
+  pane's width instead of overflowing it.
+
+### Follow-ups
+
+- A tag for the project page's views and panes (e.g. `board` or
+  `panes`) would fit this and the later view tasks. No tags are in use
+  yet, so it needs the user's approval; left out.
+- With the toolbar on its own lines, a very short pane in a narrow
+  window can be all header (the minimum height doesn't count the
+  header). A compact toolbar for narrow panes could be a later polish.
+- New views (task list, dependency graph) are separate tasks, as
+  planned.
