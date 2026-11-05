@@ -2,17 +2,21 @@
 title: Point Graph arrows from blocker to blocked, none on related
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T17:58:43.109Z
+status: finished
+updatedAt: 2026-11-05T17:59:34.986Z
 createdAt: 2026-11-05T17:47:59.033Z
 summary: >-
-  In the Graph, a blockedBy edge's arrow points from the blocking task to
-  the blocked one (the other way from today), and related edges have no
-  arrowhead at all, since related links have no direction.
+  The Graph's blockedBy edges now have their arrowhead at the blocked
+  task, pointing from the blocker to the task it blocks, and related edges
+  have none, in every Links direction and at every zoom. Each link kind's
+  style says where its arrowhead goes; layout, routing and colours are
+  unchanged. The Links panel's legend draws each kind like its edges (an
+  arrowhead for Blocked by, a plain line for Related).
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 0yGEIbgcWGX35JYwEUY0x]
 blockedBy: []
+pr: 48
 ---
 
 ## Definition
