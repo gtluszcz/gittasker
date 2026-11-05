@@ -2,8 +2,8 @@
 title: Zoom the Graph's canvas in and out
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-05T17:19:07.955Z
+status: in_progress
+updatedAt: 2026-11-05T17:24:06.070Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
   The Graph's canvas zooms from 10% to 200%: a trackpad pinch or Ctrl/Cmd +
