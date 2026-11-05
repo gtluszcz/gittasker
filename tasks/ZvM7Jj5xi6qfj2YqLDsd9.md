@@ -2,8 +2,8 @@
 title: Draw one Graph line for two tasks related both ways
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T19:35:10.748Z
+status: in_progress
+updatedAt: 2026-11-05T19:36:11.746Z
 createdAt: 2026-11-05T19:35:10.748Z
 summary: >-
   When two tasks list each other in related, the Graph draws two gray lines
