@@ -2,8 +2,8 @@
 title: Fix scrolling down a horizontal board taller than its pane
 version: 8
 type: fix
-status: to_do
-updatedAt: 2026-11-05T19:41:02.392Z
+status: in_progress
+updatedAt: 2026-11-05T19:42:02.131Z
 createdAt: 2026-11-05T19:41:02.392Z
 summary: >-
   In the horizontal board layout, a column with more cards than fit the
