@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react'
 import { INITIAL_BOARD_PANE } from '@monorepo/web/src/boardLayout'
 import { BoardView } from '@monorepo/web/src/components/BoardView'
+import { GraphView } from '@monorepo/web/src/components/GraphView'
+import { INITIAL_GRAPH_PANE } from '@monorepo/web/src/graphPane'
 
 // The views a pane can show, picked in the pane's header. Each view is
 // defined once, in `PANE_VIEWS`: the picker, the panes and splitting all
@@ -39,6 +41,11 @@ export const PANE_VIEWS = {
     initialState: INITIAL_BOARD_PANE,
     Component: BoardView,
   }),
+  graph: definePaneView({
+    name: 'Graph',
+    initialState: INITIAL_GRAPH_PANE,
+    Component: GraphView,
+  }),
 }
 
 export type PaneViewId = keyof typeof PANE_VIEWS
@@ -64,8 +71,7 @@ export function switchView(content: PaneContent, view: PaneViewId) {
   return showsView(content, view) ? content : viewContent(view)
 }
 
-// Whether a pane shows `view`. (A `string`, so the comparison type checks
-// while there's only one view.)
+// Whether a pane shows `view`
 export function showsView(content: PaneContent, view: string): boolean {
   return content.view === view
 }

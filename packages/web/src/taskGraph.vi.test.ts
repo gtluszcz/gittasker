@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest'
+import type { TaskDto } from '@monorepo/server/src/messages'
+import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
+import { DEFAULT_GRAPH_RULES, traverseGraph } from '@monorepo/web/src/taskGraph'
+import type { GraphLookup, TaskGraph } from '@monorepo/web/src/taskGraph'
+
+// The Graph view's traversal: from a root, the tasks it lists, layer by
+// layer, each once
+
+function task(
+  id: string,
+  links: { blockedBy?: string[]; related?: string[] } = {}
+): ParsedProjectTask {
+  return {
+    task: { id, path: `tasks/${id}.md` } as TaskDto,
+    worktreePath: '/repo',
+    content: {
+      title: id,
+      version: 8,
+      status: 'to_do',
+      updatedAt: '2026-11-02T10:00:00.000Z',
+      summary: '',
+      areas: [],
+      related: links.related ?? [],
+      pr: null,
+      type: 'feature',
+      createdAt: '2026-11-01T10:00:00.000Z',
+      tags: [],
+      blockedBy: links.blockedBy ?? [],
+      description: '',
+    },
+  }
+}
+
+function lookupOf(
+  tasks: ParsedProjectTask[],
+  unreadable: string[] = []
+): GraphLookup {
+  return {
+    tasks: new Map(tasks.map((task) => [task.task.id, task])),
+    unreadable: new Set(unreadable),
+  }
+}
+
+// The nodes as `id@layer` (with the kind for placeholders), in order
+function nodesOf(graph: TaskGraph | undefined): string[] {
+  return (graph?.nodes ?? []).map(
+    (node) =>
+      `${node.id}@${String(node.layer)}${node.kind === 'task' ? '' : ` ${node.kind}`}`
+  )
+}
+
+// The edges as `from>to kind`, in order
+function edgesOf(graph: TaskGraph | undefined): string[] {
+  return (graph?.edges ?? []).map(
+    (edge) => `${edge.from}>${edge.to} ${edge.kind}`
+  )
+}
+
+describe('traverseGraph', () => {
+  it('follows a chain down to the leaves, one layer each', () => {
+    const graph = traverseGraph(
+      'c',
+      lookupOf([
+        task('a'),
+        task('b', { blockedBy: ['a'] }),
+        task('c', { blockedBy: ['b'] }),
+      ])
+    )
+    expect(nodesOf(graph)).toEqual(['c@0', 'b@1', 'a@2'])
+    expect(edgesOf(graph)).toEqual(['c>b blockedBy', 'b>a blockedBy'])
+  })
+
+  it('follows what a task lists, not the tasks that list it', () => {
+    const lookup = lookupOf([
+      task('a'),
+      task('b', { blockedBy: ['a'] }),
+      task('c', { related: ['b'] }),
+    ])
+    expect(nodesOf(traverseGraph('b', lookup))).toEqual(['b@0', 'a@1'])
+  })
+
+  it('follows both kinds, blockedBy first, each in its list order', () => {
+    const graph = traverseGraph(
+      'root',
+      lookupOf([
+        task('root', { blockedBy: ['b2', 'b1'], related: ['r1'] }),
+        task('b1'),
+        task('b2', { related: ['deep'] }),
+        task('r1'),
+        task('deep'),
+      ])
+    )
+    expect(nodesOf(graph)).toEqual(['root@0', 'b2@1', 'b1@1', 'r1@1', 'deep@2'])
+    expect(edgesOf(graph)).toEqual([
+      'root>b2 blockedBy',
+      'root>b1 blockedBy',
+      'root>r1 related',
+      'b2>deep related',
+    ])
+  })
+
+  it('shows a shared dependency once, in the shallowest layer, with every edge to it', () => {
+    // root → a → shared, root → b → c → shared
+    const graph = traverseGraph(
+      'root',
+      lookupOf([
+        task('root', { blockedBy: ['a', 'b'] }),
+        task('a', { blockedBy: ['shared'] }),
+        task('b', { blockedBy: ['c'] }),
+        task('c', { blockedBy: ['shared'] }),
+        task('shared'),
+      ])
+    )
+    expect(nodesOf(graph)).toEqual(['root@0', 'a@1', 'b@1', 'shared@2', 'c@2'])
+    expect(edgesOf(graph)).toEqual([
+      'root>a blockedBy',
+      'root>b blockedBy',
+      'a>shared blockedBy',
+      'b>c blockedBy',
+      'c>shared blockedBy',
+    ])
+  })
+
+  it('puts a task reached at two depths in the shallower layer', () => {
+    // root lists a and b, and a lists b too: b is in layer 1, and a → b is
+    // an edge within the layer
+    const graph = traverseGraph(
+      'root',
+      lookupOf([
+        task('root', { related: ['a', 'b'] }),
+        task('a', { related: ['b'] }),
+        task('b'),
+      ])
+    )
+    expect(nodesOf(graph)).toEqual(['root@0', 'a@1', 'b@1'])
+    expect(edgesOf(graph)).toContain('a>b related')
+  })
+
+  it('stops at a cycle, still drawing the edge back', () => {
+    const graph = traverseGraph(
+      'a',
+      lookupOf([
+        task('a', { blockedBy: ['b'] }),
+        task('b', { blockedBy: ['c'] }),
+        task('c', { related: ['a'] }),
+      ])
+    )
+    expect(nodesOf(graph)).toEqual(['a@0', 'b@1', 'c@2'])
+    expect(edgesOf(graph)).toEqual([
+      'a>b blockedBy',
+      'b>c blockedBy',
+      'c>a related',
+    ])
+  })
+
+  it('draws a task that lists itself as an edge to itself', () => {
+    const graph = traverseGraph('a', lookupOf([task('a', { related: ['a'] })]))
+    expect(nodesOf(graph)).toEqual(['a@0'])
+    expect(edgesOf(graph)).toEqual(['a>a related'])
+  })
+
+  it('makes a task listed in both lists of another one blockedBy edge', () => {
+    const graph = traverseGraph(
+      'a',
+      lookupOf([task('a', { related: ['b'], blockedBy: ['b'] }), task('b')])
+    )
+    expect(edgesOf(graph)).toEqual(['a>b blockedBy'])
+  })
+
+  it('shows ids with no task, or an unreadable file, as placeholders it does not follow', () => {
+    const graph = traverseGraph(
+      'a',
+      lookupOf(
+        [
+          task('a', { blockedBy: ['gone', 'broken'] }),
+          task('b', { related: ['gone'] }),
+        ],
+        ['broken']
+      )
+    )
+    expect(nodesOf(graph)).toEqual([
+      'a@0',
+      'gone@1 unknown',
+      'broken@1 unreadable',
+    ])
+    expect(edgesOf(graph)).toEqual(['a>gone blockedBy', 'a>broken blockedBy'])
+  })
+
+  it('shows a placeholder once, with an edge from each task listing it', () => {
+    const graph = traverseGraph(
+      'a',
+      lookupOf([
+        task('a', { related: ['b', 'gone'] }),
+        task('b', { related: ['gone'] }),
+      ])
+    )
+    expect(nodesOf(graph)).toEqual(['a@0', 'b@1', 'gone@1 unknown'])
+    expect(edgesOf(graph)).toEqual([
+      'a>b related',
+      'a>gone related',
+      'b>gone related',
+    ])
+  })
+
+  it('has no graph when the root is gone or unreadable', () => {
+    const lookup = lookupOf([task('a')], ['broken'])
+    expect(traverseGraph('gone', lookup)).toBeUndefined()
+    expect(traverseGraph('broken', lookup)).toBeUndefined()
+  })
+
+  it('shows just the root when it lists nothing', () => {
+    const graph = traverseGraph('a', lookupOf([task('a')]))
+    expect(nodesOf(graph)).toEqual(['a@0'])
+    expect(edgesOf(graph)).toEqual([])
+  })
+
+  describe('rules', () => {
+    const tasks = [
+      task('a', { blockedBy: ['b'], related: ['r'] }),
+      task('b', { blockedBy: ['c'], related: ['rb'] }),
+      task('c'),
+      task('r'),
+      task('rb'),
+      task('lister', { blockedBy: ['a'] }),
+      task('relater', { related: ['b'] }),
+    ]
+    const lookup = lookupOf(tasks)
+
+    it('follows each kind only as deep as its depth', () => {
+      const graph = traverseGraph('a', lookup, {
+        ...DEFAULT_GRAPH_RULES,
+        depth: { blockedBy: Infinity, related: 1 },
+      })
+      expect(nodesOf(graph)).toEqual(['a@0', 'b@1', 'r@1', 'c@2'])
+      expect(edgesOf(graph)).not.toContain('b>rb related')
+    })
+
+    it('leaves a kind out at depth 0', () => {
+      const graph = traverseGraph('a', lookup, {
+        ...DEFAULT_GRAPH_RULES,
+        depth: { blockedBy: 0, related: Infinity },
+      })
+      expect(nodesOf(graph)).toEqual(['a@0', 'r@1'])
+    })
+
+    it('follows the tasks that list a task, edges still pointing to the listed one', () => {
+      const graph = traverseGraph('b', lookup, {
+        ...DEFAULT_GRAPH_RULES,
+        direction: 'listing',
+      })
+      expect(nodesOf(graph)).toEqual(['b@0', 'a@1', 'relater@1', 'lister@2'])
+      expect(edgesOf(graph)).toEqual([
+        'a>b blockedBy',
+        'relater>b related',
+        'lister>a blockedBy',
+      ])
+    })
+
+    it('follows links both ways', () => {
+      const graph = traverseGraph('b', lookup, {
+        ...DEFAULT_GRAPH_RULES,
+        direction: 'both',
+      })
+      expect(nodesOf(graph)).toEqual([
+        'b@0',
+        'c@1',
+        'a@1',
+        'rb@1',
+        'relater@1',
+        'lister@2',
+        'r@2',
+      ])
+      expect(edgesOf(graph)).toEqual([
+        'b>c blockedBy',
+        'a>b blockedBy',
+        'b>rb related',
+        'relater>b related',
+        'lister>a blockedBy',
+        'a>r related',
+      ])
+    })
+  })
+})

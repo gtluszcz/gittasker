@@ -16,7 +16,8 @@ const openPopovers: symbol[] = []
 // under it with the rest. Escape or a press outside both dismisses it (a
 // press in a popover opened inside its panel is inside it too).
 // When it closes with the focus inside it (or lost, its button gone), the
-// focus goes back to the trigger's first button.
+// focus goes back to the trigger: its first button, or its text box (a
+// combobox's).
 export function Popover({
   label,
   open,
@@ -78,7 +79,7 @@ export function Popover({
         focused === document.body ||
         element?.contains(focused) === true
       ) {
-        element?.querySelector('button')?.focus()
+        element?.querySelector<HTMLElement>('button, input')?.focus()
       }
     }
   }, [open])
