@@ -276,6 +276,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/PaneScreen.tsx`) filling the rest of the window
   edge to edge: no padding around or between panes, no rounded corners,
   panes set apart only by 1px `separator` lines (the user's decision).
+  The only gray lines on the page are the pane edges: the dividers
+  between panes and the top bar's line above them. Nothing inside a pane
+  draws a line as pane chrome (no rule under the header or the controls
+  row; the user's decision); controls keep their own looks.
   Each pane shows a view picked in its own header and scrolls its own
   content, never the page. The
   arrangement is a binary tree (`web/src/paneTree.ts`, pure and tested):

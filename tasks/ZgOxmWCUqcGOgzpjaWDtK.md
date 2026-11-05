@@ -2,14 +2,15 @@
 title: Split the project page into panes, each with its own view
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T11:56:32.141Z
+status: finished
+updatedAt: 2026-11-05T11:58:17.635Z
 createdAt: 2026-11-05T11:19:04.648Z
 summary: >-
   Under a slim top bar (back link, project name and connection on the
   left, a small theme picker on the right, on every page), the project
   page is one screen of panes filling the window edge to edge, like
-  Blender's editor areas, set apart only by 1px divider lines. It starts
+  Blender's editor areas, set apart only by 1px divider lines (the only
+  gray lines are pane edges, none inside a pane). It starts
   with one board pane. Any pane can be split side by side or stacked,
   again and again, and the new pane copies the split one. Dividers move
   by drag or keyboard, and closing a pane gives its space to its
@@ -375,6 +376,28 @@ to a board pane. Both files were removed afterwards.
   New screenshots, handed to the orchestrator: the welcome page; one
   pane in light and dark; the nested split in light and dark; the
   dialog; a focused divider; the narrow window; one pane left.
+
+### Review round 2: lines only at pane edges
+
+- **User's words:** "I want the gray borders only around panes +
+  between them."
+- The only gray lines on the project page are now the pane edges: the
+  dividers between panes, and the top bar's line where the pane screen
+  meets it.
+- The separator lines under the pane header and under the view's
+  controls row are gone. The rows stay, set apart by their spacing.
+- Nothing else inside a pane drew a line as pane chrome. Controls keep
+  their own looks (buttons, cards, chips).
+- The red error strip that appears under the top bar while the
+  connection reports an error keeps its line, since it sits between the
+  bar and the screen, not inside a pane.
+- The dividers' grip and blue highlight are unchanged.
+- AGENTS.md: the pane screen passage says the pane edges are the only
+  gray lines and nothing inside a pane draws one.
+- Checked again: `yarn lint` and `yarn test --force` pass, and the
+  scripted headless Chrome run passes as before. New screenshots
+  (`r3-`): one pane in light and dark, the nested split in light and
+  dark, and the other states.
 
 ### Merge with format version 8
 

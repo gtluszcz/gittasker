@@ -210,7 +210,8 @@ export function PaneScreen() {
 // split side by side, split stacked and close on the right), then the
 // view's own controls on the line below (what the view renders with
 // `PaneToolbar`; the row is left out for a view with none), then the view's
-// content, filling the rest.
+// content, filling the rest. No lines inside a pane (the user's decision):
+// the only gray lines are the pane edges, the dividers and the top bar's.
 function Pane({
   elementId,
   leaf,
@@ -269,7 +270,7 @@ function Pane({
       }}
       className="absolute flex flex-col"
     >
-      <header className="flex shrink-0 items-center gap-2 border-b border-separator px-2 py-1">
+      <header className="flex shrink-0 items-center gap-2 px-2 py-1">
         <ViewPicker view={viewId} onChange={setView} />
         <div className="ml-auto flex items-center gap-0.5">
           <PaneButton
@@ -305,10 +306,7 @@ function Pane({
         </div>
       </header>
       {/* The view's controls row */}
-      <div
-        ref={setToolbarSlot}
-        className="shrink-0 border-b border-separator px-2 py-1 empty:hidden"
-      />
+      <div ref={setToolbarSlot} className="shrink-0 px-2 py-1 empty:hidden" />
       {/* The view scrolls its own content */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <PaneToolbarSlotContext value={toolbarSlot}>
