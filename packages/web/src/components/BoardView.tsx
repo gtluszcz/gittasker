@@ -203,7 +203,9 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
             />
           </PaneToolbar>
           {/* The pane's scroller: down, and the board's columns sideways
-              in the horizontal layout (`Board`) */}
+              in the horizontal layout (`Board`). Between the pane's edges
+              and the board, all round, as much as the gap between columns
+              (`4`, 16px; the user's review; the bottom is the board's own) */}
           <div
             ref={content}
             className="flex h-full flex-col overflow-y-auto px-4 pt-4"
@@ -340,11 +342,13 @@ function Board({
       className={
         layout === 'horizontal'
           ? // Five status columns (or one per day) don't fit a narrow window: the
-            // board scrolls sideways instead of squeezing the cards.
+            // board scrolls sideways instead of squeezing the cards. Out to
+            // the pane's edges (`-mx-4 px-4`), so it scrolls under them.
             // `-mt-1 pt-1`: room for the columns' `-mt-1` (see `Column`)
-            // inside the scroller
+            // inside the scroller. The padding (`4`) is the gap's
             '-mx-4 -mt-1 flex min-h-64 flex-1 gap-4 overflow-x-auto px-4 pt-1 pb-4'
-          : // Full width, one under the other: the pane scrolls down
+          : // Full width, one under the other: the pane scrolls down. The
+            // padding (`4`) is the gap's
             'flex flex-col gap-4 pb-4'
       }
     >

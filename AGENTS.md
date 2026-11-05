@@ -490,7 +490,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   scroll (a scroll the browser makes to keep the position in range after
   a resize isn't saved). The board's filters don't apply.
   The Board view is **one kanban board for the
-  whole project**, never split by worktree: columns (with counts; the
+  whole project**, never split by worktree, inset from the pane's edges
+  by as much as the gap between its columns (16px on every side, in
+  both layouts; the user's review decision, "same as gap"): columns (with counts; the
   board scrolls sideways when narrow), **only those with tasks** (task
   8oMcRiXyA0FWX9FnFEoi1, the user's decision: "the columns on the board
   that don't have any tasks should not be displayed"), whatever the

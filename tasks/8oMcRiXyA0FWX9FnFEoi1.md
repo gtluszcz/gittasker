@@ -2,8 +2,8 @@
 title: Hide empty board columns and drop the lock
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T17:32:42.222Z
+status: finished
+updatedAt: 2026-11-05T17:35:48.564Z
 createdAt: 2026-11-05T17:14:34.970Z
 summary: >-
   The board shows only columns with tasks for every field and layout
@@ -58,6 +58,11 @@ tasks) or not, and the user opens and closes it by hand.
   controls, its mark, name and count), then "just a tiny bit more
   padding please, like p-1" (about 4px around the strips' contents),
   then "eh maybe p-1.5?" (about 6px, replacing the p-1 note).
+- Review round 1, the board's padding: "also there is a padding around
+  the board which I don't like", then "not right against, p-1", then
+  "same as gap": the padding between the pane's edges and the board is
+  as large as the gap between columns, on every side, in both layouts
+  (the last note replaces the two before it).
 
 ### Behaviour
 
@@ -118,8 +123,9 @@ layouts; each column opens and closes with its chevron alone, starting
 open; the lock and the automatic collapse are gone. Which columns are
 closed is now part of the board pane's state, so a split copies it.
 After review round 1, the closed strips are compact: 34px wide
-(horizontal) or tall (vertical), a 22px chevron with 6px around it.
-Finished, PR #47.
+(horizontal) or tall (vertical), a 22px chevron with 6px around it,
+and the board's padding is as large as the gap between columns (16px,
+as it already was). Finished, PR #47.
 
 ### What was done
 
@@ -222,8 +228,34 @@ Decisions:
   tightened): it lines up the mark, name and chevron with the open
   column's header and the cards, so closing a column doesn't shift
   them sideways; `p-1.5` all round would put the dot close to the
-  strip's rounded edge. Its order stays mark, name, chevron, count, like the
-  header.
+  strip's rounded edge. Its order stays mark, name, chevron, count,
+  like the header.
+
+The board's padding (same round): the user first asked to remove it,
+then for `p-1`, then for "same as gap".
+
+- **Result: 16px on every side in both layouts, which is what the
+  board already had** before this round. Both layouts' gap between
+  columns is 16px (`gap-4`), and the padding was already 16px
+  everywhere: across the pane's content, under the controls row and
+  under the board. So the final code for the padding is the same as
+  before the round (only comments now say it matches the gap). The
+  `p-1` version in between was built and measured (4px on every side)
+  but replaced.
+- Measured in headless Chrome: the first column and card start 16px
+  from the pane's left edge and 16px below the top of the pane's
+  content, in both layouts. In the horizontal layout the column's box
+  starts 4px higher, and the board's scroller 4px higher still, so the
+  header chevron's focus ring isn't clipped. That was already the case,
+  and what's drawn starts at 16px.
+- **Worth knowing:** above the board, the visible space under the
+  controls row is 20px: that row's own 4px of bottom padding plus the
+  board's 16px. If the user wants the visible space there to be 16px
+  too, the board's top padding would be 12px (`pt-3`). I didn't do
+  that, since the note was about the board's own padding.
+- Screenshots (`c2-` prefix, local): `05-vertical-corner` and
+  `06-horizontal-corner` (each `-light` and `-dark`), close-ups of the
+  board's top-left corner.
 
 ### Follow-ups
 
