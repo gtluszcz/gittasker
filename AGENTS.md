@@ -371,18 +371,19 @@ filesystem ──▶ server ──(websocket)──▶ web
   the box (`aria-activedescendant`); not editing, the box shows the
   root's live title; its X, Escape, or leaving it empty clears the root,
   emptying the graph; the matching and moving are `web/src/rootSearch.ts`,
-  tested), then, at the right end, the Links control (below) and the eye
-  button, choosing what the nodes show, as on the board
-  (`web/src/components/GraphToolbar.tsx`). One line at every width: the
-  combobox takes the free space (at most 24rem) and shrinks first, down
-  to `ROOT_MIN_WIDTH` (128px); past that the Links button keeps only its
-  icon (and its count), the eye never moves. Which step fits is pure and
+  tested), then, at the right end, the Links control (below), the zoom
+  controls (below, Zoom) and the eye button, choosing what the nodes
+  show, as on the board (`web/src/components/GraphToolbar.tsx`). One
+  line at every width: the combobox takes the free space (at most 24rem)
+  and shrinks first, down to `ROOT_MIN_WIDTH` (128px); past that the
+  Links button keeps only its icon (and its count), then the zoom
+  controls fold into their level's menu; the eye never moves. Which step fits is pure and
   tested (`web/src/graphToolbarFit.ts`, `fitGraphToolbar`, like the
   board's `fitToolbar`), from widths measured in a hidden copy of the
   controls; the measuring is shared with the board toolbar
   (`web/src/components/Measures.tsx`: `Measures`, `Measure`,
-  `useControlWidths`). A new control in the row (e.g. zoom) adds its
-  widths there, and a step if it has a compact form. **Links control**
+  `useControlWidths`). A new control in the row adds its widths there,
+  and a step if it has a compact form. **Links control**
   (task 0yGEIbgcWGX35JYwEUY0x, `web/src/components/LinksControl.tsx`;
   the choices and their logic in `web/src/graphLinks.ts`, tested): a
   button (the `Link` icon and "Links") opening a `Popover` (dialog
@@ -470,25 +471,75 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`system-red`), `related` gray (`system-gray`), red drawn over gray.
   **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
   by scrolling (trackpad or wheel) or by dragging the background (a
-  grab cursor; nodes keep their clicks), the drawing with a 24px margin,
-  centred when narrower than the pane; no zoom. Nodes are `TaskCard`s,
+  grab cursor; nodes keep their clicks), **freely** (review round 1 of
+  task WCado3gcz3YJL1IsvCyKs, the user's request: "pan the canvas even
+  if it's very zoomed out"): free room around the drawing on every side
+  (`scrollRoom`, padding of the pane's size less what must stay in view,
+  from the pane's measured size, `useViewSize`) lets it go anywhere in
+  the pane, at any zoom and whatever its size, so a small graph at 10%
+  can sit in a corner. It can't be lost: panning stops when only a
+  quarter of the pane's width or height (`KEEP_IN_VIEW`), or the whole
+  drawing if it's smaller, is left in view at an edge (the browser's own
+  scroll range, so scrolling and dragging stay native and smooth). Nodes are `TaskCard`s,
   16rem wide (a board column), absolutely placed; they're drawn first,
   hidden, to be measured (a `ResizeObserver` with `flushSync`, like the
-  board toolbar), and laid out again when one changes size (a title, the
+  board toolbar; the observer's border box sizes, which the zoom doesn't
+  scale), and laid out again when one changes size (a title, the
   eye's choice), before paint. A click on a node opens the task dialog
-  (every task, no filters; the focus goes back to the node). **Live:**
+  (every task, no filters; the focus goes back to the node), at any
+  zoom. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
+  `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
+  scaled as a whole with a CSS `scale()` from its top left corner, inside
+  a box of the scaled size (so the scroll range fits it, and the layout
+  is the same at every zoom); nodes, edges, arrowheads and spacing scale
+  together, the text is drawn sharp (no `will-change`), the 24px margin
+  of a new root and of Fit (`GRAPH_MARGIN`) stays 24 screen pixels, and
+  an edge's line is never thinner than one
+  screen pixel. Range 10% to 200% (`MIN_ZOOM`, `MAX_ZOOM`). **Gestures:**
+  a trackpad pinch arrives as `wheel` events with `ctrlKey`, and Ctrl or
+  Cmd + a mouse wheel likewise; the canvas's non-passive `wheel` listener
+  takes those (`preventDefault`, so the page doesn't zoom), applies at
+  most one zoom per animation frame (`flushSync`), each event a factor
+  (`wheelZoomFactor`: small pinch steps, a wheel notch capped at about a
+  quarter), around the pointer (`zoomAround`: the graph's point under it
+  stays put). Plain wheel events still scroll, and dragging still pans.
+  The page's own zoom shortcuts (Cmd/Ctrl + plus, minus) aren't touched.
+  **Controls** (`web/src/components/ZoomControl.tsx`, in the controls row
+  before the eye): zoom out, the level (e.g. "54%", as wide as "200%"; a
+  `DropdownMenu` with Fit and 100%, 100% checked at 100%) and zoom in,
+  the buttons stepping through `ZOOM_STEPS` (`zoomStep`, like a
+  browser's: 10, 25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200%)
+  around the view's middle, disabled at the ends of the range; folded
+  (the narrowest step), the level's menu also has Zoom in and Zoom out.
+  Fit (`fitView`) scales the whole graph to the pane with its margin,
+  never above 100% nor below 10%, centred, top at the margin; disabled
+  with no graph. Without a graph the other actions just set the zoom.
+  The canvas does the zooming (`GraphCanvasControls`, `zoomTo` and
+  `fit`, an imperative handle `GraphView` holds), so the pan changes in
+  step. With the free room, the point under the pointer stays put on
+  both axes at every zoom (except where the view is held at the room's
+  edge); a zoom starts from the pan as kept, unless the scroll position
+  shows another one (held at an edge), so the scroll position's rounding
+  doesn't add up over a pinch. **Live:**
   the graph is recomputed from the store's tasks, so titles, statuses
   and links follow the files. **Per pane** (`GraphPaneState`,
   `web/src/graphPane.ts`): the root, the eye's choice (start: the board's
-  default), the link settings (`links`, start above) and the pan, copied
-  by a split, never stored. The pan is kept
-  relative to the root's card (`x`: the view's middle right of the
+  default), the link settings (`links`, start above), the pan and the
+  zoom (`zoom`, start 1, i.e. 100%), copied by a split, never stored.
+  The pan is kept
+  relative to the root's card, in the graph's units (pixels at 100%, so
+  it means the same at every zoom; `x`: the view's middle right of the
   root's middle; `y`: the view's top below the root's top; start: the
-  root centred, 24px from the top, also for a newly picked root), so the
-  view stays put as the graph changes and as the pane is resized; it's
+  root centred, 24 screen pixels from the top, also for a newly picked
+  root, which keeps the zoom: `startPan`), so the
+  view stays put as the graph, a setting or the zoom changes and as the
+  pane is resized; it's
   read back from the user's scrolling and saved 200ms after the last
-  scroll (a scroll the browser makes to keep the position in range after
-  a resize isn't saved). The board's filters don't apply.
+  scroll or zoom (a scroll the browser makes to keep the position in
+  range after a resize isn't saved). The zoom lives in `GraphView`'s
+  React state while it changes (a pinch would otherwise re-render the
+  whole pane screen many times a second) and is saved in the pane's
+  state 200ms after its last change. The board's filters don't apply.
   The Board view is **one kanban board for the
   whole project**, never split by worktree, inset from the pane's edges
   by as much as the gap between its columns (16px on every side, in
@@ -812,7 +863,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   pane's split buttons), `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
   menus), `Eye` (the card subtitle button), `Magnifyingglass` (the
-  Graph's root combobox), `Link` (the Graph's Links control), `Ellipsis` (the board
+  Graph's root combobox), `Link` (the Graph's Links control), `Minus`
+  and `Plus` (the Graph's zoom buttons), `Ellipsis` (the board
   toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
   upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
   Columns and Sections selectors);
@@ -984,8 +1036,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
-  board toolbar's steps, the Graph's traversal, layout, edge paths and
-  root search, repo links, the project
+  board toolbar's steps, the Graph's traversal, layout, edge paths,
+  root search and zoom, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of

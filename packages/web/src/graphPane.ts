@@ -2,20 +2,23 @@ import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
 import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
 import { DEFAULT_LINK_SETTINGS } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
+import { startPan } from '@monorepo/web/src/graphZoom'
 
 // Where a Graph pane's canvas is panned to, relative to the root's card,
 // so the view stays put while the graph changes around it (a task added,
 // a title that wraps onto another line) and a split's new pane, whatever
 // its size, shows the same place: `x` is how far the middle of the view
 // is right of the middle of the root's card, `y` how far the top of the
-// view is below the top of the root's card (negative: above it). In
-// pixels; the canvas doesn't zoom.
+// view is below the top of the root's card (negative: above it). In the
+// graph's own units (pixels at 100%), so it means the same at every zoom
+// (`graphZoom.ts`).
 export type GraphPan = { x: number; y: number }
 
-// The space above the root's card when a root is picked: the root in view,
-// centred, near the top (the user's default)
+// The space around the drawing, in screen pixels at every zoom, and above
+// the root's card when a root is picked: the root in view, centred, near
+// the top (the user's default; `startPan` at other zooms)
 export const GRAPH_MARGIN = 24
-export const START_PAN: GraphPan = { x: 0, y: -GRAPH_MARGIN }
+export const START_PAN: GraphPan = startPan(1, GRAPH_MARGIN)
 
 // Everything a Graph pane sets: the Graph view's state in the pane screen
 // (`paneViews.ts`). Each pane has its own; a split copies it. Never stored,
@@ -33,13 +36,17 @@ export type GraphPaneState = {
   // control (start: what each task lists, both kinds all the way)
   links: GraphLinkSettings
   pan: GraphPan
+  // The canvas's scale, 1 for 100% (`graphZoom.ts`), set by pinching,
+  // Ctrl/Cmd + wheel and the zoom controls
+  zoom: number
 }
 
 // A new Graph: no root, the board's default subtitle, the start link
-// settings
+// settings, at 100%
 export const INITIAL_GRAPH_PANE: GraphPaneState = {
   root: undefined,
   subtitle: DEFAULT_SUBTITLE,
   links: DEFAULT_LINK_SETTINGS,
   pan: START_PAN,
+  zoom: 1,
 }
