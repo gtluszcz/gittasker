@@ -2,18 +2,22 @@
 title: Parse task files with a zod schema per format version
 version: 8
 type: chore
-status: in_progress
-updatedAt: 2026-11-05T11:58:40.285Z
+status: finished
+updatedAt: 2026-11-05T11:59:26.045Z
 createdAt: 2026-11-05T11:36:25.006Z
 summary: >-
-  Rewrite the filesystem package's task file parsing with zod: one schema
-  per format version, built from shared field schemas (for fields whose
-  form never changes across versions) and inline ones, pure migrations
-  from version n to n + 1 (or an Error), and one top-level parseTaskFile.
-  The same files parse to the same tasks, and the same files are rejected.
+  Task files are read by parseTaskFile on zod 4: one z.object schema per
+  format version (version as z.literal) built from shared field schemas
+  that carry the old short error messages, pure migrations
+  (version n to n + 1 | Error) chained by a typed migrate, all in the
+  filesystem package's taskFile folder; the hand-written parsers are
+  gone. Old and new gave identical results and error messages on every
+  task file in this repo's history and checkouts, about 130,000 variants,
+  and every fishkey task.
 areas: [filesystem]
 related: [wwpCeO5O8T1S8DA5dLKqp, de1uvGTQfn6godimdDGpo, a1YddpI18kVoJnIweIRyO]
 blockedBy: []
+pr: 42
 ---
 
 ## Definition
