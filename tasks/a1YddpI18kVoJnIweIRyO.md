@@ -2,19 +2,22 @@
 title: Add blockedBy to task files in format version 8
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T11:22:23.640Z
+status: finished
+updatedAt: 2026-11-05T11:23:37.059Z
 createdAt: 2026-11-05T11:08:16.143Z
 summary: >-
-  Format version 8 adds a required blockedBy list of task ids (empty for
-  older versions), the tasks
-  that must be finished before this one can start, so the user can write
-  chains of tasks that depend on each other. The task dialog shows it,
-  and the skills use it when splitting work and when handing tasks to
-  workers.
+  Format version 8 adds a required one-line blockedBy list of task ids
+  (blockedBy: [] for none; entries letters, digits, _ and -; repeats
+  dropped), the tasks that must be finished before this one can start;
+  versions 1 to 7 migrate with none. The task dialog shows a Blocked by
+  row after Status with each blocker's title, status and id (a hidden one
+  as plain text, still with its status). The skills chain ordered tasks
+  with it, keep related for loosely coupled ones, and hold back workers
+  on blocked tasks. This file is the first v8 file.
 areas: [filesystem, server, web, repo]
 related: [UMc5Z47vJhBxKJ9Cm3lA3]
 blockedBy: []
+pr: 40
 ---
 
 ## Definition
