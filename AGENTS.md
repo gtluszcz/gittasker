@@ -542,10 +542,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   eye's choice), before paint. A click on a node opens the task dialog
   (every task, no filters; the focus goes back to the node), at any
   zoom. **Hovering an edge** (task m4IdKFdaKJknwKpeeIEWU, the user's
-  words: "dim other lines and other cards, like opacity 60%"; first
-  "hide other lines", then changed to dimming): while the pointer is on
+  decisions: first "hide other lines", then "dim other lines and other
+  cards, like opacity 60%", then, in review, "increase the dim to like
+  40%"): while the pointer is on
   a line, every card (placeholders too) not at either of its ends and
-  every other line go to 60% opacity, with a 100ms fade, and the line is
+  every other line go to 40% opacity, with a 100ms fade, and the line is
   drawn again on top of the others, at full opacity; leaving it brings
   everything back. A line reacts within `EDGE_HIT_WIDTH` (8) screen
   pixels at any zoom: an invisible wider stroke over each line (the only

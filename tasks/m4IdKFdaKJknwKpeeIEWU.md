@@ -2,15 +2,15 @@
 title: Highlight a Graph edge's two cards on hover
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T18:37:39.484Z
+status: finished
+updatedAt: 2026-11-05T18:39:14.773Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
   Hovering over an edge in the Graph dims every card that isn't at either
-  end of it and every other line to 60% opacity (the user changed this
-  from hiding the other lines), and draws the hovered line on top, so it's
-  clear which two tasks a line connects, even where lines run long ways
-  round and alongside each other.
+  end of it and every other line to 40% opacity (the user's choice, after
+  hiding the other lines, then 60%), and draws the hovered line on top, so
+  it's clear which two tasks a line connects, even where lines run long
+  ways round and alongside each other.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 6FtRjJ4PpIVDvt1n2VpP7]
@@ -47,12 +47,14 @@ should answer that at once.
   lines and other cards, like opacity 60%". So the other lines are
   dimmed like the other cards, both to about 60% opacity, and the
   hovered line is drawn on top of the others.
+- In review round 1 of PR #51: "increase the dim to like 40%". So the
+  other cards and lines go to about 40% opacity instead of 60%.
 
 ### Behaviour
 
 - **Hover a line:** while the pointer is over an edge, every card that
   isn't at one of its two ends is dimmed (the user's decision: about
-  60% opacity; it replaced my default of about a third), and the two
+  40% opacity, after 60%; it replaced my default of about a third), and the two
   cards it connects stay as they are. Placeholder nodes count as cards.
 - **The other lines are dimmed** the same way (the user's decision,
   first "hidden"), and the hovered line stays at full opacity, drawn on
@@ -94,7 +96,7 @@ should answer that at once.
 ### Summary
 
 Hovering a line in the Graph now dims every card not at either of its
-ends and every other line to 60% opacity, with a 100ms fade, and draws
+ends and every other line to 40% opacity (60% before review round 1), with a 100ms fade, and draws
 the hovered line on top at full opacity. Leaving the line restores
 everything. Lines react within 8 screen pixels at any zoom. Panning,
 zooming and card clicks work as before. Checks pass, PR open.
@@ -106,9 +108,10 @@ zooming and card clicks work as before. Checks pass, PR open.
   takes the pointer. They're drawn in the same order as the lines (gray
   under red), so where two overlap, the one drawn on top wins. Cards are
   above all of them and keep their clicks.
-- While a line is hovered, all the lines are dimmed as one group to 60%,
-  and the hovered line is drawn again over them at full opacity. Cards
-  not at either end (placeholders too) go to 60% as well. Both fade in
+- While a line is hovered, all the lines are dimmed as one group to 40%
+  (60% until review round 1), and the hovered line is drawn again over
+  them at full opacity. Cards not at either end (placeholders too) go to
+  40% as well. Both fade in
   and out over 100ms.
 - New pure module for the hover logic: each edge's key (pair and
   direction), the highlight for a hovered key (`undefined` once the
@@ -170,6 +173,19 @@ zooming and card clicks work as before. Checks pass, PR open.
 - **Card click handling and card rendering are unchanged**, so the
   merge with 6FtRjJ4PpIVDvt1n2VpP7 stays simple. The only change in the
   cards' list is its class, which adds the dimming styles.
+
+### Review round 1
+
+- The user: "increase the dim to like 40%". The other cards and lines
+  now go to 40% opacity instead of 60%. The hovered line, its two cards,
+  drawing the hovered line on top and the 100ms fade are unchanged. The
+  opacity is now named once each for the cards and for the lines in the
+  canvas code. AGENTS.md was updated to match.
+- `yarn lint` and `yarn test` pass.
+- New screenshots of the same hovered line at the Fit zoom (73%, so
+  the rows above the root show too):
+  `h2-hover-light.png` and `h2-hover-dark.png`, in the orchestrator's
+  scratchpad `shots` folder.
 
 ### Follow-ups
 

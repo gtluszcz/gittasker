@@ -267,13 +267,16 @@ function Placeholder({
   )
 }
 
-// How dimmed cards and lines look while an edge is hovered (the user's
-// decision: "dim other lines and other cards, like opacity 60%"), with a
-// short fade in and out. `DIM_NODES` goes on the nodes' list: its items
-// marked `data-dimmed` fade.
+// How dimmed cards and lines look while an edge is hovered: 40% opacity
+// (the user's decisions: "dim other lines and other cards, like opacity
+// 60%", then, in review, "increase the dim to like 40%"), with a short
+// fade in and out. `DIM_NODES` goes on the nodes' list: its items marked
+// `data-dimmed` fade. `DIM_EDGES` goes on the lines' group, and
+// `DIMMED_EDGES` too while one is hovered.
 const DIM_NODES =
-  '[&>li]:transition-opacity [&>li]:duration-100 [&>li[data-dimmed]]:opacity-60'
+  '[&>li]:transition-opacity [&>li]:duration-100 [&>li[data-dimmed]]:opacity-40'
 const DIM_EDGES = 'transition-opacity duration-100'
+const DIMMED_EDGES = 'opacity-40'
 
 // An edge as drawn: its key (`edgeKey`), kind and shape
 type DrawnEdge = { key: string; kind: LinkKind; shape: EdgeShape }
@@ -391,7 +394,7 @@ function Edges({
       height={layout.height}
       className="pointer-events-none absolute inset-0 overflow-visible"
     >
-      <g className={`${DIM_EDGES} ${lit === undefined ? '' : 'opacity-60'}`}>
+      <g className={`${DIM_EDGES} ${lit === undefined ? '' : DIMMED_EDGES}`}>
         {lines}
       </g>
       {/* The hovered line again, on top of the others and not dimmed */}
