@@ -18,7 +18,7 @@ import {
   graphHighlight,
 } from '@monorepo/web/src/graphHover'
 import type { HoverTarget } from '@monorepo/web/src/graphHover'
-import { layoutGraph } from '@monorepo/web/src/graphLayout'
+import { layoutTaskGraph } from '@monorepo/web/src/graphDrawing'
 import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
 import type { GraphLayout, Rect } from '@monorepo/web/src/graphLayout'
 import { GRAPH_MARGIN } from '@monorepo/web/src/graphPane'
@@ -34,6 +34,7 @@ import {
 } from '@monorepo/web/src/graphZoom'
 import type { ViewPoint } from '@monorepo/web/src/graphZoom'
 import type {
+  GraphEdge,
   GraphNode,
   LinkKind,
   TaskGraph,
@@ -66,7 +67,7 @@ export type GraphCanvasControls = {
 }
 
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
-// under them, in a scroller that pans in every direction, by scrolling
+// under them (each link once: `layoutTaskGraph`), in a scroller that pans in every direction, by scrolling
 // (trackpad or mouse wheel) or by dragging the background, freely: room
 // around the drawing (`scrollRoom`) lets it go anywhere in the pane, at
 // any zoom and whatever its size, until only a quarter of the pane (or
@@ -118,7 +119,7 @@ export function GraphCanvas({
   const sizer = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const sizes = useNodeSizes(list, graph.nodes)
-  const layout = useMemo(() => {
+  const drawing = useMemo(() => {
     const nodes = []
     for (const node of graph.nodes) {
       const size = sizes.get(node.id)
@@ -126,8 +127,9 @@ export function GraphCanvas({
       if (size === undefined) return undefined
       nodes.push({ id: node.id, layer: node.layer, ...size })
     }
-    return layoutGraph(nodes, graph.edges)
+    return layoutTaskGraph(nodes, graph.edges)
   }, [graph, sizes])
+  const layout = drawing?.layout
   const rootId = graph.nodes[0]?.id
   const rowsAbove = graph.nodes.some((node) => node.layer < 0)
   const viewSize = useViewSize(scroller)
@@ -212,10 +214,11 @@ export function GraphCanvas({
             }}
             className="absolute top-0 left-0 origin-top-left"
           >
-            {layout !== undefined && (
+            {drawing !== undefined && (
               <Edges
-                layout={layout}
-                graph={graph}
+                layout={drawing.layout}
+                nodes={graph.nodes}
+                edges={drawing.edges}
                 zoom={zoom}
                 list={list}
                 dragging={dragging !== undefined}
@@ -329,13 +332,16 @@ type DrawnEdge = { key: string; kind: LinkKind; shape: EdgeShape }
 // background is dragged.
 function Edges({
   layout,
-  graph,
+  nodes,
+  edges,
   zoom,
   list,
   dragging,
 }: {
   layout: GraphLayout
-  graph: TaskGraph
+  nodes: TaskGraph['nodes']
+  // The edges drawn (`GraphDrawing`), each with its route in `layout`
+  edges: readonly GraphEdge[]
   zoom: number
   list: RefObject<HTMLUListElement | null>
   dragging: boolean
@@ -352,15 +358,15 @@ function Edges({
     return undefined
   }, [hoveredNode, hoveredEdge])
   const highlight = useMemo(
-    () => graphHighlight(graph, target),
-    [graph, target]
+    () => graphHighlight({ nodes, edges }, target),
+    [nodes, edges, target]
   )
 
   // In drawing order: each kind's edges in its colour, gray under red
   const drawn = useMemo(() => {
     const shapes: DrawnEdge[] = []
     for (const kind of EDGE_ORDER) {
-      graph.edges.forEach((edge, index) => {
+      edges.forEach((edge, index) => {
         if (edge.kind !== kind) return
         const shape = edgeShape(
           layout.edges[index] ?? [],
@@ -372,7 +378,7 @@ function Edges({
       })
     }
     return shapes
-  }, [graph.edges, layout])
+  }, [edges, layout])
 
   const strokeWidth = Math.max(EDGE_WIDTH, 1 / zoom)
   const lines = useMemo(
@@ -409,8 +415,8 @@ function Edges({
   // the node of the list's item they're in
   const nodeIds = useRef<readonly string[]>([])
   useLayoutEffect(() => {
-    nodeIds.current = graph.nodes.map((node) => node.id)
-  }, [graph])
+    nodeIds.current = nodes.map((node) => node.id)
+  }, [nodes])
   useEffect(() => {
     const element = list.current
     if (element === null) return
@@ -443,7 +449,7 @@ function Edges({
     if (element === null) return
     const items = Array.from(element.children)
     const dimmed = dimmedNodes(
-      graph.nodes.map((node) => node.id),
+      nodes.map((node) => node.id),
       highlight
     )
     items.forEach((item, index) => {
@@ -454,7 +460,7 @@ function Edges({
         item.removeAttribute('data-dimmed')
       })
     }
-  }, [list, graph, highlight])
+  }, [list, nodes, highlight])
 
   return (
     <svg

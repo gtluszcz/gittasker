@@ -465,7 +465,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   settings of the rule). A link to a task
   already shown (a shared dependency, a cycle, a task listing itself) is
   still an edge, to where it is. A task listed in both lists of another
-  is one `blockedBy` edge. An id with no task, or whose file can't be
+  is one `blockedBy` edge. Two tasks that list each other in `related`
+  are two edges of the graph, but drawn as one line (below, Two-way
+  related links). An id with no task, or whose file can't be
   read, is a small dashed placeholder node saying so (with the id), not
   followed, once per id. The rules are a parameter, `GraphRules`
   (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
@@ -512,7 +514,24 @@ filesystem ──▶ server ──(websocket)──▶ web
   the channel by its target. In a channel each sideways segment gets its
   own track, stacked in the order that crosses fewest, so no two run
   along each other and no edge passes through a node; channels grow with
-  their tracks. `web/src/edgePath.ts` (`edgeShape`, tested) draws a route
+  their tracks. **Two-way related links** (task ZvM7Jj5xi6qfj2YqLDsd9,
+  the user's words: "related is bidirectional so this should be just one
+  connection, ideally the shorter one"; `web/src/graphDrawing.ts`,
+  `layoutTaskGraph`, pure and tested, which the canvas lays the graph out
+  with): when the graph has a `related` edge from A to B and one from B
+  to A (both followed under the pane's Links settings), only the one
+  whose route is shorter is drawn: the graph is laid out with every
+  edge, each pair's longer route (by its segments' lengths; the earlier
+  in the graph's order when as long) is left out, and the rest is laid
+  out again. With Placement, that's the one running down between the
+  cards, never the one looping back up around the rows. The canvas's
+  lines and hover (`graphHighlight`, edge keys) use only the edges drawn
+  (`GraphDrawing.edges`). Everything else is drawn as it is: two tasks
+  blocking each other keep two arrows, a `related` edge one way and a
+  `blockedBy` edge the other stay two lines, and so does a one-way
+  `related` link; the traversal's edges (`TaskGraph`) still have both.
+  Checked for every Links setting (`graphDrawing.vi.test.ts`).
+  `web/src/edgePath.ts` (`edgeShape`, tested) draws a route
   with rounded corners (8px, smaller where a segment is short) and an
   arrowhead at its `start`, its `end` or `none` (`ArrowEnd`), its tip on
   the card's edge. **Arrowheads** (task JFPPxuf4jwyVcbk8hF0Mt, the
@@ -1164,7 +1183,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
-  board toolbar's steps, the Graph's traversal, layout, edge paths,
+  board toolbar's steps, the Graph's traversal, layout, two-way related
+  links, edge paths,
   edge hover, root search and zoom, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
