@@ -3,7 +3,7 @@ title: Parse task files with a zod schema per format version
 version: 8
 type: chore
 status: in_progress
-updatedAt: 2026-11-05T11:54:18.011Z
+updatedAt: 2026-11-05T11:58:40.285Z
 createdAt: 2026-11-05T11:36:25.006Z
 summary: >-
   Rewrite the filesystem package's task file parsing with zod: one schema
@@ -117,7 +117,8 @@ Task files are now read by `parseTaskFile`, built on zod 4: one
 pure migrations from version n to n + 1. The old hand-written parser and
 its generic version machinery are gone. Every file reads exactly as
 before, checked by running both parsers over every task file in the
-repo's history and on disk, and about 130,000 variants of them.
+repo's history and on disk, about 130,000 variants of them, and every
+task of the fishkey project (all of which parse, as before).
 
 ### What was done
 
@@ -210,9 +211,21 @@ Vitest files (not committed):
    version parsing, and every kind of error) the results were identical:
    the same tasks (`isDeepStrictEqual`) and the same error messages.
 
-The comparison was rerun after the last change to the field schemas;
-only a tidy-up of `parseTaskFile`'s loop (same logic) came after it,
-covered by the tests. `yarn lint` and `yarn test --force` pass; the standalone server on a
+3. **Another project's tasks** (the user's extra requirement: every task
+   of fishkey's monorepo must parse). Read only, nothing copied into
+   this repo: the `tasks/` folders of both of its worktrees (62 files
+   each, versions 5 and 7, 63 distinct texts) all parse with the old
+   and the new parser, to identical tasks. Its 161 task blobs in git
+   history plus the same kinds of variants (93,025 texts) also gave
+   identical results; 39 of those blobs are fishkey's older
+   plain-Markdown task notes from before it used gittasker (no
+   frontmatter), rejected by both with `Missing frontmatter`. Its files
+   showed one shape the tests didn't have, a `summary: >-` folded block
+   with one-line lists, now tested with a made-up file.
+
+The final run of all three (after the last change to the parser's
+code, a tidy-up of `parseTaskFile`'s loop) found no difference: 130,868
+gittasker texts and 93,025 fishkey texts, plus the 113 fixtures. `yarn lint` and `yarn test --force` pass; the standalone server on a
 spare port read all 143 tasks of this repo's three worktrees with no
 broken file.
 

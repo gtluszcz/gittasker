@@ -145,6 +145,41 @@ describe('parseTaskFile', () => {
     ).toMatchObject({ version: 8, blockedBy: [] })
   })
 
+  it('reads a summary written as a folded block', () => {
+    const text = [
+      '---',
+      'title: Show streaks',
+      'version: 7',
+      'type: feature',
+      'status: in_progress',
+      'updatedAt: 2026-10-25T10:42:07.123Z',
+      'createdAt: 2026-10-20T08:01:02.003Z',
+      'summary: >-',
+      '  Count the days in a row with a review: shown on the',
+      '  home screen, reset at midnight.',
+      'areas: [app, ui]',
+      'tags: [stats]',
+      'related: [6eICbDSYYHdfpB1gQsTh6]',
+      'pr: 12',
+      '---',
+      '',
+      '## Definition',
+      '',
+    ].join('\n')
+
+    expect(parseTaskFile(text)).toMatchObject({
+      version: 8,
+      summary:
+        'Count the days in a row with a review: shown on the home screen, reset at midnight.',
+      areas: ['app', 'ui'],
+      tags: ['stats'],
+      related: ['6eICbDSYYHdfpB1gQsTh6'],
+      pr: 12,
+      blockedBy: [],
+      description: '## Definition',
+    })
+  })
+
   it('parses a version 7 task with no blockers', () => {
     const text = [
       '---',
