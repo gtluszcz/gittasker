@@ -2,20 +2,21 @@
 title: Keep a narrow pane's board controls on one line
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T12:45:38.600Z
+status: finished
+updatedAt: 2026-11-05T12:49:36.606Z
 createdAt: 2026-11-05T12:14:31.924Z
 summary: >-
   A board pane's controls row never wraps: it stays one 22px line at every
   width down to the 288px minimum. Each pane picks the roomiest step that
   fits, from its controls' measured widths (a pure, tested module).
-  First, Columns and Sections show an icon instead of their name, and the
-  filter chips are cut down to 140px. Then the chips go into the Filter
-  button ("Filter · 2"), whose panel lists them, editable and removable,
-  with Reset. Then Columns, Sections, the layout switcher and the eye go
-  into a More (…) panel, one at a time from the right, each working as in
-  the row. Nested popovers close one at a time with Escape. AGENTS.md says
-  a new control in the row must say how it compacts.
+  Columns and Sections always show an icon. First they drop their name
+  ("▥ Status") and the filter chips are cut down to 140px. Then the chips
+  go into the Filter button ("Filter · 2"), whose panel lists them,
+  editable and removable, with Reset. Then Columns, Sections, the layout
+  switcher and the eye all go into a More (…) panel together (all or
+  nothing, the user's decision), each working as in the row. Nested
+  popovers close one at a time with Escape. AGENTS.md says a new control
+  in the row must say how it compacts.
 areas: [web]
 related: [ZgOxmWCUqcGOgzpjaWDtK, Zh3VKwlGLJCExbslLfuFg, U960ZmVbpr4Od7RTmpbqh]
 blockedBy: []
@@ -113,11 +114,13 @@ the pane's width, and every control should stay reachable.
 
 The board pane's controls row is now one 22px line at every width from
 the 288px minimum up, with or without filters. As the pane narrows it
-steps through more compact forms: icon selectors, then cut-short filter
-chips, then the chips inside the Filter button, then a More (…) menu.
-Each pane picks its own step from the measured widths of its controls,
-so panes of different widths show different steps side by side. Wide
-panes look as before.
+steps through more compact forms: selectors without their names (they
+always show an icon), then cut-short filter chips, then the chips inside
+the Filter button, then a More (…) menu holding all the right-hand
+controls at once. Each pane picks its own step from the measured widths
+of its controls, so panes of different widths show different steps side
+by side. Review round 1 (below) changed the icons and the More step; the
+first round's text is marked where it no longer holds.
 
 ### What was done
 
@@ -125,7 +128,9 @@ panes look as before.
   fits):
   1. As before: Filter, the chips and Reset; "Columns: Status",
      "Sections: Day", the layout switcher, the eye.
-  2. **Icon selectors and cut chips.** Columns and Sections show an icon
+  2. **Icon selectors and cut chips.** *(Changed in review round 1: the
+     icon is now there in every step, and this step only drops the
+     name.)* Columns and Sections show an icon
      plus the choice ("▥ Status"). The name stays in the tooltip and in
      the accessible name ("Columns: Status", as before). The chips may
      also be cut short with an ellipsis, each down to 140px (a narrower
@@ -139,7 +144,8 @@ panes look as before.
        open;
      - Reset;
      - then the fields to add a filter, as before.
-  4. **More.** The controls at the right end (Columns, Sections, layout,
+  4. **More.** *(Changed in review round 1: all four go into More at
+     once.)* The controls at the right end (Columns, Sections, layout,
      eye) go into a More (…) button at the end of the row, one at a
      time from the right. A step that saves no room is skipped: the eye
      alone in More is no narrower than the eye in the row, so in
@@ -147,7 +153,8 @@ panes look as before.
      panel with those controls in their usual order. Each has its name
      on the left and works as in the row; its menu opens from the
      panel.
-- **Where the steps apply,** in a 1280px window with this repo's tasks:
+- **Where the steps apply** *(outdated, see review round 1)*, in a
+  1280px window with this repo's tasks:
   - **One pane (1264px row):** step 1, with or without two long filters.
   - **Half width (624px row):** step 2 with no filters; step 3 with two
     filters (Status: 3 values, Type: 2).
@@ -249,3 +256,62 @@ panes look as before.
 - If a chip popover is open and a window resize collapses the chips,
   the popover closes and the focus falls back to the page body, not to
   the Filter button. Rare; worth a small fix if it ever matters.
+
+### Review round 1: icons always, More all or nothing
+
+- **User's words:** "I think columns and sections could use the icons
+  even in the widest variant; in the narrow versions put all or nothing
+  into the '...' more icon on the right."
+- **Icons always:** the Columns and Sections dropdowns show their icon
+  (the hanging bars, the two stacked blocks) in every form, in the row
+  and in the More panel.
+- **More is all or nothing:** Columns, Sections, the layout switcher and
+  the eye are either all in the row or all in the More panel, never
+  split. The one-at-a-time step is gone, so there are now four steps:
+  1. icon + "Columns: Status", icon + "Sections: Day", chips whole;
+  2. icon + "Status", icon + "Day" (names in the tooltip and the
+     accessible name), chips cut down to 140px each;
+  3. the chips and Reset in the Filter button ("Filter · 2");
+  4. the Filter button (with the chips in it) and More, which holds all
+     four right-hand controls in their order.
+- **Where the steps apply** now, with this repo's tasks. Widths are the
+  row's (the pane is 16px wider), measured while dragging a divider:
+  - **No filters:** step 1 from a 457px row, step 2 from 343px to
+    456px, step 4 up to 342px. Step 3 changes nothing without filters,
+    so it's skipped. So a 1280px window's half pane (624px row) shows
+    step 1, and a pane at the 288px minimum (272px row) shows Filter
+    and More.
+  - **Two filters** (Status: 3 values, Type: 2): step 1 needs more than
+    a 963px row (a single pane in a 1280px window has it). Step 2
+    applies from 690px to 963px, step 3 from 361px to 689px (the half
+    pane), and step 4 up to 360px.
+- **Fit module:** a step now says whether the right end is in More
+  (yes or no) instead of how many controls are. Its tests are updated:
+  14 cases, including one that the right end goes into More all at
+  once.
+- **AGENTS.md:** the steps passage, the selectors' description (the
+  icon in every form) and the icon list.
+- **Checked again:**
+  - `yarn lint` and `yarn test --force` pass.
+  - Headless Chrome, port 3200: the row is 22px and nothing sticks out
+    at wide, half and minimum widths, in light and dark, with and
+    without filters.
+  - A divider drag through the whole range (about 680 frames, with and
+    without filters) has no frame with a control overflowing,
+    overlapping another or wrapping.
+  - By keyboard, More opens with the focus on Columns. The down arrow
+    opens the Columns menu inside it, and Escape closes only that menu.
+    Typing "t" picks Type and keeps More open. Escape closes More, with
+    the focus back on its button.
+  - The collapsed Filter panel's add, edit, remove and Reset work as
+    before.
+
+#### Decisions
+
+- **How "icons always" reads** (the orchestrator's reading, open to the
+  user's correction):
+  - The widest form is the icon plus "Columns: Status" (the name text
+    stays).
+  - The compact form is the icon plus "Status".
+  - In the More panel the selectors are compact, since each row of the
+    panel has the name on its left.

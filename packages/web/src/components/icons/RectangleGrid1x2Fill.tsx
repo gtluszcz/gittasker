@@ -1,6 +1,6 @@
 // Like SF Symbols' `rectangle.grid.1x2.fill` (drawn here, not copied):
 // two filled rounded rectangles, one above the other, like a column's
-// sections. The Sections selector's mark when it's compact.
+// sections. The Sections selector's icon.
 export function RectangleGrid1x2Fill({
   className = 'size-4',
 }: {

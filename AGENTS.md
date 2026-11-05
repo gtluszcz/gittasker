@@ -526,8 +526,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   at once, the menu staying open while toggling (above, Card subtitle).
   Columns and Sections are dropdowns (`DropdownMenu`, below; the user's
   decision, so they stay the same size however many fields there are):
-  a button with the selector's name and its choice ("Columns: Status"
-  and a chevron) opening a menu of the fields, plus None in Sections,
+  a button with the selector's icon (`ChartBarFill` for Columns,
+  `RectangleGrid1x2Fill` for Sections, in every form; the user's
+  decision), its name and its choice ("Columns: Status" and a chevron)
+  opening a menu of the fields, plus None in Sections,
   the current one checked; in Sections the columns' field is disabled
   (tooltip "Used by the columns"). **One line at every width** (task
   wsTwMqQIqEphTDYAWgld6, the user's request): the row never wraps; as the
@@ -535,23 +537,22 @@ filesystem ──▶ server ──(websocket)──▶ web
   step fits is pure and tested (`web/src/boardToolbarFit.ts`,
   `fitToolbar`: the roomiest step whose controls, measured in every
   form, fit the row's width). The steps, roomiest first: (1) as above;
-  (2) Columns and Sections show an icon (`ChartBarFill`,
-  `RectangleGrid1x2Fill`) instead of their name ("▥ Status"; the name
-  stays in the tooltip and the accessible name, "Columns: Status"), and
-  the filter chips may be cut short with an ellipsis, each down to
-  `CHIP_MIN_WIDTH` (140px); (3) the chips and Reset go into the Filter
-  button, which shows the count ("Filter · 2", named "Filter, 2 set")
-  and opens a panel listing the filters as chips (a click edits one in
-  the same panel, with a back button; the X removes it) with Reset,
-  then the fields to add one; (4) the controls at the right end
-  (`RIGHT_CONTROLS`: Columns, Sections, layout, eye) go into a More (…)
-  button at the row's end, one by one from the right (a step that would
-  save no room is skipped). More opens a panel (a `Popover`, dialog
-  "More board controls") with those controls, in their order, each
-  named on its left and working as in the row (their menus open from
-  the panel). With the window 1280px wide, a single pane shows step 1,
-  a half-width pane step 2 or 3 (with filters), and a pane at the
-  288px minimum Filter, Columns and More. `BoardToolbar` measures every
+  (2) Columns and Sections drop their name, keeping the icon ("▥
+  Status"; the name stays in the tooltip and the accessible name,
+  "Columns: Status"), and the filter chips may be cut short with an
+  ellipsis, each down to `CHIP_MIN_WIDTH` (140px); (3) the chips and
+  Reset go into the Filter button, which shows the count ("Filter · 2",
+  named "Filter, 2 set") and opens a panel listing the filters as chips
+  (a click edits one in the same panel, with a back button; the X
+  removes it) with Reset, then the fields to add one; (4) the controls
+  at the right end (`RIGHT_CONTROLS`: Columns, Sections, layout, eye)
+  all go into a More (…) button at the row's end. They're all in the
+  row or all in More, never split (the user's decision, review round 1).
+  More opens a panel (a `Popover`, dialog "More board controls") with
+  them, in their order, each named on its left and working as in the
+  row (their menus open from the panel). With this repo's tasks, step 4
+  applies below a row of about 342px with no filters (so a pane at the
+  288px minimum shows Filter and More), and step 1 from about 457px. `BoardToolbar` measures every
   control in each form in a hidden, inert copy of the row (`Measures`)
   and reads the widths with a `ResizeObserver` (on the row and each
   measured control, set up again when the filters or the grouping
@@ -561,7 +562,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   rather than pointing at a control that moved. **A new control in the
   row must say how it compacts:** a form of its own (a step in
   `TOOLBAR_STEPS`, measured in `Measures`), or an entry in
-  `RIGHT_CONTROLS` (then it goes into More), never wrapping. The layout switcher stays a
+  `RIGHT_CONTROLS` (then it goes into More with the others), never
+  wrapping. The layout switcher stays a
   `SegmentedControl` (`web/src/components/SegmentedControl.tsx`, shared
   with the theme picker; text or icon segments, and a segment can be
   `disabled`, dimmed with a tooltip). **Dropdowns:** every dropdown
@@ -658,7 +660,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   menus), `Eye` (the card subtitle button), `Ellipsis` (the board
   toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
   upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
-  compact Columns and Sections selectors);
+  Columns and Sections selectors);
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
   badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web

@@ -4,9 +4,7 @@ import {
   CONTROL_GAP,
   fitToolbar,
   GROUP_GAP,
-  RIGHT_CONTROLS,
-  sameStep,
-  splitRightControls,
+  ROOMIEST_STEP,
   stepWidth,
   TOOLBAR_STEPS,
 } from '@monorepo/web/src/boardToolbarFit'
@@ -23,8 +21,8 @@ const noFilters: ToolbarWidths = {
   filterCollapsed: 60,
   chips: [],
   reset: 40,
-  columns: { full: 120, compact: 80 },
-  sections: { full: 100, compact: 60 },
+  columns: { full: 140, compact: 80 },
+  sections: { full: 120, compact: 60 },
   layout: 50,
   subtitle: 30,
   more: 24,
@@ -51,17 +49,18 @@ function stepsOver(widths: ToolbarWidths, from: number, to: number): number[] {
   return indexes
 }
 
+// The right end's controls in the row, compact, with their gaps
+const compactRight = 80 + 60 + 50 + 30 + 3 * CONTROL_GAP
+
 describe('TOOLBAR_STEPS', () => {
-  it('goes from the roomiest step to every control in More', () => {
+  it('goes from the roomiest step to every right-end control in More', () => {
     expect(TOOLBAR_STEPS).toEqual([
-      { selectors: 'full', chips: 'whole', overflow: 0 },
-      { selectors: 'compact', chips: 'cut', overflow: 0 },
-      { selectors: 'compact', chips: 'collapsed', overflow: 0 },
-      { selectors: 'compact', chips: 'collapsed', overflow: 1 },
-      { selectors: 'compact', chips: 'collapsed', overflow: 2 },
-      { selectors: 'compact', chips: 'collapsed', overflow: 3 },
-      { selectors: 'compact', chips: 'collapsed', overflow: 4 },
+      { selectors: 'full', chips: 'whole', more: false },
+      { selectors: 'compact', chips: 'cut', more: false },
+      { selectors: 'compact', chips: 'collapsed', more: false },
+      { selectors: 'compact', chips: 'collapsed', more: true },
     ])
+    expect(TOOLBAR_STEPS[0]).toBe(ROOMIEST_STEP)
   })
 
   it('never needs more room than the step before', () => {
@@ -75,80 +74,38 @@ describe('TOOLBAR_STEPS', () => {
   })
 })
 
-describe('splitRightControls', () => {
-  it('moves controls into More from the end, keeping their order', () => {
-    expect(splitRightControls(0)).toEqual({
-      shown: RIGHT_CONTROLS,
-      more: [],
-    })
-    expect(splitRightControls(1)).toEqual({
-      shown: ['columns', 'sections', 'layout'],
-      more: ['subtitle'],
-    })
-    expect(splitRightControls(3)).toEqual({
-      shown: ['columns'],
-      more: ['sections', 'layout', 'subtitle'],
-    })
-    expect(splitRightControls(4)).toEqual({ shown: [], more: RIGHT_CONTROLS })
-  })
-})
-
 describe('stepWidth', () => {
   it('adds the controls, a gap between each two and the groups’ gap', () => {
-    // Filter | Columns: Status, Sections: Day, layout, eye
+    // Filter | ▥ Columns: Status, ▤ Sections: Day, layout, eye
     expect(stepWidth(step(0), noFilters)).toBe(
-      60 + GROUP_GAP + 120 + 100 + 50 + 30 + 3 * CONTROL_GAP
+      60 + GROUP_GAP + 140 + 120 + 50 + 30 + 3 * CONTROL_GAP
     )
     // Filter, two chips, Reset | the same
     expect(stepWidth(step(0), twoFilters)).toBe(
-      60 + 150 + 200 + 40 + 3 * CONTROL_GAP + GROUP_GAP + 300 + 3 * CONTROL_GAP
+      60 + 150 + 200 + 40 + 3 * CONTROL_GAP + GROUP_GAP + 340 + 3 * CONTROL_GAP
     )
   })
 
   it('counts the compact selectors and the chips cut short', () => {
     expect(stepWidth(step(1), twoFilters)).toBe(
-      60 +
-        2 * CHIP_MIN_WIDTH +
-        40 +
-        3 * CONTROL_GAP +
-        GROUP_GAP +
-        80 +
-        60 +
-        50 +
-        30 +
-        3 * CONTROL_GAP
+      60 + 2 * CHIP_MIN_WIDTH + 40 + 3 * CONTROL_GAP + GROUP_GAP + compactRight
     )
   })
 
   it('never widens a chip narrower than the cut', () => {
     const narrowChip = { ...twoFilters, chips: [50] }
     expect(stepWidth(step(1), narrowChip)).toBe(
-      60 +
-        50 +
-        40 +
-        2 * CONTROL_GAP +
-        GROUP_GAP +
-        80 +
-        60 +
-        50 +
-        30 +
-        3 * CONTROL_GAP
+      60 + 50 + 40 + 2 * CONTROL_GAP + GROUP_GAP + compactRight
     )
   })
 
   it('counts the Filter button with its count once the chips collapse', () => {
-    expect(stepWidth(step(2), twoFilters)).toBe(
-      80 + GROUP_GAP + 80 + 60 + 50 + 30 + 3 * CONTROL_GAP
-    )
+    expect(stepWidth(step(2), twoFilters)).toBe(80 + GROUP_GAP + compactRight)
   })
 
-  it('counts the More button in place of the controls it holds', () => {
-    // The eye in More
-    expect(stepWidth(step(3), noFilters)).toBe(
-      60 + GROUP_GAP + 80 + 60 + 50 + 24 + 3 * CONTROL_GAP
-    )
-    // All of them
-    expect(stepWidth(step(6), noFilters)).toBe(60 + GROUP_GAP + 24)
+  it('counts only the More button once the right end goes into it', () => {
+    expect(stepWidth(step(3), noFilters)).toBe(60 + GROUP_GAP + 24)
+    expect(stepWidth(step(3), twoFilters)).toBe(80 + GROUP_GAP + 24)
   })
 })
 
@@ -173,36 +130,28 @@ describe('fitToolbar', () => {
     expect(fitToolbar({ ...twoFilters, available: cut - 1 })).toBe(step(2))
   })
 
-  it('skips collapsing when there are no chips', () => {
-    // With no filters, steps 1 and 2 need the same room, so 1 is taken
-    const indexes = stepsOver(noFilters, 0, 600)
-    expect(indexes).not.toContain(2)
+  it('moves the right end into More all at once, never split', () => {
+    const collapsed = stepWidth(step(2), twoFilters)
+    expect(fitToolbar({ ...twoFilters, available: collapsed })).toBe(step(2))
+    expect(fitToolbar({ ...twoFilters, available: collapsed - 1 })).toBe(
+      step(3)
+    )
   })
 
-  it('moves the controls into More one by one as the row narrows', () => {
+  it('skips collapsing when there are no chips', () => {
+    // With no filters, steps 1 and 2 need the same room, so 1 is taken
+    expect(stepsOver(noFilters, 0, 600)).not.toContain(2)
+  })
+
+  it('goes through every step as the row narrows, never back', () => {
     const indexes = stepsOver(twoFilters, 0, 1000)
-    // Wider rows never take a more compact step
     for (let i = 1; i < indexes.length; i++) {
       expect(indexes[i]).toBeLessThanOrEqual(indexes[i - 1] ?? 0)
     }
-    expect(new Set(indexes)).toEqual(new Set([0, 1, 2, 3, 4, 5, 6]))
-  })
-
-  it('skips a step that saves no room', () => {
-    // The eye alone in More is no narrower than the eye in the row
-    const sameAsMore = { ...noFilters, more: noFilters.subtitle }
-    expect(stepsOver(sameAsMore, 0, 600)).not.toContain(3)
+    expect(new Set(indexes)).toEqual(new Set([0, 1, 2, 3]))
   })
 
   it('takes the last step when nothing fits', () => {
-    expect(fitToolbar({ ...twoFilters, available: 10 })).toBe(step(6))
-  })
-})
-
-describe('sameStep', () => {
-  it('compares steps by their parts', () => {
-    expect(sameStep(step(2), { ...step(2) })).toBe(true)
-    expect(sameStep(step(2), step(3))).toBe(false)
-    expect(sameStep(step(0), step(1))).toBe(false)
+    expect(fitToolbar({ ...twoFilters, available: 10 })).toBe(step(3))
   })
 })

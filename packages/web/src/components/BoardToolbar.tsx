@@ -14,7 +14,7 @@ import {
 import {
   CHIP_MIN_WIDTH,
   fitToolbar,
-  splitRightControls,
+  RIGHT_CONTROLS,
   ROOMIEST_STEP,
 } from '@monorepo/web/src/boardToolbarFit'
 import type {
@@ -56,12 +56,12 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 // the right, the grouping selectors (dropdowns), the layout switcher and
 // the cards' subtitle picker (the eye). Always one line: as the pane
 // narrows, the row takes more compact steps (`boardToolbarFit.ts`, which
-// picks one from the controls' measured widths): the selectors swap their
-// names for icons, the filter chips are cut short, then go into the
-// Filter button, then the controls at the right end go into the More (…)
-// menu, from the right. Add new board controls here, and say how they
-// compact: a step of their own in `boardToolbarFit.ts`, or one of its
-// `RIGHT_CONTROLS`, which go into More.
+// picks one from the controls' measured widths): the selectors drop their
+// names (keeping their icons) and the filter chips are cut short, then
+// the chips go into the Filter button, then the controls at the right end
+// all go into the More (…) menu. Add new board controls here, and say how
+// they compact: a step of their own in `boardToolbarFit.ts`, or one of its
+// `RIGHT_CONTROLS`, which go into More with the others.
 export function BoardToolbar({
   tasks,
   filters,
@@ -78,7 +78,6 @@ export function BoardToolbar({
   const widths = useToolbarWidths(row, measures, [filters, grouping])
   const step: ToolbarStep =
     widths === undefined ? ROOMIEST_STEP : fitToolbar(widths)
-  const { shown, more } = splitRightControls(step.overflow)
   const compact = step.selectors === 'compact'
 
   return (
@@ -96,10 +95,17 @@ export function BoardToolbar({
         )}
       />
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {shown.map((control) => (
-          <RightControlView key={control} control={control} compact={compact} />
-        ))}
-        {more.length > 0 && <MoreControls controls={more} />}
+        {step.more ? (
+          <MoreControls controls={RIGHT_CONTROLS} />
+        ) : (
+          RIGHT_CONTROLS.map((control) => (
+            <RightControlView
+              key={control}
+              control={control}
+              compact={compact}
+            />
+          ))
+        )}
       </div>
       <Measures ref={measures} filters={filters} />
     </div>
@@ -296,9 +302,9 @@ const RIGHT_CONTROL_NAMES: Readonly<Record<RightControl, string>> = {
   subtitle: 'Card subtitle',
 }
 
-// The More (…) button at the right end of the row, when some controls
-// don't fit: a panel with those controls, each named, working as in the
-// row (their menus open from the panel; Escape closes one level at a
+// The More (…) button at the right end of the row, when the controls
+// there don't fit: a panel with all of them, each named, working as in
+// the row (their menus open from the panel; Escape closes one level at a
 // time). It takes the focus on its first control when it opens.
 function MoreControls({ controls }: { controls: readonly RightControl[] }) {
   const [open, setOpen] = useState(false)
@@ -431,9 +437,10 @@ function SectionsSelector({ compact }: { compact: boolean }) {
   )
 }
 
-// A selector's button: its name, as quiet text, the current choice and a
-// chevron ("Columns: Status", then the chevron). `compact`, the name is
-// an icon instead (the button's tooltip and accessible name keep it).
+// A selector's button: its icon, its name as quiet text, the current
+// choice and a chevron ("▥ Columns: Status", then the chevron).
+// `compact`, without the name (the button's tooltip and accessible name
+// keep it).
 function SelectorText({
   selector,
   value,
@@ -446,9 +453,8 @@ function SelectorText({
   const Icon = selector === 'columns' ? ChartBarFill : RectangleGrid1x2Fill
   return (
     <>
-      {compact ? (
-        <Icon className={`${CONTROL_ICON} text-label-secondary`} />
-      ) : (
+      <Icon className={`${CONTROL_ICON} text-label-secondary`} />
+      {!compact && (
         <span className="text-label-secondary">
           {selector === 'columns' ? 'Columns' : 'Sections'}:
         </span>

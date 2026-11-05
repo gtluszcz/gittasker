@@ -3,8 +3,9 @@
 // compact, and which one a width allows. Pure: the toolbar measures the
 // controls (each in every form it can take) and the row, and this picks.
 
-// The controls at the right end of the row, in their order. Those that
-// don't fit go into the More (…) menu from the right: the last one first.
+// The controls at the right end of the row, in their order. They're all in
+// the row or all in the More (…) menu, never split between the two (the
+// user's decision).
 export const RIGHT_CONTROLS = [
   'columns',
   'sections',
@@ -24,18 +25,19 @@ export const GROUP_GAP = 12
 export const CHIP_MIN_WIDTH = 140
 
 // One step of the row:
-// - `selectors`: `full` shows Columns and Sections with their names
-//   ("Columns: Status"), `compact` with an icon instead ("▥ Status");
+// - `selectors`: Columns and Sections always show their icon; `full` also
+//   shows their name ("▥ Columns: Status"), `compact` only the choice
+//   ("▥ Status");
 // - `chips`: the filters' chips (and Reset) after the Filter button,
 //   `whole`, or `cut` short with an ellipsis where they don't fit (down
 //   to `CHIP_MIN_WIDTH`), or `collapsed` into the Filter button, which
 //   then shows how many filters there are;
-// - `overflow`: how many of `RIGHT_CONTROLS`, from the end, are in the
-//   More menu (0: no More button).
+// - `more`: whether `RIGHT_CONTROLS` are all in the More menu (the row
+//   then shows only the More button on its right) or all in the row.
 export type ToolbarStep = {
   selectors: 'full' | 'compact'
   chips: 'whole' | 'cut' | 'collapsed'
-  overflow: number
+  more: boolean
 }
 
 // The controls' widths, in pixels, as drawn (each form measured on its
@@ -63,45 +65,26 @@ export type ToolbarWidths = {
 export const ROOMIEST_STEP: ToolbarStep = {
   selectors: 'full',
   chips: 'whole',
-  overflow: 0,
+  more: false,
 }
 
-// The most compact step: every control it can in More
+// The most compact step: the Filter button with the chips in it, and More
 const NARROWEST_STEP: ToolbarStep = {
   selectors: 'compact',
   chips: 'collapsed',
-  overflow: RIGHT_CONTROLS.length,
+  more: true,
 }
 
-// The steps, roomiest first: the selectors lose their names, then the
-// chips may be cut short, then they go into the Filter button, then the
-// controls at the right end go into More, one by one from the end. The
-// last step always applies when nothing fits.
+// The steps, roomiest first: the selectors lose their names and the chips
+// may be cut short, then the chips go into the Filter button, then the
+// controls at the right end all go into More. The last step always
+// applies when nothing fits.
 export const TOOLBAR_STEPS: readonly ToolbarStep[] = [
   ROOMIEST_STEP,
-  { selectors: 'compact', chips: 'cut', overflow: 0 },
-  ...RIGHT_CONTROLS.map(
-    (_, index): ToolbarStep => ({
-      selectors: 'compact',
-      chips: 'collapsed',
-      overflow: index,
-    })
-  ),
+  { selectors: 'compact', chips: 'cut', more: false },
+  { selectors: 'compact', chips: 'collapsed', more: false },
   NARROWEST_STEP,
 ]
-
-// The controls of `RIGHT_CONTROLS` shown in the row at a step, and those
-// in the More menu, each in their order
-export function splitRightControls(overflow: number): {
-  shown: readonly RightControl[]
-  more: readonly RightControl[]
-} {
-  const cut = Math.max(0, RIGHT_CONTROLS.length - overflow)
-  return {
-    shown: RIGHT_CONTROLS.slice(0, cut),
-    more: RIGHT_CONTROLS.slice(cut),
-  }
-}
 
 // A row of controls' width: theirs plus a gap between each two
 function rowOf(widths: readonly number[]): number {
@@ -126,22 +109,14 @@ export function stepWidth(step: ToolbarStep, widths: ToolbarWidths): number {
             ),
             widths.reset,
           ]
-  const { shown, more } = splitRightControls(step.overflow)
-  const controlWidth = (control: RightControl): number => {
-    switch (control) {
-      case 'columns':
-      case 'sections':
-        return widths[control][step.selectors]
-      case 'layout':
-        return widths.layout
-      case 'subtitle':
-        return widths.subtitle
-    }
-  }
-  const right = [
-    ...shown.map(controlWidth),
-    ...(more.length > 0 ? [widths.more] : []),
-  ]
+  const right = step.more
+    ? [widths.more]
+    : [
+        widths.columns[step.selectors],
+        widths.sections[step.selectors],
+        widths.layout,
+        widths.subtitle,
+      ]
   return rowOf(filters) + GROUP_GAP + rowOf(right)
 }
 
@@ -155,13 +130,4 @@ export function fitToolbar(widths: ToolbarWidths): ToolbarStep {
     (step) => stepWidth(step, widths) <= widths.available + TOLERANCE
   )
   return fitting ?? NARROWEST_STEP
-}
-
-// Whether two steps are the same (so the row needn't change)
-export function sameStep(a: ToolbarStep, b: ToolbarStep): boolean {
-  return (
-    a.selectors === b.selectors &&
-    a.chips === b.chips &&
-    a.overflow === b.overflow
-  )
 }
