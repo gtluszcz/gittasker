@@ -9,6 +9,8 @@ import { GraphToolbar } from '@monorepo/web/src/components/GraphToolbar'
 import { taskCard } from '@monorepo/web/src/components/TaskCard'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import type { ZoomAction } from '@monorepo/web/src/components/ZoomControl'
+import { goBack, goForward, pushRoot } from '@monorepo/web/src/graphHistory'
+import type { GraphHistoryEntry } from '@monorepo/web/src/graphHistory'
 import { graphRules } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
 import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
@@ -31,7 +33,8 @@ const ZOOM_SAVE_DELAY = 200
 // `layoutGraph`). Nodes are the
 // board's task cards, showing what the eye button chose; a click opens
 // the task dialog, Shift+click (or Shift+Enter) makes the task the root
-// (`rootGesture.ts`). The canvas zooms (`graphZoom.ts`), from a pinch,
+// (`rootGesture.ts`). Back and Forward go through the pane's earlier
+// roots, like a browser's (`graphHistory.ts`). The canvas zooms (`graphZoom.ts`), from a pinch,
 // Ctrl/Cmd + wheel or the controls row's zoom controls. Live: the graph
 // follows edits to the task files. Every setting is the pane's own
 // (`GraphPaneState`); the board's filters don't apply here.
@@ -82,26 +85,68 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
       clearTimeout(timer)
     }
   }, [zoom, state.zoom, setState])
+  const canvas = useRef<HTMLDivElement>(null)
+  const canvasControls = useRef<GraphCanvasControls>(null)
+  // Whether the next canvas gives its root's card the focus: when the
+  // focus was in the graph as the root changed (Shift+Enter on a card),
+  // since that canvas, and so the focused card, is replaced. Not for a
+  // root picked in the combobox or with Back and Forward, which keep the
+  // focus.
+  const [focusRoot, setFocusRoot] = useState(false)
+  // A new root (picked, from a card, or cleared) keeps the zoom and starts
+  // with it in view: near the top, or centred when there are rows above
+  // it, which the canvas works out once the graph is laid out
+  // (`startView`). The root it leaves goes into the history, with its pan
+  // as it is now (`pushRoot`; the same root again adds nothing).
   const setRoot = useCallback(
     (root: string | undefined) => {
-      // A new root keeps the zoom and starts with it in view: near the
-      // top, or centred when there are rows above it, which the canvas
-      // works out once the graph is laid out (`startView`)
+      const pan = canvasControls.current?.pan()
       setState((current) => ({
         ...current,
         root,
         pan: undefined,
         zoom,
+        history:
+          pushRoot(
+            current.history,
+            { root: current.root, pan: pan ?? current.pan },
+            root
+          ) ?? current.history,
       }))
     },
     [setState, zoom]
   )
-  const canvas = useRef<HTMLDivElement>(null)
-  // Whether the next canvas gives its root's card the focus: when the
-  // focus was in the graph as the root changed (Shift+Enter on a card),
-  // since that canvas, and so the focused card, is replaced. Not for a
-  // root picked in the combobox, which keeps the focus.
-  const [focusRoot, setFocusRoot] = useState(false)
+  // Back or Forward: the root that way, with the view where it was when
+  // that root was left, without a new entry; the zoom and the Links
+  // settings stay as they are
+  const go = useCallback(
+    (step: typeof goBack) => {
+      const pan = canvasControls.current?.pan()
+      setFocusRoot(false)
+      setState((current) => {
+        const moved = step(current.history, {
+          root: current.root,
+          pan: pan ?? current.pan,
+        })
+        if (moved === undefined) return current
+        return {
+          ...current,
+          root: moved.entry.root,
+          pan: moved.entry.pan,
+          zoom,
+          history: moved.history,
+        }
+      })
+    },
+    [setState, zoom]
+  )
+  // Where Back and Forward go, for their names: a task's title, its id
+  // when it's gone or can't be read, or no root
+  const describeRoot = (entry: GraphHistoryEntry | undefined) => {
+    if (entry === undefined) return undefined
+    if (entry.root === undefined) return 'no root'
+    return tasksById.get(entry.root)?.content.title ?? entry.root
+  }
   const pickRoot = useCallback(
     (root: string | undefined) => {
       setFocusRoot(false)
@@ -153,7 +198,6 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   }, [])
   // The canvas's zoom: around the view's middle, keeping the pan in step.
   // With no graph, the zoom is just set, for the next one.
-  const canvasControls = useRef<GraphCanvasControls>(null)
   const onZoom = (action: ZoomAction) => {
     if (action === 'fit') {
       canvasControls.current?.fit()
@@ -173,6 +217,14 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     <CardSubtitleContext value={cardSubtitleState}>
       <PaneToolbar>
         <GraphToolbar
+          back={describeRoot(state.history.back.at(-1))}
+          forward={describeRoot(state.history.forward[0])}
+          onBack={() => {
+            go(goBack)
+          }}
+          onForward={() => {
+            go(goForward)
+          }}
           tasks={tasks}
           root={root === undefined ? undefined : tasksById.get(root)}
           onPickRoot={pickRoot}

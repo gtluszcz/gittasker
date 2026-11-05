@@ -52,6 +52,10 @@ export type GraphCanvasControls = {
   // Zooms to fit the whole graph in the pane (never above 100%), showing
   // all of it
   fit: () => void
+  // The pan as it is now, even before it's saved in the pane's state (a
+  // root left within moments of a scroll), for the history of roots;
+  // `undefined` before a new root's start view is worked out
+  pan: () => GraphPan | undefined
 }
 
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
@@ -548,6 +552,7 @@ function useView({
         zoomAt(next, undefined)
       },
       fit,
+      pan: () => (starting.current ? undefined : current.current),
     }
   })
 

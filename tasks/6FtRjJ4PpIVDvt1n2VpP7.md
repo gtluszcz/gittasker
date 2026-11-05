@@ -2,8 +2,8 @@
 title: Make a Graph card the root with Shift+click
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T18:39:50.027Z
+status: finished
+updatedAt: 2026-11-05T18:43:30.523Z
 createdAt: 2026-11-05T18:25:49.694Z
 summary: >-
   Shift+click anywhere on a Graph task card (its id button included), or
@@ -11,7 +11,11 @@ summary: >-
   through the combobox's own path (same Links and zoom, the new root's
   start view), without opening the dialog or selecting text; the root's
   own card and placeholders do nothing, Shift with another modifier
-  isn't the gesture, and the board's cards are unchanged.
+  isn't the gesture, and the board's cards are unchanged. Review round 1
+  added a browser-like history of roots per Graph pane (in memory,
+  copied by a split, at most 50 entries, clearing the root counts), with
+  Back and Forward chevrons at the left end of the controls row that
+  restore each root's view as it was left.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, Qp1uxuDd7eIfVjAQmbcHJ]
@@ -98,7 +102,9 @@ into the root combobox.
 
 Shift+click (and Shift+Enter) on a Graph task card makes it the pane's
 root, exactly as a pick in the root combobox. A plain click still opens
-the dialog, and the board's cards behave as before.
+the dialog, and the board's cards behave as before. Review round 1
+added Back and Forward buttons through each Graph pane's history of
+roots, like a browser's (below).
 
 ### What was done
 
@@ -163,3 +169,101 @@ the dialog, and the board's cards behave as before.
   before.
 - Shift+Space isn't handled specially. The browser makes a click on key
   release, and if that click carries Shift, it's the gesture.
+
+### Review round 1
+
+The user asked: "can we have a history of root nodes in memory? and
+then have undo and redo buttons like in a browser to go back and
+forth?" This moved the history of roots into scope. Behaviour (the
+orchestrator's defaults, all followed):
+
+- **History:** each Graph pane keeps a history of its roots, like a
+  browser tab's. It's in memory only, part of the pane's state: copied
+  by a split (both panes can go back), never stored, and empty for a
+  new pane.
+- **What adds an entry:** every root change: a combobox pick, a
+  Shift+click / Shift+Enter, and clearing the root (an entry with no
+  root, so Back brings the root back). Picking the current root again
+  adds nothing. After going back, a new root drops the forward entries.
+  At most 50 entries are kept, the current one included; the oldest are
+  dropped.
+- **Back and Forward** sit at the left end of the controls row, before
+  the combobox. They are icon-only chevrons (the existing `Chevron`
+  icon, so no new icon), 22px, styled like the zoom buttons. Each is
+  disabled when there's nothing that way. The tooltip and accessible
+  name say where it goes: "Back to <title>", "Back to no root", or the
+  id for a task that's gone or unreadable.
+- **Going back or forward** sets the root without adding an entry. The
+  Links settings and zoom stay. The view comes back where it was when
+  that root was left (its pan). A gone or unreadable root shows the
+  usual empty state.
+- **One line:** the two buttons fit at every width, so they're in every
+  step of the row. The combobox still shrinks first; past the last step
+  it keeps shrinking, as before.
+
+What was done:
+
+- The history logic is pure, with tests: pushing a root, going back and
+  forward, dropping the forward entries, the cap, and no entry for the
+  same root.
+- The pane's state holds the history. The canvas reports its live pan
+  for the history, so a root left within moments of a scroll keeps that
+  scroll (the pane state saves the pan only 200ms after the last
+  scroll).
+- The toolbar fit counts the two buttons in every step, and its tests
+  were updated.
+- AGENTS.md has a History paragraph, and the controls row description
+  was updated.
+
+Tested in headless Chrome against this repo's tasks:
+
+- Back and Forward step through the roots, with names and disabled
+  states as above.
+- The panned view of a root left before its pan was saved came back
+  exactly (the same scroll position).
+- Clearing the root is an entry, and Back brings the root back.
+- Re-picking the current root adds nothing.
+- A new pick after going back drops Forward.
+- A split pane's Back works.
+- In two 300px panes side by side, the row stays on one line: the
+  buttons take 46px and the combobox 82px.
+- Pressing Forward from the keyboard on its last entry moves the focus
+  to Back.
+
+Screenshots:
+
+- Back enabled, Forward disabled: `s2-01-back-only-light.png`,
+  `s2-02-back-only-dark.png` (the controls row), and
+  `s2-03-back-only-full-dark.png`.
+- Both enabled after going back: `s2-06-both-light.png`,
+  `s2-04-both-dark.png` (the row), `s2-07-both-full-light.png` and
+  `s2-05-both-full-dark.png`.
+- Narrow panes (two side by side, about 300px each):
+  `s2-08-narrow-light.png`, `s2-09-narrow-dark.png`.
+
+Decisions:
+
+- **No compact form for the buttons.** They fit at the 288px pane
+  minimum, so they never leave the row. The cost is the combobox: at
+  288px it's about 70px wide (it was about 120px), showing the
+  magnifying glass, a few letters and the X. Its list keeps its own
+  width (24rem), so picking still works.
+- **Live pan for history entries.** The pan of the root being left is
+  read from the canvas, not from the pane's saved state, which lags
+  200ms behind a scroll.
+- **Focus.** A Back or Forward button disabled by its own click would
+  drop the focus to the page. Instead the focus goes to the other
+  button, or to the combobox if both are disabled. Back, Forward and
+  combobox picks never move the focus into the graph; only Shift+Enter
+  does, as before.
+- **Same root again.** Re-picking the current root in the combobox
+  still resets its view to the start, as before this round. It just
+  adds no history entry.
+- **Cap.** The 50 entries include the current one: the back list holds
+  at most 49.
+
+Follow-ups (out of scope, not created as tasks):
+
+- Keyboard shortcuts for Back and Forward (e.g. Cmd+[ and Cmd+]).
+- The mouse's back and forward buttons on the Graph.
+- Trackpad swipes for back and forward.

@@ -13,6 +13,7 @@ import type { GraphToolbarWidths } from '@monorepo/web/src/graphToolbarFit'
 
 const widths: GraphToolbarWidths = {
   available: 0,
+  history: 46,
   links: { full: 60, icon: 30 },
   zoom: { full: 90, folded: 50 },
   subtitle: 30,
@@ -21,16 +22,30 @@ const widths: GraphToolbarWidths = {
 const at = (available: number) => fitGraphToolbar({ ...widths, available })
 
 describe('fitGraphToolbar', () => {
-  it('needs the combobox at its minimum, then the controls with their gaps', () => {
+  it('needs Back and Forward, the combobox at its minimum, then the controls with their gaps', () => {
+    const start = 46 + GROUP_GAP + ROOT_MIN_WIDTH + GROUP_GAP
     expect(graphStepWidth(ROOMIEST_GRAPH_STEP, widths)).toBe(
-      ROOT_MIN_WIDTH + GROUP_GAP + 60 + CONTROL_GAP + 90 + CONTROL_GAP + 30
+      start + 60 + CONTROL_GAP + 90 + CONTROL_GAP + 30
     )
     expect(graphStepWidth({ links: 'icon', zoom: 'full' }, widths)).toBe(
-      ROOT_MIN_WIDTH + GROUP_GAP + 30 + CONTROL_GAP + 90 + CONTROL_GAP + 30
+      start + 30 + CONTROL_GAP + 90 + CONTROL_GAP + 30
     )
     expect(graphStepWidth({ links: 'icon', zoom: 'folded' }, widths)).toBe(
-      ROOT_MIN_WIDTH + GROUP_GAP + 30 + CONTROL_GAP + 50 + CONTROL_GAP + 30
+      start + 30 + CONTROL_GAP + 50 + CONTROL_GAP + 30
     )
+  })
+
+  it('keeps Back and Forward in every step', () => {
+    // Wider buttons need more room for the same step
+    const wider = { ...widths, history: 146 }
+    const full = graphStepWidth(ROOMIEST_GRAPH_STEP, widths)
+    expect(fitGraphToolbar({ ...widths, available: full })).toEqual(
+      ROOMIEST_GRAPH_STEP
+    )
+    expect(fitGraphToolbar({ ...wider, available: full })).toEqual({
+      links: 'icon',
+      zoom: 'folded',
+    })
   })
 
   it('keeps the Links button whole while the combobox can shrink', () => {
