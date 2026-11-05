@@ -344,9 +344,15 @@ function Board({
           ? // Five status columns (or one per day) don't fit a narrow window: the
             // board scrolls sideways instead of squeezing the cards. Out to
             // the pane's edges (`-mx-4 px-4`), so it scrolls under them.
+            // Down, it's as tall as its tallest column, at least the rest of
+            // the pane (`grow`, so closed columns' strips reach the bottom),
+            // and the pane scrolls it down as a whole. Never shrunk to the
+            // pane (`shrink-0`): its columns clip (`overflow-hidden`, see
+            // `Column`) and are stretched to its height, so a shrunk board
+            // would cut off the cards that don't fit.
             // `-mt-1 pt-1`: room for the columns' `-mt-1` (see `Column`)
             // inside the scroller. The padding (`4`) is the gap's
-            '-mx-4 -mt-1 flex min-h-64 flex-1 gap-4 overflow-x-auto px-4 pt-1 pb-4'
+            '-mx-4 -mt-1 flex min-h-64 shrink-0 grow gap-4 overflow-x-auto px-4 pt-1 pb-4'
           : // Full width, one under the other: the pane scrolls down. The
             // padding (`4`) is the gap's
             'flex flex-col gap-4 pb-4'

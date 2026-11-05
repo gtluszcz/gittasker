@@ -671,7 +671,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   whole project**, never split by worktree, inset from the pane's edges
   by as much as the gap between its columns (16px on every side, in
   both layouts; the user's review decision, "same as gap"): columns (with counts; the
-  board scrolls sideways when narrow), **only those with tasks** (task
+  board scrolls sideways when narrow, and in the horizontal layout it's
+  as tall as its tallest column, at least the rest of the pane, the pane
+  scrolling it down as a whole, all columns together; never shrunk to
+  the pane, since its columns clip their cards, task
+  7fvJcVpdPrA93xDDfuEjZ), **only those with tasks** (task
   8oMcRiXyA0FWX9FnFEoi1, the user's decision: "the columns on the board
   that don't have any tasks should not be displayed"), whatever the
   field, counting the tasks the pane's filters leave, so a column comes
