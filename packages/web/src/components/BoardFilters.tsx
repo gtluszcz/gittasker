@@ -23,25 +23,32 @@ import {
   popoverItemClass,
   popoverTriggerClass,
 } from '@monorepo/web/src/components/Popover'
+import type { ToolbarStep } from '@monorepo/web/src/boardToolbarFit'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
-// What the popover is open for: the Filter button (the list of fields,
-// then the picked field's values), or a chip (its filter's values)
+// What the popover is open for: the Filter button (its first step, then
+// a field's values: a new filter's, or, with the chips collapsed into the
+// button, an existing one's), or a chip (its filter's values)
 type Editing<Id extends string> =
   | { from: 'button'; field: Id | undefined }
   | { from: 'chip'; field: Id }
 
 // The board's filters, at the left end of the toolbar: the Filter button,
-// a chip per filter, then Reset (only with filters). The chips wrap onto
-// more lines when they don't fit. Knows no field: it offers `fieldIds`
-// (one filter each), and shows everything through the fields' own `name`,
-// `label` and `mark`.
+// a chip per filter, then Reset (only with filters). The toolbar keeps
+// them on its one line (`boardToolbarFit.ts`): the chips can be `cut`
+// short (each down to its `chipMinWidths`), or `collapsed` into the Filter
+// button, which then shows how many filters there are and lists them,
+// each editable and removable as a chip, with Reset, before the fields
+// to add one. Knows no field: it offers `fieldIds` (one filter each), and
+// shows everything through the fields' own `name`, `label` and `mark`.
 export function BoardFilters<Id extends string>({
   fields,
   fieldIds,
   tasks,
   filters,
   onChange,
+  chips,
+  chipMinWidths,
 }: {
   fields: FilterFields<Id>
   // The fields offered, in this order
@@ -51,12 +58,21 @@ export function BoardFilters<Id extends string>({
   tasks: readonly ParsedProjectTask[]
   filters: readonly BoardFilter<Id>[]
   onChange: (filters: readonly BoardFilter<Id>[]) => void
+  chips: ToolbarStep['chips']
+  // The least width of each filter's chip, in pixels, when they're `cut`
+  chipMinWidths: readonly number[]
 }) {
   const [editing, setEditing] = useState<Editing<Id> | undefined>(undefined)
   const filterButton = useRef<HTMLButtonElement>(null)
+  const collapsed = chips === 'collapsed'
+  // A chip being edited went into the Filter button: its panel is gone
+  if (collapsed && editing?.from === 'chip') setEditing(undefined)
   const addable = unfilteredFields(fieldIds, filters)
-  // The field picked for a new filter, if any
-  const adding = editing?.from === 'button' ? editing.field : undefined
+  // With the chips in it, the button also opens them
+  const disabled = addable.length === 0 && !(collapsed && filters.length > 0)
+  // The field picked in the Filter button's panel, if any
+  const picked = editing?.from === 'button' ? editing.field : undefined
+  const pickedFilter = filters.find((filter) => filter.field === picked)
   const close = () => {
     setEditing(undefined)
   }
@@ -70,19 +86,28 @@ export function BoardFilters<Id extends string>({
   const focusFilterButton = () => {
     filterButton.current?.focus()
   }
+  const pick = (field: Id | undefined) => {
+    setEditing({ from: 'button', field })
+  }
 
   return (
-    <div className="flex min-w-60 grow basis-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="flex min-w-0 items-center gap-2">
       <Popover
-        label="Add a filter"
+        label={collapsed ? 'Filters' : 'Add a filter'}
         open={editing?.from === 'button'}
         onDismiss={close}
+        className="shrink-0"
       >
         <button
           ref={filterButton}
           type="button"
-          disabled={addable.length === 0}
-          title={addable.length === 0 ? 'Every field has a filter' : undefined}
+          disabled={disabled}
+          title={disabled ? 'Every field has a filter' : undefined}
+          aria-label={
+            collapsed && filters.length > 0
+              ? `Filter, ${String(filters.length)} set`
+              : undefined
+          }
           aria-haspopup="dialog"
           aria-expanded={editing?.from === 'button'}
           onClick={() => {
@@ -94,77 +119,101 @@ export function BoardFilters<Id extends string>({
           }}
           className={popoverTriggerClass}
         >
-          <LineHorizontal3Decrease className={CONTROL_ICON} />
-          Filter
+          <FilterButtonContent count={collapsed ? filters.length : 0} />
         </button>
         {editing?.from === 'button' &&
-          (adding === undefined ? (
-            <FieldList
-              key="fields"
-              ids={addable}
-              fields={fields}
-              onPick={(field) => {
-                setEditing({ from: 'button', field })
-              }}
-            />
+          (picked === undefined ? (
+            collapsed ? (
+              <FilterOverview
+                // Starts over (and focuses its first control) when a
+                // filter goes, as the one focused is gone
+                key={`overview-${String(filters.length)}`}
+                filters={filters}
+                fields={fields}
+                addable={addable}
+                onEdit={pick}
+                onRemove={(field) => {
+                  onChange(removeFilter(filters, field))
+                }}
+                onReset={() => {
+                  onChange([])
+                }}
+              />
+            ) : (
+              <FieldList
+                key="fields"
+                ids={addable}
+                fields={fields}
+                onPick={pick}
+              />
+            )
           ) : (
             <GroupPicker
-              key={adding}
-              field={fields[adding]}
+              key={picked}
+              field={fields[picked]}
               tasks={tasks}
-              initial={[]}
-              submitLabel="Add"
+              initial={pickedFilter?.condition.groups ?? []}
+              submitLabel={pickedFilter === undefined ? 'Add' : 'Apply'}
               onBack={() => {
-                setEditing({ from: 'button', field: undefined })
+                pick(undefined)
               }}
               onSubmit={(groups) => {
-                apply(adding, groups)
+                apply(picked, groups)
               }}
             />
           ))}
       </Popover>
 
-      {filters.map((filter) => {
-        const field = fields[filter.field]
-        const open = editing?.from === 'chip' && editing.field === filter.field
-        return (
-          <Popover
-            key={filter.field}
-            label={`Edit the ${field.name} filter`}
-            open={open}
-            onDismiss={close}
-          >
-            <FilterChip
-              field={field}
-              condition={filter.condition}
-              open={open}
-              onEdit={() => {
-                setEditing(
-                  open ? undefined : { from: 'chip', field: filter.field }
-                )
-              }}
-              onRemove={() => {
-                onChange(removeFilter(filters, filter.field))
-                focusFilterButton()
-              }}
-            />
-            {open && (
-              <GroupPicker
-                field={field}
-                tasks={tasks}
-                initial={filter.condition.groups}
-                submitLabel="Apply"
-                onBack={undefined}
-                onSubmit={(groups) => {
-                  apply(filter.field, groups)
-                }}
-              />
-            )}
-          </Popover>
-        )
-      })}
+      {!collapsed &&
+        filters.map((filter, index) => {
+          const field = fields[filter.field]
+          const open =
+            editing?.from === 'chip' && editing.field === filter.field
+          const minWidth = chips === 'cut' ? chipMinWidths[index] : undefined
+          return (
+            // Cut short no further than `chipMinWidths`
+            <div
+              key={filter.field}
+              style={{ minWidth }}
+              className="flex min-w-0"
+            >
+              <Popover
+                label={`Edit the ${field.name} filter`}
+                open={open}
+                onDismiss={close}
+              >
+                <FilterChip
+                  field={field}
+                  condition={filter.condition}
+                  open={open}
+                  onEdit={() => {
+                    setEditing(
+                      open ? undefined : { from: 'chip', field: filter.field }
+                    )
+                  }}
+                  onRemove={() => {
+                    onChange(removeFilter(filters, filter.field))
+                    focusFilterButton()
+                  }}
+                />
+                {open && (
+                  <GroupPicker
+                    field={field}
+                    tasks={tasks}
+                    initial={filter.condition.groups}
+                    submitLabel="Apply"
+                    onBack={undefined}
+                    onSubmit={(groups) => {
+                      apply(filter.field, groups)
+                    }}
+                  />
+                )}
+              </Popover>
+            </div>
+          )
+        })}
 
-      {filters.length > 0 && (
+      {!collapsed && filters.length > 0 && (
         <ResetButton
           onReset={() => {
             onChange([])
@@ -176,13 +225,95 @@ export function BoardFilters<Id extends string>({
   )
 }
 
+// The Filter button's content: the filter symbol and its name, and, with
+// the chips collapsed into it, how many filters there are ("Filter · 2").
+// The toolbar measures it in both forms.
+export function FilterButtonContent({ count }: { count: number }) {
+  return (
+    <>
+      <LineHorizontal3Decrease className={CONTROL_ICON} />
+      Filter
+      {count > 0 && <span className="text-label-secondary">· {count}</span>}
+    </>
+  )
+}
+
+// The Filter button's first step with the chips collapsed into it: the
+// filters as chips (a click edits one, its X removes it) and Reset, then
+// the fields with no filter yet
+function FilterOverview<Id extends string>({
+  filters,
+  fields,
+  addable,
+  onEdit,
+  onRemove,
+  onReset,
+}: {
+  filters: readonly BoardFilter<Id>[]
+  fields: FilterFields<Id>
+  addable: readonly Id[]
+  onEdit: (field: Id) => void
+  onRemove: (field: Id) => void
+  onReset: () => void
+}) {
+  const step = useAutoFocus<HTMLDivElement>()
+  return (
+    <div ref={step}>
+      {filters.length > 0 && (
+        <>
+          <p className="px-2.5 pt-1 pb-1.5 text-xs text-label-secondary">
+            Filters
+          </p>
+          <ul className="flex flex-col items-start gap-1 px-1.5">
+            {filters.map((filter, index) => (
+              <li key={filter.field} className="flex max-w-full min-w-0">
+                <FilterChip
+                  field={fields[filter.field]}
+                  condition={filter.condition}
+                  open={false}
+                  autoFocus={index === 0}
+                  onEdit={() => {
+                    onEdit(filter.field)
+                  }}
+                  onRemove={() => {
+                    onRemove(filter.field)
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-1 px-1">
+            <ResetButton onReset={onReset} />
+          </div>
+        </>
+      )}
+      {addable.length > 0 && (
+        <div
+          className={
+            filters.length > 0
+              ? 'mt-1.5 border-t border-separator pt-1'
+              : undefined
+          }
+        >
+          <FieldList
+            ids={addable}
+            fields={fields}
+            autoFocus={filters.length === 0}
+            onPick={onEdit}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Removes every filter. Also offered by the board when no task matches.
 export function ResetButton({ onReset }: { onReset: () => void }) {
   return (
     <button
       type="button"
       onClick={onReset}
-      className={`${CONTROL_SIZE} rounded-md px-1.5 text-system-blue hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue`}
+      className={`${CONTROL_SIZE} shrink-0 rounded-md px-1.5 text-system-blue hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue`}
     >
       Reset
     </button>
@@ -203,10 +334,14 @@ function useAutoFocus<Element extends HTMLElement>() {
 function FieldList<Id extends string>({
   ids,
   fields,
+  autoFocus = true,
   onPick,
 }: {
   ids: readonly Id[]
   fields: FilterFields<Id>
+  // Whether its first field takes the focus when it appears (not under
+  // the filters, whose first chip takes it)
+  autoFocus?: boolean
   onPick: (field: Id) => void
 }) {
   const step = useAutoFocus<HTMLDivElement>()
@@ -220,7 +355,7 @@ function FieldList<Id extends string>({
           <li key={id}>
             <button
               type="button"
-              data-autofocus={index === 0 ? '' : undefined}
+              data-autofocus={autoFocus && index === 0 ? '' : undefined}
               onClick={() => {
                 onPick(id)
               }}
@@ -328,24 +463,27 @@ function GroupPicker({
 
 // A filter as a chip: its field's name and what it keeps (cut with an
 // ellipsis; the tooltip has it all), a click edits it, and the X removes
-// it
-function FilterChip({
+// it. The toolbar measures it too.
+export function FilterChip({
   field,
   condition,
   open,
+  autoFocus = false,
   onEdit,
   onRemove,
 }: {
   field: BoardField
   condition: FilterCondition
   open: boolean
+  // Whether it takes the focus when a popover step shows it
+  autoFocus?: boolean
   onEdit: () => void
   onRemove: () => void
 }) {
   const text = `${field.name}: ${describeCondition(field, condition)}`
   return (
     <div
-      className={`flex ${CONTROL_SIZE} max-w-80 items-center rounded-full bg-fill-tertiary`}
+      className={`flex ${CONTROL_SIZE} max-w-80 min-w-0 items-center rounded-full bg-fill-tertiary`}
     >
       <button
         type="button"
@@ -353,6 +491,7 @@ function FilterChip({
         aria-label={`${text}. Edit the filter`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-autofocus={autoFocus ? '' : undefined}
         onClick={onEdit}
         className="flex h-full min-w-0 items-center gap-1 rounded-l-full pr-1.5 pl-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
       >

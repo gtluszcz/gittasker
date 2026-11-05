@@ -517,7 +517,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/BoardToolbar.tsx`): the board view's controls
   row, under the pane's header (`PaneToolbar`), its controls on the
   right. Controls that change what the board shows go there, in that one
-  row (it wraps only when the pane is too narrow): the filters at
+  row: the filters at
   the left end (below), and on the right the Columns and
   Sections selectors (above, Grouping fields), then the layout switcher
   and, right after it, the eye button (an icon-only `DropdownMenu` in
@@ -529,7 +529,39 @@ filesystem ──▶ server ──(websocket)──▶ web
   a button with the selector's name and its choice ("Columns: Status"
   and a chevron) opening a menu of the fields, plus None in Sections,
   the current one checked; in Sections the columns' field is disabled
-  (tooltip "Used by the columns"). The layout switcher stays a
+  (tooltip "Used by the columns"). **One line at every width** (task
+  wsTwMqQIqEphTDYAWgld6, the user's request): the row never wraps; as the
+  pane narrows it takes more compact steps, each pane on its own. Which
+  step fits is pure and tested (`web/src/boardToolbarFit.ts`,
+  `fitToolbar`: the roomiest step whose controls, measured in every
+  form, fit the row's width). The steps, roomiest first: (1) as above;
+  (2) Columns and Sections show an icon (`ChartBarFill`,
+  `RectangleGrid1x2Fill`) instead of their name ("▥ Status"; the name
+  stays in the tooltip and the accessible name, "Columns: Status"), and
+  the filter chips may be cut short with an ellipsis, each down to
+  `CHIP_MIN_WIDTH` (140px); (3) the chips and Reset go into the Filter
+  button, which shows the count ("Filter · 2", named "Filter, 2 set")
+  and opens a panel listing the filters as chips (a click edits one in
+  the same panel, with a back button; the X removes it) with Reset,
+  then the fields to add one; (4) the controls at the right end
+  (`RIGHT_CONTROLS`: Columns, Sections, layout, eye) go into a More (…)
+  button at the row's end, one by one from the right (a step that would
+  save no room is skipped). More opens a panel (a `Popover`, dialog
+  "More board controls") with those controls, in their order, each
+  named on its left and working as in the row (their menus open from
+  the panel). With the window 1280px wide, a single pane shows step 1,
+  a half-width pane step 2 or 3 (with filters), and a pane at the
+  288px minimum Filter, Columns and More. `BoardToolbar` measures every
+  control in each form in a hidden, inert copy of the row (`Measures`)
+  and reads the widths with a `ResizeObserver` (on the row and each
+  measured control, set up again when the filters or the grouping
+  change), applied with `flushSync`, so a resize never paints a step
+  that doesn't fit. A control that leaves the row for More (or a chip
+  for the Filter button) is a new instance there: its open menu closes
+  rather than pointing at a control that moved. **A new control in the
+  row must say how it compacts:** a form of its own (a step in
+  `TOOLBAR_STEPS`, measured in `Measures`), or an entry in
+  `RIGHT_CONTROLS` (then it goes into More), never wrapping. The layout switcher stays a
   `SegmentedControl` (`web/src/components/SegmentedControl.tsx`, shared
   with the theme picker; text or icon segments, and a segment can be
   `disabled`, dimmed with a tooltip). **Dropdowns:** every dropdown
@@ -537,7 +569,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   while open, a panel under it, lined up with the trigger's start or
   `end` (for triggers at the right end of a row); Escape or a press
   outside dismisses it, and when it closes with the focus inside, the
-  focus goes back to the trigger. It also has the shared classes for a
+  focus goes back to the trigger. A popover can open inside another's
+  panel (a menu in the More panel): a press inside the inner one is
+  inside both, and Escape closes only the latest one opened. It also
+  has the shared classes for a
   panel row and a trigger button. The filters' panels are popovers with
   the dialog role; `DropdownMenu`
   (`web/src/components/DropdownMenu.tsx`) builds the ARIA menu button
@@ -577,7 +612,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   mid-label with an ellipsis, the tooltip has it all; a click opens the
   same values to change them, with
   Apply; its `Xmark` removes it) and Reset (only with filters). The chips
-  wrap onto more lines. One filter per field; values within a filter are
+  never wrap: in a narrow pane they're cut short, then go into the Filter
+  button (above, One line at every width). One filter per field; values within a filter are
   OR, filters are AND; a task with several groups matches by any. A
   filter's dimensions are the grouping fields (`BOARD_FIELDS`), its
   values their groups: fixed groups all listed, open-ended ones only
@@ -619,7 +655,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   `RectangleSplit3x1`, `RectangleSplit2x1` and `RectangleSplit1x2` (the
   pane's split buttons), `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
-  menus), `Eye` (the card subtitle button);
+  menus), `Eye` (the card subtitle button), `Ellipsis` (the board
+  toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
+  upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
+  compact Columns and Sections selectors);
   `BookmarkFill` is `bookmark.fill` lying on its side, the feature
   badge). They're hand-drawn in the SF Symbols
   style, never copied: Apple's license doesn't allow SF Symbols in a web
@@ -787,7 +826,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   `**/*.vi.test.ts`, so a `.tsx` test would never run. Tests import through
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
-  pure modules (board grouping, fields and filters, the pane tree, repo links, the project
+  pure modules (board grouping, fields and filters, the pane tree, the
+  board toolbar's steps, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of

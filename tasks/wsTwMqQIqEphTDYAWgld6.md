@@ -3,7 +3,7 @@ title: Keep a narrow pane's board controls on one line
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-05T12:19:16.183Z
+updatedAt: 2026-11-05T12:34:27.854Z
 createdAt: 2026-11-05T12:14:31.924Z
 summary: >-
   A board pane's controls row (filters, Columns, Sections, layout, card
@@ -105,4 +105,141 @@ the pane's width, and every control should stay reachable.
 
 ### Summary
 
-Started: reading the board toolbar, the shared controls and the pane frame.
+The board pane's controls row is now one 22px line at every width from
+the 288px minimum up, with or without filters. As the pane narrows it
+steps through more compact forms: icon selectors, then cut-short filter
+chips, then the chips inside the Filter button, then a More (…) menu.
+Each pane picks its own step from the measured widths of its controls,
+so panes of different widths show different steps side by side. Wide
+panes look as before.
+
+### What was done
+
+- **The steps** (roomiest first; each pane takes the first one that
+  fits):
+  1. As before: Filter, the chips and Reset; "Columns: Status",
+     "Sections: Day", the layout switcher, the eye.
+  2. **Icon selectors and cut chips.** Columns and Sections show an icon
+     plus the choice ("▥ Status"). The name stays in the tooltip and in
+     the accessible name ("Columns: Status", as before). The chips may
+     also be cut short with an ellipsis, each down to 140px (a narrower
+     chip keeps its width). Chips are never cut while the selectors
+     still show their names.
+  3. **Chips in the Filter button.** The chips and Reset go into the
+     Filter button, which shows the count ("Filter · 2"; screen readers
+     hear "Filter, 2 set"). Its panel lists:
+     - the filters as chips: a click edits one in the same panel (with
+       Apply and a back button), the X removes it, and the panel stays
+       open;
+     - Reset;
+     - then the fields to add a filter, as before.
+  4. **More.** The controls at the right end (Columns, Sections, layout,
+     eye) go into a More (…) button at the end of the row, one at a
+     time from the right. A step that saves no room is skipped: the eye
+     alone in More is no narrower than the eye in the row, so in
+     practice the eye and the layout switcher go together. More opens a
+     panel with those controls in their usual order. Each has its name
+     on the left and works as in the row; its menu opens from the
+     panel.
+- **Where the steps apply,** in a 1280px window with this repo's tasks:
+  - **One pane (1264px row):** step 1, with or without two long filters.
+  - **Half width (624px row):** step 2 with no filters; step 3 with two
+    filters (Status: 3 values, Type: 2).
+  - **About 775px row with those filters:** step 2 with the chips cut.
+  - **Minimum pane (272px row):** Filter (or "Filter · 2"), "▥ Status"
+    and More, which holds Sections, Layout and Card subtitle.
+  - **No filters, row widths 288–672px:** More holds Sections, layout
+    and eye up to about 300px, then layout and eye up to about 400px,
+    then nothing.
+
+  The exact widths depend on the field names and the filters.
+- **Choosing a step:** a small pure module, tested, holds the steps and
+  picks one. Given the row's width and each control's width in each of
+  its forms, it returns the roomiest step that fits, allowing half a
+  pixel for rounding. The gaps are fixed: 8px between controls, and at
+  least 12px between the filters and the controls on the right.
+- **Measuring:** the toolbar keeps a hidden, inert copy of every control
+  in every form (both Filter buttons, each chip, Reset, both forms of
+  each selector, the layout switcher, the eye, More) and measures it.
+  - A `ResizeObserver` watches the row and each measured control. It's
+    set up again when the filters or the grouping change, so new chips
+    and new selector values are measured too.
+  - Updates are applied with `flushSync`, as the pane screen does, so a
+    width change never paints a step that doesn't fit.
+  - Nothing in the copy can be focused or heard.
+- **Nested popovers:** `Popover` now keeps a stack of the open ones, so
+  Escape closes only the latest. In a menu opened from the More panel,
+  Escape closes the menu and the panel stays open; a second Escape
+  closes the panel and the focus goes back to More. `Popover` also
+  takes a `className` for its wrapper, used to keep the Filter button
+  from shrinking.
+- **New icons,** drawn in the SF Symbols style:
+  - `ChartBarFill`: `chart.bar.fill` hanging upside down, like a board's
+    columns. The compact Columns selector.
+  - `RectangleGrid1x2Fill`: the compact Sections selector.
+  - `Ellipsis`: More.
+- **AGENTS.md:**
+  - The board toolbar passage describes the one-line rule, the steps,
+    how they're measured, and that **a new control in the row must say
+    how it compacts**: a form of its own (a step, measured with the
+    others) or a place among the controls that go into More. It may
+    never wrap.
+  - The filters passage no longer says the chips wrap.
+  - The dropdowns passage covers nested popovers.
+  - The icon list and the list of tested modules are updated.
+- **Checked:** `yarn lint` and `yarn test` pass (web: 225 tests,
+  16 of them new). A headless Chrome script against the standalone
+  server, port 3200, temporary data folder:
+  - **Row size:** the row is 22px tall and nothing sticks out at a wide,
+    a half and the minimum pane width, in light and dark, with and
+    without filters.
+  - **Divider drag:** dragged across the whole range (about 680 frames,
+    with and without filters), every frame checked for a control that
+    overflows, overlaps another or leaves the line: none.
+  - **Keyboard on More:** Enter opens More with the focus on its first
+    control. The down arrow opens the Sections menu inside it, and
+    Escape closes only that menu. Picking Type by typing "t" applies it
+    and keeps More open. Escape closes More, with the focus back on its
+    button.
+  - **The collapsed Filter panel:** added two filters from it, edited
+    the Status filter (Apply), removed Type (the panel stayed open,
+    with the focus on the remaining chip), then Reset.
+  - **Widening the pane** brings the full controls back.
+
+### Decisions
+
+- **More is a panel holding the real controls, not a menu of menu
+  items.** It's a `Popover` with the dialog role, named "More board
+  controls". Each moved control is the same component as in the row,
+  with a visible name next to it; the name is hidden from screen
+  readers, since every control already names itself. This keeps every
+  control working exactly as in the row, by mouse and keyboard, and
+  reuses `DropdownMenu` and `SegmentedControl` instead of
+  re-implementing them as nested menu items.
+- **The selectors are compact inside More too,** since the name is
+  already on the left.
+- **Chips are cut to at most 140px**, not less. At 96px a chip read
+  "Type: ▬ ..", which says nothing; below 140px it's better to collapse
+  them into the Filter button.
+- **Order of the steps:** the definition's default order, with the chip
+  cut added inside the second step. The Filter button never goes into
+  More: it's the only way to the filters.
+- **What moves, and what closes:** a control that moves (into More, or
+  a chip into the Filter button) is a new instance in its new place.
+  - If its menu or popover was open, it closes, rather than pointing at
+    a control that moved.
+  - A control that only changes form (a selector losing its name, the
+    Filter button gaining its count) stays the same instance, so its
+    open menu stays.
+  - Resizes come from dragging a divider (which dismisses popovers
+    anyway) or from resizing the window.
+- **Gaps:** one 8px gap between all controls on the right (Columns and
+  Sections were 12px apart before) and at least 12px between the
+  filters and the right-hand controls (16px before), so the math is
+  simple and the row tighter.
+
+### Follow-ups
+
+- If a chip popover is open and a window resize collapses the chips,
+  the popover closes and the focus falls back to the page body, not to
+  the Filter button. Rare; worth a small fix if it ever matters.
