@@ -10,6 +10,13 @@ import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { TaskCard } from '@monorepo/web/src/components/TaskCard'
 import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
+import type { EdgeShape } from '@monorepo/web/src/edgePath'
+import {
+  dimmedNodes,
+  edgeHighlight,
+  edgeHitWidth,
+  edgeKey,
+} from '@monorepo/web/src/graphHover'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
 import type { GraphLayout, Rect } from '@monorepo/web/src/graphLayout'
@@ -26,7 +33,6 @@ import {
 } from '@monorepo/web/src/graphZoom'
 import type { ViewPoint } from '@monorepo/web/src/graphZoom'
 import type {
-  GraphEdge,
   GraphNode,
   LinkKind,
   TaskGraph,
@@ -185,14 +191,22 @@ export function GraphCanvas({
             className="absolute top-0 left-0 origin-top-left"
           >
             {layout !== undefined && (
-              <Edges layout={layout} edges={graph.edges} zoom={zoom} />
+              <Edges
+                layout={layout}
+                graph={graph}
+                zoom={zoom}
+                list={list}
+                dragging={dragging !== undefined}
+              />
             )}
             {/* In the traversal's order, layer by layer. Before the
-                layout, unplaced and hidden, to be measured */}
+                layout, unplaced and hidden, to be measured. A node not at
+                either end of a hovered edge is dimmed (`data-dimmed`, set
+                by `Edges`) */}
             <ul
               ref={list}
               aria-label="Tasks in the graph"
-              className="[&>li]:cursor-default"
+              className={`[&>li]:cursor-default ${DIM_NODES}`}
             >
               {graph.nodes.map((node) => {
                 const rect = layout?.nodes.get(node.id)
@@ -253,28 +267,123 @@ function Placeholder({
   )
 }
 
+// How dimmed cards and lines look while an edge is hovered (the user's
+// decision: "dim other lines and other cards, like opacity 60%"), with a
+// short fade in and out. `DIM_NODES` goes on the nodes' list: its items
+// marked `data-dimmed` fade.
+const DIM_NODES =
+  '[&>li]:transition-opacity [&>li]:duration-100 [&>li[data-dimmed]]:opacity-60'
+const DIM_EDGES = 'transition-opacity duration-100'
+
+// An edge as drawn: its key (`edgeKey`), kind and shape
+type DrawnEdge = { key: string; kind: LinkKind; shape: EdgeShape }
+
 // The edges, under the nodes: each a rounded orthogonal line, red for
 // `blockedBy`, with an arrowhead pointing from the blocker to the blocked
-// task, and gray for `related`, with none (`LINK_KIND_STYLES`). Decoration only (hidden from screen readers). Scaled with the
-// drawing, but a line is never thinner than a screen pixel, so the edges
-// stay visible when zoomed far out.
+// task, and gray for `related`, with none (`LINK_KIND_STYLES`). Decoration
+// only (hidden from screen readers). Scaled with the drawing, but a line
+// is never thinner than a screen pixel, so the edges stay visible when
+// zoomed far out.
+//
+// Hovering over a line (within `EDGE_HIT_WIDTH` screen pixels of it: an
+// invisible wider stroke over each line, drawn in the same order, so where
+// two overlap the one drawn on top wins) dims every other line and every
+// card not at either end of it (`graphHover.ts`), and draws it on top of
+// the others, so it can be followed along its whole route. The hover is
+// this component's own state: hovering re-renders only the edges (the
+// lines themselves are memoized, so only the dimming changes), never the
+// cards, the layout or other panes; the cards are dimmed by setting
+// `data-dimmed` on the list's items, in the nodes' order, like
+// `useNodeSizes` reads them. Nothing is dimmed while the background is
+// dragged.
 function Edges({
   layout,
-  edges,
+  graph,
   zoom,
+  list,
+  dragging,
 }: {
   layout: GraphLayout
-  edges: readonly GraphEdge[]
+  graph: TaskGraph
   zoom: number
+  list: RefObject<HTMLUListElement | null>
+  dragging: boolean
 }) {
+  const [hovered, setHovered] = useState<string | undefined>(undefined)
+  // A drag that starts on a line ends the hover; it starts again when the
+  // pointer next comes onto a line
+  if (dragging && hovered !== undefined) setHovered(undefined)
+  const highlight = edgeHighlight(graph.edges, hovered)
+  const lit = highlight?.key
+
+  // In drawing order: each kind's edges in its colour, gray under red
+  const drawn = useMemo(() => {
+    const shapes: DrawnEdge[] = []
+    for (const kind of EDGE_ORDER) {
+      graph.edges.forEach((edge, index) => {
+        if (edge.kind !== kind) return
+        const shape = edgeShape(
+          layout.edges[index] ?? [],
+          LINK_KIND_STYLES[kind].arrow
+        )
+        if (shape !== undefined) {
+          shapes.push({ key: edgeKey(edge), kind, shape })
+        }
+      })
+    }
+    return shapes
+  }, [graph.edges, layout])
+
   const strokeWidth = Math.max(EDGE_WIDTH, 1 / zoom)
-  const shapes = edges.map((edge, index) => ({
-    edge,
-    shape: edgeShape(
-      layout.edges[index] ?? [],
-      LINK_KIND_STYLES[edge.kind].arrow
-    ),
-  }))
+  const lines = useMemo(
+    () =>
+      drawn.map((edge) => (
+        <EdgeLine key={edge.key} edge={edge} strokeWidth={strokeWidth} />
+      )),
+    [drawn, strokeWidth]
+  )
+  const hitWidth = edgeHitWidth(zoom)
+  const hitAreas = useMemo(
+    () =>
+      drawn.map(({ key, shape }) => (
+        <path
+          key={key}
+          d={shape.line}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={hitWidth}
+          strokeLinecap="round"
+          pointerEvents="stroke"
+          onPointerEnter={() => {
+            setHovered(key)
+          }}
+          onPointerLeave={() => {
+            setHovered((current) => (current === key ? undefined : current))
+          }}
+        />
+      )),
+    [drawn, hitWidth]
+  )
+
+  useLayoutEffect(() => {
+    const element = list.current
+    if (element === null) return
+    const items = Array.from(element.children)
+    const dimmed = dimmedNodes(
+      graph.nodes.map((node) => node.id),
+      edgeHighlight(graph.edges, lit)
+    )
+    items.forEach((item, index) => {
+      item.toggleAttribute('data-dimmed', dimmed[index] ?? false)
+    })
+    return () => {
+      items.forEach((item) => {
+        item.removeAttribute('data-dimmed')
+      })
+    }
+  }, [list, graph, lit])
+
+  const top = drawn.find((edge) => edge.key === lit)
   return (
     <svg
       aria-hidden="true"
@@ -282,30 +391,40 @@ function Edges({
       height={layout.height}
       className="pointer-events-none absolute inset-0 overflow-visible"
     >
-      {EDGE_ORDER.map((kind) =>
-        shapes
-          .filter(({ edge }) => edge.kind === kind)
-          .map(({ edge, shape }) =>
-            shape === undefined ? null : (
-              <g key={`${edge.from}>${edge.to}`}>
-                <path
-                  d={shape.line}
-                  fill="none"
-                  strokeWidth={strokeWidth}
-                  strokeLinecap="round"
-                  className={LINK_KIND_STYLES[kind].stroke}
-                />
-                {shape.arrow === undefined ? null : (
-                  <path
-                    d={shape.arrow}
-                    className={LINK_KIND_STYLES[kind].fill}
-                  />
-                )}
-              </g>
-            )
-          )
+      <g className={`${DIM_EDGES} ${lit === undefined ? '' : 'opacity-60'}`}>
+        {lines}
+      </g>
+      {/* The hovered line again, on top of the others and not dimmed */}
+      {top === undefined ? null : (
+        <EdgeLine edge={top} strokeWidth={strokeWidth} />
       )}
+      <g>{hitAreas}</g>
     </svg>
+  )
+}
+
+// One edge's line and arrowhead, in its kind's colour
+function EdgeLine({
+  edge,
+  strokeWidth,
+}: {
+  edge: DrawnEdge
+  strokeWidth: number
+}) {
+  const style = LINK_KIND_STYLES[edge.kind]
+  return (
+    <g>
+      <path
+        d={edge.shape.line}
+        fill="none"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        className={style.stroke}
+      />
+      {edge.shape.arrow === undefined ? null : (
+        <path d={edge.shape.arrow} className={style.fill} />
+      )}
+    </g>
   )
 }
 

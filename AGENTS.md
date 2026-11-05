@@ -541,7 +541,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   scale), and laid out again when one changes size (a title, the
   eye's choice), before paint. A click on a node opens the task dialog
   (every task, no filters; the focus goes back to the node), at any
-  zoom. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
+  zoom. **Hovering an edge** (task m4IdKFdaKJknwKpeeIEWU, the user's
+  words: "dim other lines and other cards, like opacity 60%"; first
+  "hide other lines", then changed to dimming): while the pointer is on
+  a line, every card (placeholders too) not at either of its ends and
+  every other line go to 60% opacity, with a 100ms fade, and the line is
+  drawn again on top of the others, at full opacity; leaving it brings
+  everything back. A line reacts within `EDGE_HIT_WIDTH` (8) screen
+  pixels at any zoom: an invisible wider stroke over each line (the only
+  part of the edges' SVG that takes the pointer), in drawing order, so
+  where two overlap the one drawn on top wins; cards are on top of them
+  and keep their clicks. The cursor stays the background's, a click on a
+  line does nothing, a drag from a line pans, and nothing is dimmed while
+  dragging. The pure part (an edge's key, which nodes stay lit) is
+  `web/src/graphHover.ts`, tested. **Keep it cheap:** the hover is the
+  `Edges` component's own state, so hovering re-renders only the edges
+  (their lines memoized), never the cards, the layout or other panes;
+  cards are dimmed by setting `data-dimmed` on the node list's items (in
+  the nodes' order, like their measuring), styled by the list's classes.
+  **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside
   a box of the scaled size (so the scroll range fits it, and the layout
@@ -1099,7 +1117,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
   board toolbar's steps, the Graph's traversal, layout, edge paths,
-  root search and zoom, repo links, the project
+  edge hover, root search and zoom, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of

@@ -3,13 +3,14 @@ title: Highlight a Graph edge's two cards on hover
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-05T18:29:26.784Z
+updatedAt: 2026-11-05T18:33:58.334Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
   Hovering over an edge in the Graph dims every card that isn't at either
-  end of it and hides every other line, so it's clear which two tasks a
-  line connects, even where lines run long ways round and alongside each
-  other.
+  end of it and every other line to 60% opacity (the user changed this
+  from hiding the other lines), and draws the hovered line on top, so it's
+  clear which two tasks a line connects, even where lines run long ways
+  round and alongside each other.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 6FtRjJ4PpIVDvt1n2VpP7]
@@ -40,17 +41,21 @@ should answer that at once.
 
 - "When hovering over a connection line, I want to dim all other cards
   that are not using this connection."
-- "Hide other lines as well."
+- "Hide other lines as well." (Replaced by the next one.)
+- Changed while the task was being built: "no no, not hide, dim other
+  lines and other cards, like opacity 60%". So the other lines are
+  dimmed like the other cards, both to about 60% opacity, and the
+  hovered line is drawn on top of the others.
 
 ### Behaviour
 
 - **Hover a line:** while the pointer is over an edge, every card that
-  isn't at one of its two ends is dimmed (my default: faded to about a
-  third of its opacity), and the two cards it connects stay as they
-  are. Placeholder nodes count as cards.
-- **The other lines are hidden** (the user's decision), so the hovered
-  line is the only one shown and can be followed along its whole
-  route.
+  isn't at one of its two ends is dimmed (the user's decision: about
+  60% opacity; it replaced my default of about a third), and the two
+  cards it connects stay as they are. Placeholder nodes count as cards.
+- **The other lines are dimmed** the same way (the user's decision,
+  first "hidden"), and the hovered line stays at full opacity, drawn on
+  top of the others, so it can be followed along its whole route.
 - **Easy to hit:** a line reacts to the pointer within a few pixels of
   it (my default: about 8px wide at any zoom), not only on its 1.5px
   stroke. Where hit areas overlap, the line nearest the pointer, or the
@@ -70,12 +75,12 @@ should answer that at once.
 ### Docs
 
 - `AGENTS.md`: hovering an edge dims the cards not at its ends and
-  hides the other lines.
+  the other lines.
 
 ### Done when
 
-- Hovering an edge dims every card not at its ends and hides the other
-  lines, at every zoom, and leaving it restores them; panning and card
+- Hovering an edge dims every card not at its ends and the other lines,
+  at every zoom, and leaving it restores them; panning and card
   clicks work as before.
 - New logic (e.g. which cards and edges stay lit for a hovered edge)
   comes with tests.
@@ -87,4 +92,85 @@ should answer that at once.
 
 ### Summary
 
-In progress: adding edge hover to the Graph's canvas.
+Hovering a line in the Graph now dims every card not at either of its
+ends and every other line to 60% opacity, with a 100ms fade, and draws
+the hovered line on top at full opacity. Leaving the line restores
+everything. Lines react within 8 screen pixels at any zoom. Panning,
+zooming and card clicks work as before. Checks pass, PR open.
+
+### What was done
+
+- Each line has an invisible stroke over it, 8 screen pixels wide at
+  any zoom. These strokes are the only part of the edges' drawing that
+  takes the pointer. They're drawn in the same order as the lines (gray
+  under red), so where two overlap, the one drawn on top wins. Cards are
+  above all of them and keep their clicks.
+- While a line is hovered, all the lines are dimmed as one group to 60%,
+  and the hovered line is drawn again over them at full opacity. Cards
+  not at either end (placeholders too) go to 60% as well. Both fade in
+  and out over 100ms.
+- New pure module for the hover logic: each edge's key (pair and
+  direction), the highlight for a hovered key (`undefined` once the
+  graph no longer has that edge), which nodes are dimmed, and the hit
+  width at a given zoom. It has 12 tests.
+- AGENTS.md: a "Hovering an edge" paragraph in the Graph's Canvas
+  section, and edge hover added to the list of pure modules the tests
+  cover.
+
+### Key findings
+
+- Hovering stays cheap. The hovered edge is the edges component's own
+  state, so a hover re-renders only that component; its lines are
+  memoized, so the only DOM change is one class on the lines' group and
+  the extra line on top. Cards are dimmed by setting a `data-dimmed`
+  attribute on the node list's items. They're matched to nodes by their
+  order in the list, the same way they're measured. No card re-renders,
+  the graph isn't laid out again, and nothing outside the pane changes.
+  React leaves the attribute alone because it doesn't manage it. The
+  attribute is set again whenever the graph changes, and removed when
+  the edges unmount.
+- Checked in Chrome (headless, against this repo's tasks). The root was
+  h4ByUELIYc0AyrpNtAy2g, with links followed both ways: 11 nodes and 10
+  edges.
+  - Hovering a line dims 9 of the 11 cards, and moving off it restores
+    all of them.
+  - At the Fit zoom (73%), a point 3.5 screen px from the line
+    highlights it and one 6px away doesn't.
+  - A drag that starts on a line pans the canvas, with nothing dimmed.
+  - A click on a card still opens the dialog.
+- Screenshots (this repo's graph, a line hovered):
+  - 100%, light: `h1-01-hover-light.png`
+  - 100%, dark: `h1-02-hover-dark.png`
+  - Fit zoom, dark: `h1-03-fit-hover-dark.png`
+  - Fit zoom, light: `h1-04-fit-hover-light.png`
+
+  They're in the orchestrator's scratchpad `shots` folder, listed in the
+  PR.
+
+### Decisions
+
+- **Browser hit-testing, not nearest-line math.** The wide invisible
+  strokes let the browser decide what the pointer is over, so there's no
+  JavaScript on pointer moves. Where two hit areas overlap (channel
+  tracks are 6px apart, and closer on screen when zoomed out), the one
+  drawn on top wins. The task allows that. I rejected finding the
+  nearest line on every pointer move: it costs more and needs the
+  pointer converted to graph coordinates.
+- **Dim the lines as one group, and draw the hovered line twice.** One
+  opacity on the group of lines is a single change, and lines that cross
+  don't darken where they overlap. Drawing a second copy of the hovered
+  line on top puts it above the others without reordering the DOM.
+  Reordering would make the hit areas fire leave and enter events.
+- **A drag ends the hover.** Pressing on a line clears the hover, so
+  nothing is dimmed while dragging. It comes back the next time the
+  pointer comes onto a line.
+- **Cursor:** lines keep the background's grab cursor. A click on a
+  line does nothing.
+- **Card click handling and card rendering are unchanged**, so the
+  merge with 6FtRjJ4PpIVDvt1n2VpP7 stays simple. The only change in the
+  cards' list is its class, which adds the dimming styles.
+
+### Follow-ups
+
+- None needed. Possible later: highlight a card's own links when the
+  card is hovered (out of scope here).
