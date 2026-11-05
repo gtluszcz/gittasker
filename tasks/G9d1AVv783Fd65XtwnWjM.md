@@ -2,8 +2,8 @@
 title: Rerun a worker's checks only when there's a reason
 version: 8
 type: chore
-status: to_do
-updatedAt: 2026-11-05T18:56:04.177Z
+status: in_progress
+updatedAt: 2026-11-05T18:56:43.232Z
 createdAt: 2026-11-05T18:53:24.266Z
 summary: >-
   The orchestrating-tasks skill no longer has the orchestrator rerun the
@@ -91,3 +91,10 @@ them at the end of its work.
   on a worker's branch or on the main branch, only in the cases above, the cleanup steps still read correctly (numbering,
   the reference to step 1), and `claude plugin validate .` passes.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Started: reading the `orchestrating-tasks` skill and `AGENTS.md` to
+change when the orchestrator reruns the project's checks.
