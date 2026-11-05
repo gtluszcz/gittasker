@@ -2,18 +2,22 @@
 title: Draw one Graph line for two tasks related both ways
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T19:40:58.226Z
+status: finished
+updatedAt: 2026-11-05T19:41:42.073Z
 createdAt: 2026-11-05T19:35:10.748Z
 summary: >-
-  When two tasks list each other in related, the Graph draws two gray lines
-  between their cards today (one of them a long detour around the rows).
-  Draw only one, the one with the shorter route, since a related link has
-  no direction.
+  Two tasks that list each other in related are now one gray line in the
+  Graph: the canvas lays the graph out with every edge, drops the longer
+  route of each two-way related pair (the earlier edge stays on a tie) and
+  lays it out again, so the line running down between the cards stays and
+  the detour around the rows is gone. blockedBy cycles, mixed kinds and
+  one-way links are unchanged; hover uses the drawn edges. Tested under
+  every Links setting.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, JFPPxuf4jwyVcbk8hF0Mt, Qp1uxuDd7eIfVjAQmbcHJ, m4IdKFdaKJknwKpeeIEWU]
 blockedBy: []
+pr: 53
 ---
 
 ## Definition
@@ -94,7 +98,7 @@ Two tasks that list each other in `related` are now one gray line in the
 Graph: of the two edges, only the one with the shorter route is drawn,
 which with Placement is the one running down between the cards. Every
 other edge is drawn as before. Implemented and tested; lint and tests
-pass.
+pass. PR #53.
 
 ### What was done
 
@@ -125,7 +129,7 @@ pass.
 ### Key findings
 
 - When the two tasks are in different rows, the downward edge's route is
-  always shorter: the other leaves the lower card's bottom, drops into
+  the shorter in every case the tests try (by a channel's depth or more): the other leaves the lower card's bottom, drops into
   the channel under it and climbs back (through a lane outside every row
   when the rows are adjacent or further apart). In one row both routes
   dip into the channel under it; they differ only by the track they get.
@@ -146,4 +150,9 @@ pass.
   dropped edge's port, lane and track would leave gaps.
 - Ties keep the edge the traversal found first (the definition's
   default). With real layouts, ties practically never happen.
+
+### Follow-ups
+
+- Not checked in the running app (only through the layout tests); worth
+  a look in a Graph pane with Both ways or Related depth 2+.
 
