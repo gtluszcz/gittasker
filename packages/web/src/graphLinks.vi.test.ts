@@ -7,6 +7,7 @@ import {
   describeLinkSettings,
   DIRECTIONS,
   graphRules,
+  keepsDirection,
   LINK_KIND_STYLES,
 } from '@monorepo/web/src/graphLinks'
 import { edgeShape } from '@monorepo/web/src/edgePath'
@@ -60,20 +61,24 @@ const settings = (
   direction: GraphLinkSettings['direction'],
   blockedBy: DepthChoice,
   related: DepthChoice,
-  consecutive = true
+  consecutive = true,
+  keepDirection = true
 ): GraphLinkSettings => ({
   direction,
   depth: { blockedBy, related },
   consecutive,
+  keepDirection,
 })
 
 // Every combination the panel can set
 const EVERY_SETTING: readonly GraphLinkSettings[] = [true, false].flatMap(
-  (rule) =>
-    DIRECTIONS.flatMap(({ value: direction }) =>
-      DEPTHS.flatMap(({ value: blockedBy }) =>
-        DEPTHS.map(({ value: related }) =>
-          settings(direction, blockedBy, related, rule)
+  (keep) =>
+    [true, false].flatMap((rule) =>
+      DIRECTIONS.flatMap(({ value: direction }) =>
+        DEPTHS.flatMap(({ value: blockedBy }) =>
+          DEPTHS.map(({ value: related }) =>
+            settings(direction, blockedBy, related, rule, keep)
+          )
         )
       )
     )
@@ -103,11 +108,13 @@ describe('graphRules', () => {
       direction: 'both',
       depth: { blockedBy: 0, related: 2 },
       consecutive: true,
+      keepDirection: true,
     })
-    expect(graphRules(settings('listing', '3', 'all', false))).toEqual({
+    expect(graphRules(settings('listing', '3', 'all', false, false))).toEqual({
       direction: 'listing',
       depth: { blockedBy: 3, related: Infinity },
       consecutive: false,
+      keepDirection: false,
     })
   })
 
@@ -136,20 +143,27 @@ describe('graphRules', () => {
 
     // The graph by brute force: every walk from the root of up to
     // `MAX_STEPS` links, in the directions the rules follow, where a link
-    // of a kind is taken only as one of the first `depth` steps and, with
-    // `consecutive`, only if it's the walk's first link's kind. Each node's layer
-    // is its shortest walk; the edges are every link a walk takes (one per
-    // pair, `blockedBy` when both kinds join it).
+    // of a kind is taken only as one of the first `depth` steps, with
+    // `consecutive` only if it's the walk's first link's kind, and with
+    // `keepDirection` only the way the walk's first step went. A step
+    // down (to a listed task) is a row lower, a step up (to a listing
+    // task) a row higher. Each node's layer is its shortest walk's row;
+    // of shortest walks in different rows, one below the root wins, then
+    // one in its row, then the nearest the root. The root stays in row 0.
+    // The edges are every link a walk takes (one per pair, `blockedBy`
+    // when both kinds join it).
     function expectedGraph(
       root: string,
       rules: GraphRules
     ): { layers: Map<string, number>; edges: string[] } {
+      type Step = 'down' | 'up'
       const links = (id: string, kind: LinkKind) => [
         ...(rules.direction === 'listing'
           ? []
           : (lookup.tasks.get(id)?.content[kind] ?? []).map((to) => ({
               to,
               edge: `${id}>${to}`,
+              step: 'down' as Step,
             }))),
         ...(rules.direction === 'listed'
           ? []
@@ -158,27 +172,53 @@ describe('graphRules', () => {
               .map((other) => ({
                 to: other.task.id,
                 edge: `${other.task.id}>${id}`,
+                step: 'up' as Step,
               }))),
       ]
-      const layers = new Map([[root, 0]])
+      // Smaller is better: below the root, its row, above; then nearer
+      const rank = (row: number) =>
+        (row > 0 ? 0 : row === 0 ? 1 : 2) * 1000 + Math.abs(row)
+      const best = new Map([[root, { steps: 0, row: 0 }]])
       const edges = new Map<string, LinkKind>()
-      const walk = (id: string, steps: number, first: LinkKind | undefined) => {
+      const walk = (
+        id: string,
+        steps: number,
+        row: number,
+        first: LinkKind | undefined,
+        way: Step | undefined
+      ) => {
         if (steps === MAX_STEPS) return
         for (const kind of LINK_KINDS) {
           if (steps >= rules.depth[kind]) continue
           if (rules.consecutive && first !== undefined && kind !== first) {
             continue
           }
-          for (const { to, edge } of links(id, kind)) {
+          for (const { to, edge, step } of links(id, kind)) {
+            if (rules.keepDirection && way !== undefined && step !== way) {
+              continue
+            }
             if (edges.get(edge) !== 'blockedBy') edges.set(edge, kind)
-            layers.set(to, Math.min(layers.get(to) ?? Infinity, steps + 1))
-            walk(to, steps + 1, first ?? kind)
+            const next = {
+              steps: steps + 1,
+              row: row + (step === 'down' ? 1 : -1),
+            }
+            const known = best.get(to)
+            if (
+              to !== root &&
+              (known === undefined ||
+                next.steps < known.steps ||
+                (next.steps === known.steps &&
+                  rank(next.row) < rank(known.row)))
+            ) {
+              best.set(to, next)
+            }
+            walk(to, next.steps, next.row, first ?? kind, way ?? step)
           }
         }
       }
-      walk(root, 0, undefined)
+      walk(root, 0, 0, undefined, undefined)
       return {
-        layers,
+        layers: new Map([...best].map(([id, { row }]) => [id, row])),
         edges: [...edges].map(([edge, kind]) => `${edge} ${kind}`).sort(),
       }
     }
@@ -186,7 +226,7 @@ describe('graphRules', () => {
     it('gives every combination of settings the graph its rules describe', () => {
       for (const choice of EVERY_SETTING) {
         const rules = graphRules(choice)
-        for (const root of ['a', 'c', 'e']) {
+        for (const root of ['a', 'b', 'c', 'e']) {
           const graph = traverseGraph(root, lookup, rules)
           const expected = expectedGraph(root, rules)
           const message = `${root} ${JSON.stringify(choice)}`
@@ -239,17 +279,20 @@ describe('graphRules', () => {
         return { x: Number(match[1]), y: Number(match[2]) }
       }
 
-      // From each root, in every direction, with every link followed:
-      // each blockedBy edge's arrowhead has its tip where the route meets
-      // the blocked task (the edge's `from`, which lists the blocker), on
-      // that task's border, and no related edge has one
+      // From each root, in every direction, with every link followed,
+      // paths keeping their direction or not: each blockedBy edge's
+      // arrowhead has its tip where the route meets the blocked task (the
+      // edge's `from`, which lists the blocker), on that task's bottom,
+      // pointing up, and no related edge has one
       function expectArrowheads(lookup: GraphLookup, roots: string[]) {
         for (const { value: direction } of DIRECTIONS) {
-          for (const root of roots) {
+          for (const [root, keep] of roots.flatMap((root) =>
+            [true, false].map((keep) => [root, keep] as const)
+          )) {
             const graph = traverseGraph(
               root,
               lookup,
-              graphRules(settings(direction, 'all', 'all', false))
+              graphRules(settings(direction, 'all', 'all', false, keep))
             )
             if (graph === undefined) throw new Error(`No graph for ${root}`)
             const layout = layoutGraph(
@@ -277,12 +320,18 @@ describe('graphRules', () => {
               const tip = tipOf(shape.arrow)
               expect(tip.x, message).toBeCloseTo(start.x, 2)
               expect(tip.y, message).toBeCloseTo(start.y, 2)
-              const onBlockedBorder =
-                (Math.abs(tip.y - blocked.y) < 0.01 ||
-                  Math.abs(tip.y - (blocked.y + blocked.height)) < 0.01) &&
+              // On the blocked task's bottom, pointing up into it: every
+              // blockedBy arrow points upward, from the blocker below
+              const onBlockedBottom =
+                Math.abs(tip.y - (blocked.y + blocked.height)) < 0.01 &&
                 tip.x >= blocked.x - 0.01 &&
                 tip.x <= blocked.x + blocked.width + 0.01
-              expect(onBlockedBorder, message).toBe(true)
+              expect(onBlockedBottom, message).toBe(true)
+              const base = [...shape.arrow.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)]
+                .slice(1)
+                .map((match) => Number(match[2]))
+              expect(base.length, message).toBeGreaterThan(0)
+              for (const y of base) expect(y, message).toBeGreaterThan(tip.y)
             })
           }
         }
@@ -327,6 +376,16 @@ describe('changedLinkSettings', () => {
     expect(changedLinkSettings(settings('both', 'off', 'all'))).toBe(3)
     expect(changedLinkSettings(settings('listed', 'all', '1', false))).toBe(1)
     expect(changedLinkSettings(settings('both', 'off', 'all', false))).toBe(4)
+    expect(changedLinkSettings(settings('both', 'all', '1', true, false))).toBe(
+      2
+    )
+    // Counted with every direction, though it only matters both ways
+    expect(
+      changedLinkSettings(settings('listed', 'all', '1', true, false))
+    ).toBe(1)
+    expect(
+      changedLinkSettings(settings('both', 'off', 'all', false, false))
+    ).toBe(5)
   })
 
   it('is 0 only for the start', () => {
@@ -338,12 +397,24 @@ describe('changedLinkSettings', () => {
 })
 
 describe('describeLinkSettings', () => {
-  it('names the direction, each kind’s depth and consecutive links', () => {
+  it('names the direction, each kind’s depth and both rules', () => {
     expect(describeLinkSettings(DEFAULT_LINK_SETTINGS)).toBe(
-      'What each task lists; Blocked by: All; Related: 1; Consecutive links of one kind'
+      'What each task lists; Blocked by: All; Related: 1; Consecutive links of one kind; Keep each path’s direction'
     )
-    expect(describeLinkSettings(settings('listing', 'off', '3', false))).toBe(
-      'Tasks that list it; Blocked by: Off; Related: 3; Links of any kind along a path'
+    expect(
+      describeLinkSettings(settings('listing', 'off', '3', false, false))
+    ).toBe(
+      'Tasks that list it; Blocked by: Off; Related: 3; Links of any kind along a path; Paths may change direction'
     )
+  })
+})
+
+describe('keepsDirection', () => {
+  it('matters only when links are followed both ways', () => {
+    expect(DIRECTIONS.map(({ value }) => keepsDirection(value))).toEqual([
+      false,
+      false,
+      true,
+    ])
   })
 })

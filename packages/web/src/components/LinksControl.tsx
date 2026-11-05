@@ -17,6 +17,10 @@ import {
   DEPTHS,
   describeLinkSettings,
   DIRECTIONS,
+  KEEP_DIRECTION_DISABLED,
+  KEEP_DIRECTION_HINT,
+  KEEP_DIRECTION_LABEL,
+  keepsDirection,
   LINK_KIND_STYLES,
 } from '@monorepo/web/src/graphLinks'
 import type {
@@ -33,8 +37,10 @@ const depthOptions = DEPTHS.map(
 // The Graph's Links control, in its controls row between the root
 // combobox and the eye: a button that opens a panel (a `Popover`, dialog
 // "Links") setting which way the graph follows links and how deep each
-// kind goes (`graphLinks.ts`), and whether a path keeps to the kind of its
-// first link (a checkbox, with a hint). Every change applies at once. The button
+// kind goes (`graphLinks.ts`), whether a path keeps to the kind of its
+// first link and whether it keeps the direction of its first step (two
+// checkboxes, each with a hint; the second only with Both ways, otherwise
+// disabled). Every change applies at once. The button
 // says how many settings differ from the start ("Links · 2"), and its
 // tooltip says what they are; the panel's Reset goes back to the start.
 // `compact`: the button shows only its icon (and the count), for a narrow
@@ -48,7 +54,6 @@ export function LinksControl({
   onChange: (settings: GraphLinkSettings) => void
   compact: boolean
 }) {
-  const hintId = useId()
   const [open, setOpen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   // The panel takes the focus on its first control (the checked
@@ -127,29 +132,29 @@ export function LinksControl({
             )
           })}
         </div>
-        {/* Consecutive links, with a hint that wraps to the panel's width
-            rather than widening it */}
-        <label className="mt-1.5 flex items-center gap-2 text-xs text-label">
-          <input
-            type="checkbox"
-            checked={settings.consecutive}
-            aria-describedby={hintId}
-            onChange={(event) => {
-              onChange({
-                ...settings,
-                consecutive: event.target.checked,
-              })
-            }}
-            className="size-3.5 shrink-0 accent-system-blue"
-          />
-          {CONSECUTIVE_LABEL}
-        </label>
-        <p
-          id={hintId}
-          className="w-0 min-w-full pl-5.5 text-[11px] text-label-secondary"
-        >
-          {CONSECUTIVE_HINT}
-        </p>
+        <RuleCheckbox
+          label={CONSECUTIVE_LABEL}
+          hint={CONSECUTIVE_HINT}
+          checked={settings.consecutive}
+          onChange={(consecutive) => {
+            onChange({ ...settings, consecutive })
+          }}
+        />
+        {/* Only matters when links are followed both ways: otherwise
+            shown disabled, keeping its value */}
+        <RuleCheckbox
+          label={KEEP_DIRECTION_LABEL}
+          hint={KEEP_DIRECTION_HINT}
+          checked={settings.keepDirection}
+          disabledTitle={
+            keepsDirection(settings.direction)
+              ? undefined
+              : KEEP_DIRECTION_DISABLED
+          }
+          onChange={(keepDirection) => {
+            onChange({ ...settings, keepDirection })
+          }}
+        />
         <div className="mt-0.5 flex justify-end">
           <ResetButton
             disabled={changed === 0}
@@ -160,6 +165,52 @@ export function LinksControl({
         </div>
       </div>
     </Popover>
+  )
+}
+
+// A traversal rule's checkbox, with a hint under it that wraps to the
+// panel's width rather than widening it. With `disabledTitle` it's shown
+// dimmed and can't be changed, the title saying why (like a disabled
+// `SegmentedControl` segment).
+function RuleCheckbox({
+  label,
+  hint,
+  checked,
+  disabledTitle,
+  onChange,
+}: {
+  label: string
+  hint: string
+  checked: boolean
+  disabledTitle?: string | undefined
+  onChange: (checked: boolean) => void
+}) {
+  const hintId = useId()
+  const disabled = disabledTitle !== undefined
+  return (
+    <div title={disabledTitle} className="mt-1.5 flex flex-col gap-1.5">
+      <label
+        className={`flex items-center gap-2 text-xs ${disabled ? 'text-label-tertiary' : 'text-label'}`}
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          aria-describedby={hintId}
+          onChange={(event) => {
+            onChange(event.target.checked)
+          }}
+          className="size-3.5 shrink-0 accent-system-blue disabled:opacity-50"
+        />
+        {label}
+      </label>
+      <p
+        id={hintId}
+        className={`w-0 min-w-full pl-5.5 text-[11px] ${disabled ? 'text-label-tertiary' : 'text-label-secondary'}`}
+      >
+        {hint}
+      </p>
+    </div>
   )
 }
 

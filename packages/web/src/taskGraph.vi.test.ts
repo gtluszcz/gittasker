@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskDto } from '@monorepo/server/src/messages'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
-import { DEFAULT_GRAPH_RULES, traverseGraph } from '@monorepo/web/src/taskGraph'
+import {
+  betterRow,
+  DEFAULT_GRAPH_RULES,
+  traverseGraph,
+} from '@monorepo/web/src/taskGraph'
 import type {
   GraphLookup,
   GraphRules,
@@ -61,12 +65,13 @@ function edgesOf(graph: TaskGraph | undefined): string[] {
   )
 }
 
-// Both kinds followed all the way, in any order: most tests follow every
-// link
+// Both kinds followed all the way, in any order, paths free to turn: most
+// tests follow every link
 const ALL_THE_WAY: GraphRules = {
   direction: 'listed',
   depth: { blockedBy: Infinity, related: Infinity },
   consecutive: false,
+  keepDirection: false,
 }
 
 function traverse(
@@ -248,6 +253,7 @@ describe('traverseGraph', () => {
       direction: 'listed',
       depth: { blockedBy: Infinity, related: 1 },
       consecutive: true,
+      keepDirection: true,
     })
     expect(nodesOf(traverseGraph('a', lookup))).toEqual([
       'a@0',
@@ -286,12 +292,12 @@ describe('traverseGraph', () => {
       expect(nodesOf(graph)).toEqual(['a@0', 'r@1'])
     })
 
-    it('follows the tasks that list a task, edges still pointing to the listed one', () => {
+    it('follows the tasks that list a task, above it, edges still pointing to the listed one', () => {
       const graph = traverse('b', lookup, {
         ...ALL_THE_WAY,
         direction: 'listing',
       })
-      expect(nodesOf(graph)).toEqual(['b@0', 'a@1', 'relater@1', 'lister@2'])
+      expect(nodesOf(graph)).toEqual(['b@0', 'a@-1', 'relater@-1', 'lister@-2'])
       expect(edgesOf(graph)).toEqual([
         'a>b blockedBy',
         'relater>b related',
@@ -299,7 +305,9 @@ describe('traverseGraph', () => {
       ])
     })
 
-    it('follows links both ways', () => {
+    it('follows links both ways, what it lists below and what lists it above', () => {
+      // Paths free to turn: A lists B (the root) and R, so R, down from
+      // A, is in the root's row
       const graph = traverse('b', lookup, {
         ...ALL_THE_WAY,
         direction: 'both',
@@ -307,11 +315,11 @@ describe('traverseGraph', () => {
       expect(nodesOf(graph)).toEqual([
         'b@0',
         'c@1',
-        'a@1',
+        'a@-1',
         'rb@1',
-        'relater@1',
-        'lister@2',
-        'r@2',
+        'relater@-1',
+        'lister@-2',
+        'r@0',
       ])
       expect(edgesOf(graph)).toEqual([
         'b>c blockedBy',
@@ -389,6 +397,7 @@ describe('traverseGraph', () => {
           direction: 'listed',
           depth: { blockedBy: 1, related: 1 },
           consecutive,
+          keepDirection: true,
         })
         expect(nodesOf(graph)).toEqual(['a@0', 'b@1'])
       }
@@ -459,13 +468,141 @@ describe('traverseGraph', () => {
       ])
       for (const direction of ['listing', 'both'] as const) {
         const graph = traverse('root', lookup, { ...rule, direction })
-        expect(nodesOf(graph)).toEqual(['root@0', 'b@1', 's@1'])
+        expect(nodesOf(graph)).toEqual(['root@0', 'b@-1', 's@-1'])
         const all = nodesOf(
           traverse('root', lookup, { ...ALL_THE_WAY, direction })
         )
-        expect(all).toContain('r@2')
-        expect(all).toContain('c@2')
+        expect(all).toContain('r@-2')
+        expect(all).toContain('c@-2')
       }
     })
+  })
+
+  describe('placement above and below the root', () => {
+    // A chain: top lists mid, mid lists root, root lists low, low lists
+    // bottom; and a sibling, which lists low too
+    const lookup = lookupOf([
+      task('top', { blockedBy: ['mid'] }),
+      task('mid', { blockedBy: ['root'] }),
+      task('root', { blockedBy: ['low'] }),
+      task('low', { blockedBy: ['bottom'] }),
+      task('bottom'),
+      task('sibling', { blockedBy: ['low'] }),
+    ])
+    const free: GraphRules = { ...ALL_THE_WAY, keepDirection: false }
+    const keep: GraphRules = { ...ALL_THE_WAY, keepDirection: true }
+
+    it('puts what the root lists below it, the root at the top', () => {
+      for (const rules of [free, keep]) {
+        expect(nodesOf(traverse('root', lookup, rules))).toEqual([
+          'root@0',
+          'low@1',
+          'bottom@2',
+        ])
+      }
+    })
+
+    it('puts the tasks that list the root above it, the root at the bottom', () => {
+      for (const rules of [free, keep]) {
+        expect(
+          nodesOf(traverse('root', lookup, { ...rules, direction: 'listing' }))
+        ).toEqual(['root@0', 'mid@-1', 'top@-2'])
+      }
+    })
+
+    it('puts the root in the middle both ways, keeping each path’s direction', () => {
+      const graph = traverse('root', lookup, { ...keep, direction: 'both' })
+      // The sibling is reached only by going down to low, then up
+      expect(nodesOf(graph)).toEqual([
+        'root@0',
+        'low@1',
+        'mid@-1',
+        'bottom@2',
+        'top@-2',
+      ])
+      // The link the rule doesn't follow isn't drawn
+      expect(edgesOf(graph)).not.toContain('sibling>low blockedBy')
+    })
+
+    it('lets a path turn without the rule, placing tasks by its steps', () => {
+      const graph = traverse('root', lookup, { ...free, direction: 'both' })
+      // Down to low, then up to the sibling: the root's row
+      expect(nodesOf(graph)).toEqual([
+        'root@0',
+        'low@1',
+        'mid@-1',
+        'bottom@2',
+        'sibling@0',
+        'top@-2',
+      ])
+      expect(edgesOf(graph)).toContain('sibling>low blockedBy')
+    })
+
+    it('counts depth in steps from the root, up or down', () => {
+      const graph = traverse('root', lookup, {
+        ...keep,
+        direction: 'both',
+        depth: { blockedBy: 1, related: 1 },
+      })
+      expect(nodesOf(graph)).toEqual(['root@0', 'low@1', 'mid@-1'])
+    })
+
+    it('puts a task as near both ways below the root (ties go below)', () => {
+      // The root and A list each other: A is one step down and one up
+      const cycle = lookupOf([
+        task('root', { blockedBy: ['a'] }),
+        task('a', { blockedBy: ['root'] }),
+      ])
+      for (const rules of [free, keep]) {
+        const graph = traverse('root', cycle, { ...rules, direction: 'both' })
+        expect(nodesOf(graph)).toEqual(['root@0', 'a@1'])
+        expect(edgesOf(graph)).toEqual(['root>a blockedBy', 'a>root blockedBy'])
+      }
+    })
+
+    it('puts a task by its shortest path, ties going below, then to the root’s row', () => {
+      // Root lists A and is listed by P. T is listed by A (2 down) and
+      // lists P (2 up): below. U lists A (down, then up: the root's row)
+      // and lists P (2 up): the root's row.
+      const lookup = lookupOf([
+        task('root', { blockedBy: ['a'] }),
+        task('a', { blockedBy: ['t'] }),
+        task('p', { blockedBy: ['root'] }),
+        task('t', { blockedBy: ['p'] }),
+        task('u', { blockedBy: ['a', 'p'] }),
+      ])
+      const graph = traverse('root', lookup, { ...free, direction: 'both' })
+      expect(nodesOf(graph)).toContain('t@2')
+      expect(nodesOf(graph)).toContain('u@0')
+      // Keeping each path's direction, U is only reached going up
+      const kept = traverse('root', lookup, { ...keep, direction: 'both' })
+      expect(nodesOf(kept)).toContain('t@2')
+      expect(nodesOf(kept)).toContain('u@-2')
+    })
+
+    it('never moves the root, even when a path comes back to it', () => {
+      const cycle = lookupOf([
+        task('root', { blockedBy: ['a'] }),
+        task('a', { blockedBy: ['b'] }),
+        task('b', { blockedBy: ['root'] }),
+      ])
+      for (const direction of ['listed', 'listing', 'both'] as const) {
+        const graph = traverse('root', cycle, { ...free, direction })
+        expect(graph?.nodes[0]).toMatchObject({ id: 'root', layer: 0 })
+      }
+    })
+  })
+})
+
+describe('betterRow', () => {
+  it('prefers below the root, then its row, then above, then nearer', () => {
+    expect(betterRow(1, 0)).toBe(true)
+    expect(betterRow(3, -1)).toBe(true)
+    expect(betterRow(0, -1)).toBe(true)
+    expect(betterRow(1, 3)).toBe(true)
+    expect(betterRow(-1, -2)).toBe(true)
+    expect(betterRow(0, 2)).toBe(false)
+    expect(betterRow(-1, 0)).toBe(false)
+    expect(betterRow(2, 2)).toBe(false)
   })
 })

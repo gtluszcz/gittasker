@@ -65,21 +65,36 @@ export type GraphLinkSettings = {
   depth: Readonly<Record<LinkKind, DepthChoice>>
   // Consecutive links of one kind (`GraphRules.consecutive`)
   consecutive: boolean
+  // Each path keeping its direction (`GraphRules.keepDirection`; only
+  // matters with `both`, but kept, and counted, with every direction)
+  keepDirection: boolean
 }
 
 // The start (`DEFAULT_GRAPH_RULES`, the user's decisions): what each task
 // lists, Blocked by all the way, Related one step, consecutive links of
-// one kind
+// one kind, each path keeping its direction
 export const DEFAULT_LINK_SETTINGS: GraphLinkSettings = {
   direction: 'listed',
   depth: { blockedBy: 'all', related: '1' },
   consecutive: true,
+  keepDirection: true,
 }
 
-// The rule's checkbox in the Links panel, and its hint
+// The rules' checkboxes in the Links panel, and their hints
 export const CONSECUTIVE_LABEL = 'Consecutive links of one kind'
 export const CONSECUTIVE_HINT =
   'A path from the root follows only the kind of its first link.'
+export const KEEP_DIRECTION_LABEL = 'Keep each path’s direction'
+export const KEEP_DIRECTION_HINT =
+  'A path from the root goes only down, to what tasks list, or only up, to the tasks that list them.'
+// The checkbox's tooltip while it doesn't apply (any direction but Both
+// ways), where it's shown disabled
+export const KEEP_DIRECTION_DISABLED = 'Only matters with Both ways'
+
+// Whether each path's direction matters for `direction`: only when links
+// are followed both ways
+export const keepsDirection = (direction: GraphDirection): boolean =>
+  direction === 'both'
 
 // A depth choice's number of steps (every choice is in `DEPTHS`)
 const depthOf = (choice: DepthChoice): number =>
@@ -94,16 +109,19 @@ export function graphRules(settings: GraphLinkSettings): GraphRules {
       related: depthOf(settings.depth.related),
     },
     consecutive: settings.consecutive,
+    keepDirection: settings.keepDirection,
   }
 }
 
-// How many of the settings (the direction, each kind's depth and
-// consecutive links) differ from the start: what the Links button shows ("Links · 2"), so a
-// narrowed graph isn't mistaken for the whole picture
+// How many of the settings (the direction, each kind's depth, consecutive
+// links and keeping each path's direction) differ from the start: what
+// the Links button shows ("Links · 2"), so a narrowed graph isn't
+// mistaken for the whole picture
 export function changedLinkSettings(settings: GraphLinkSettings): number {
   return (
     (settings.direction === DEFAULT_LINK_SETTINGS.direction ? 0 : 1) +
     (settings.consecutive === DEFAULT_LINK_SETTINGS.consecutive ? 0 : 1) +
+    (settings.keepDirection === DEFAULT_LINK_SETTINGS.keepDirection ? 0 : 1) +
     LINK_KINDS.filter(
       (kind) => settings.depth[kind] !== DEFAULT_LINK_SETTINGS.depth[kind]
     ).length
@@ -111,7 +129,8 @@ export function changedLinkSettings(settings: GraphLinkSettings): number {
 }
 
 // The settings in words, for the Links button's tooltip, e.g. "Tasks that
-// list it; Blocked by: All; Related: Off; Links of any kind along a path"
+// list it; Blocked by: All; Related: Off; Links of any kind along a path;
+// Keep each path’s direction"
 export function describeLinkSettings(settings: GraphLinkSettings): string {
   const direction =
     DIRECTIONS.find((option) => option.value === settings.direction)?.label ??
@@ -125,5 +144,8 @@ export function describeLinkSettings(settings: GraphLinkSettings): string {
   const rule = settings.consecutive
     ? CONSECUTIVE_LABEL
     : 'Links of any kind along a path'
-  return [direction, ...depths, rule].join('; ')
+  const way = settings.keepDirection
+    ? KEEP_DIRECTION_LABEL
+    : 'Paths may change direction'
+  return [direction, ...depths, rule, way].join('; ')
 }

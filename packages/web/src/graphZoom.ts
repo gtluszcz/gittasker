@@ -99,6 +99,22 @@ export function startPan(zoom: number, margin: number): GraphPan {
   return { x: 0, y: -margin / zoom }
 }
 
+// Where a newly picked root's graph starts (the orchestrator's default):
+// with nothing above the root, the root centred sideways near the top
+// (`startPan`); with rows above it (tasks that list it), the root centred
+// in the view, so both sides are in view. `rootHeight` is the root card's
+// height at 100%, `viewHeight` the view's in screen pixels.
+export function startView(
+  rowsAbove: boolean,
+  rootHeight: number,
+  viewHeight: number,
+  zoom: number,
+  margin: number
+): GraphPan {
+  if (!rowsAbove) return startPan(zoom, margin)
+  return { x: 0, y: rootHeight / 2 - viewHeight / 2 / zoom }
+}
+
 type Size = { width: number; height: number }
 
 // Fitting the whole graph (`graph`, its size at 100%) in the view
