@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { TaskCard } from '@monorepo/web/src/components/TaskCard'
+import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
 import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
 import type { EdgeShape } from '@monorepo/web/src/edgePath'
 import {
@@ -59,6 +59,10 @@ export type GraphCanvasControls = {
   // Zooms to fit the whole graph in the pane (never above 100%), showing
   // all of it
   fit: () => void
+  // The pan as it is now, even before it's saved in the pane's state (a
+  // root left within moments of a scroll), for the history of roots;
+  // `undefined` before a new root's start view is worked out
+  pan: () => GraphPan | undefined
 }
 
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
@@ -89,6 +93,8 @@ export function GraphCanvas({
   zoom,
   onZoomChange,
   onOpenTask,
+  onMakeRoot,
+  focusRoot,
 }: {
   // The scroller, where the dialog looks for the node to focus
   ref: RefObject<HTMLDivElement | null>
@@ -101,6 +107,11 @@ export function GraphCanvas({
   zoom: number
   onZoomChange: (zoom: number) => void
   onOpenTask: (taskId: string) => void
+  // A task card's Shift+click or Shift+Enter (`rootGesture.ts`)
+  onMakeRoot: (taskId: string) => void
+  // Whether the root's card takes the focus once the canvas is first laid
+  // out (a root picked from a card that had it); read when it opens
+  focusRoot: boolean
 }) {
   const scroller = ref
   // The drawing's box: as large as the drawing at the zoom
@@ -134,6 +145,16 @@ export function GraphCanvas({
     viewSize,
   })
   useImperativeHandle(controls, () => view, [view])
+  // The root's card is focusable once it's placed (not hidden any more);
+  // without scrolling, so the view stays where `useView` put it
+  const focusing = useRef(focusRoot)
+  useLayoutEffect(() => {
+    if (!focusing.current || layout === undefined || rootId === undefined) {
+      return
+    }
+    focusing.current = false
+    taskCard(scroller.current, rootId)?.focus({ preventScroll: true })
+  }, [scroller, layout, rootId])
   const [dragging, setDragging] = useDragToPan(scroller)
   const width = layout?.width ?? 0
   const height = layout?.height ?? 0
@@ -201,9 +222,9 @@ export function GraphCanvas({
               />
             )}
             {/* In the traversal's order, layer by layer. Before the
-                layout, unplaced and hidden, to be measured. A node not at
-                either end of a hovered edge is dimmed (`data-dimmed`, set
-                by `Edges`) */}
+                layout, unplaced and hidden, to be measured. A node the
+                hovered edge or card doesn't light is dimmed
+                (`data-dimmed`, set by `Edges`) */}
             <ul
               ref={list}
               aria-label="Tasks in the graph"
@@ -217,6 +238,7 @@ export function GraphCanvas({
                     key={node.id}
                     task={node.task}
                     onOpen={onOpenTask}
+                    onMakeRoot={onMakeRoot}
                     style={style}
                   />
                 ) : (
@@ -705,6 +727,7 @@ function useView({
         zoomAt(next, undefined)
       },
       fit,
+      pan: () => (starting.current ? undefined : current.current),
     }
   })
 

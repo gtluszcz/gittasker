@@ -2,6 +2,8 @@ import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
 import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
 import { DEFAULT_LINK_SETTINGS } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
+import { EMPTY_GRAPH_HISTORY } from '@monorepo/web/src/graphHistory'
+import type { GraphHistory } from '@monorepo/web/src/graphHistory'
 
 // Where a Graph pane's canvas is panned to, relative to the root's card,
 // so the view stays put while the graph changes around it (a task added,
@@ -40,14 +42,19 @@ export type GraphPaneState = {
   // The canvas's scale, 1 for 100% (`graphZoom.ts`), set by pinching,
   // Ctrl/Cmd + wheel and the zoom controls
   zoom: number
+  // The roots shown before and, after going back, after this one, for the
+  // Back and Forward buttons (`graphHistory.ts`); a split's new pane gets
+  // a copy, so both can go back
+  history: GraphHistory
 }
 
 // A new Graph: no root, the board's default subtitle, the start link
-// settings, at 100%
+// settings, at 100%, with no history
 export const INITIAL_GRAPH_PANE: GraphPaneState = {
   root: undefined,
   subtitle: DEFAULT_SUBTITLE,
   links: DEFAULT_LINK_SETTINGS,
   pan: undefined,
   zoom: 1,
+  history: EMPTY_GRAPH_HISTORY,
 }

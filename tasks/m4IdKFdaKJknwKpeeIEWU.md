@@ -1,9 +1,9 @@
 ---
-title: Highlight a Graph edge's two cards on hover
+title: Highlight a Graph edge's or card's links on hover
 version: 8
 type: feature
 status: finished
-updatedAt: 2026-11-05T18:44:30.900Z
+updatedAt: 2026-11-05T18:52:15.993Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
   Hovering in the Graph dims everything not connected to what's hovered
@@ -232,6 +232,19 @@ card clicks work as before. Checks pass, PR open.
   - Screenshots of a card hovered, at 40% zoom: `h2-card-hover-light.png`
     and `h2-card-hover-dark.png`, in the same folder.
 - `yarn lint` and `yarn test` pass.
+- Retitled from "Highlight a Graph edge's two cards on hover", since the
+  task now covers card hover too.
+- Merged main after PR #50 (Shift+click a card to make it the root, and
+  Back and Forward through the roots) was merged.
+  - The canvas code merged without conflicts.
+  - AGENTS.md conflicted: both PRs added a paragraph at the same place.
+    Both are kept, Shift+click first.
+  - Checked in headless Chrome after the merge:
+    - Shift+click on a hovered card makes it the root, with no dialog.
+    - Hovering cards and lines lights and dims as before in the new
+      root's graph, after Back and after Forward.
+    - The canvas is remounted on a root change, so the hover starts
+      afresh. Nothing is lit until the pointer moves.
 
 ### Follow-ups
 

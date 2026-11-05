@@ -1,8 +1,8 @@
 import { GROUP_GAP, rowOf, TOLERANCE } from '@monorepo/web/src/boardToolbarFit'
 
 // How the Graph's controls row (`components/GraphToolbar.tsx`) fits one
-// line at any pane width, like the board's (`boardToolbarFit.ts`): the
-// root combobox takes the free space and shrinks first, down to
+// line at any pane width, like the board's (`boardToolbarFit.ts`): Back
+// and Forward at its start never change; the root combobox takes the free space and shrinks first, down to
 // `ROOT_MIN_WIDTH`; past that, the controls at the right end take more
 // compact steps: first the Links button keeps only its icon, then the
 // zoom controls fold into their level's menu. Pure: the row measures the controls (each in every form
@@ -26,6 +26,8 @@ export type GraphToolbarStep = {
 // own), and the row's
 export type GraphToolbarWidths = {
   available: number
+  // Back and Forward, at the start of the row in every step
+  history: number
   links: { full: number; icon: number }
   zoom: { full: number; folded: number }
   // The eye button
@@ -50,6 +52,8 @@ export function graphStepWidth(
   widths: GraphToolbarWidths
 ): number {
   return (
+    widths.history +
+    GROUP_GAP +
     ROOT_MIN_WIDTH +
     GROUP_GAP +
     rowOf([widths.links[step.links], widths.zoom[step.zoom], widths.subtitle])
