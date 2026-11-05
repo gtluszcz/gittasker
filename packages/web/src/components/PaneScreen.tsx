@@ -271,7 +271,7 @@ function Pane({
       }}
       className="absolute flex flex-col"
     >
-      <header className="flex shrink-0 items-center gap-2 px-2 py-1">
+      <header className="flex shrink-0 items-center gap-2 p-1">
         <ViewPicker view={viewId} onChange={setView} />
         <div className="ml-auto flex items-center gap-0.5">
           <PaneButton
@@ -307,7 +307,7 @@ function Pane({
         </div>
       </header>
       {/* The view's controls row */}
-      <div ref={setToolbarSlot} className="shrink-0 px-2 pb-1 empty:hidden" />
+      <div ref={setToolbarSlot} className="shrink-0 px-1 pb-1 empty:hidden" />
       {/* The view scrolls its own content */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <PaneToolbarSlotContext value={toolbarSlot}>
