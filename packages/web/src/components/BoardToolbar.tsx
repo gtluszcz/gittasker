@@ -21,14 +21,16 @@ import { Eye } from '@monorepo/web/src/components/icons/Eye'
 import { RectangleSplit1x3 } from '@monorepo/web/src/components/icons/RectangleSplit1x3'
 import { RectangleSplit3x1 } from '@monorepo/web/src/components/icons/RectangleSplit3x1'
 import { SegmentedControl } from '@monorepo/web/src/components/SegmentedControl'
+import { CONTROL_ICON } from '@monorepo/web/src/controls'
 import type { SegmentedOption } from '@monorepo/web/src/components/SegmentedControl'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
-// The row above the board, on the project page: the controls that change
-// what the board shows. The filters at the left end (their chips wrap onto
-// more lines), the grouping selectors (dropdowns), the layout switcher and
-// the cards' subtitle picker (the eye) on the right, in one row (it wraps only when the window is too narrow
-// for them). Add new board controls here.
+// The board view's controls row, under its pane's header: the controls
+// that change what the board shows. The filters at the left end (their
+// chips wrap onto more lines), the grouping selectors (dropdowns), the
+// layout switcher and the cards' subtitle picker (the eye) on the right,
+// in one row (it wraps only when the pane is too narrow for them). Add new
+// board controls here.
 export function BoardToolbar({
   tasks,
   filters,
@@ -40,7 +42,7 @@ export function BoardToolbar({
   onFiltersChange: (filters: readonly BoardFilter<BoardFieldId>[]) => void
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start gap-x-5 gap-y-2">
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
       {/* Every field the board can group by is a filter's dimension */}
       <BoardFilters
         fields={BOARD_FIELDS}
@@ -49,7 +51,7 @@ export function BoardToolbar({
         filters={filters}
         onChange={onFiltersChange}
       />
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
         <GroupingSelectors />
         {/* Side by side, even when the row wraps */}
         <div className="flex items-center gap-2">
@@ -147,8 +149,16 @@ function SelectorText({ name, value }: { name: string; value: string }) {
 }
 
 const layouts: readonly SegmentedOption<BoardLayout>[] = [
-  { value: 'horizontal', label: 'Horizontal', icon: <RectangleSplit3x1 /> },
-  { value: 'vertical', label: 'Vertical', icon: <RectangleSplit1x3 /> },
+  {
+    value: 'horizontal',
+    label: 'Horizontal',
+    icon: <RectangleSplit3x1 className={CONTROL_ICON} />,
+  },
+  {
+    value: 'vertical',
+    label: 'Vertical',
+    icon: <RectangleSplit1x3 className={CONTROL_ICON} />,
+  },
 ]
 
 const subtitleItems = SUBTITLE_ITEM_IDS.map(
@@ -166,7 +176,7 @@ function SubtitlePicker() {
   return (
     <DropdownMenu
       label="Card subtitle"
-      trigger={<Eye />}
+      trigger={<Eye className={CONTROL_ICON} />}
       triggerLabel="Card subtitle"
       items={subtitleItems}
       selection={{ mode: 'many', values: subtitle, onChange: setSubtitle }}

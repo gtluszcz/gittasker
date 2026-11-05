@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { MouseEvent, ReactNode, RefObject } from 'react'
 import { describeBlockers } from '@monorepo/web/src/blockers'
 import type { Blocker, BlockerLookup } from '@monorepo/web/src/blockers'
@@ -48,6 +48,8 @@ export function TaskDialog({
   // dialog doesn't close it
   const pressedOutside = useRef(false)
   const taskId = task?.task.id
+  // Every board pane has its own dialog, so the title's id is unique
+  const titleId = useId()
 
   // The focus starts on the title, for a task just opened and for another
   // one shown in the same dialog (a related task: its button is gone).
@@ -71,7 +73,7 @@ export function TaskDialog({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby="task-dialog-title"
+      aria-labelledby={titleId}
       onClose={onClose}
       onMouseDown={(event) => {
         pressedOutside.current = isOutside(event)
@@ -88,7 +90,7 @@ export function TaskDialog({
             key={task.task.id}
             className="min-w-0 flex-1 px-8 pt-7 pb-8 md:overflow-y-auto md:overscroll-contain"
           >
-            <TaskMain task={task} titleRef={title} />
+            <TaskMain task={task} titleId={titleId} titleRef={title} />
           </div>
           <aside className="shrink-0 border-t border-separator bg-grouped px-6 pt-7 pb-8 md:w-80 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l">
             <TaskFields
@@ -119,9 +121,11 @@ export function TaskDialog({
 // before format version 4) and the body
 function TaskMain({
   task,
+  titleId,
   titleRef,
 }: {
   task: ParsedProjectTask
+  titleId: string
   titleRef: RefObject<HTMLHeadingElement | null>
 }) {
   const { content } = task
@@ -129,7 +133,7 @@ function TaskMain({
     <>
       <h2
         ref={titleRef}
-        id="task-dialog-title"
+        id={titleId}
         tabIndex={-1}
         className="pr-10 text-2xl leading-tight font-bold tracking-tight text-label outline-none"
       >

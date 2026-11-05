@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { CONTROL_SIZE } from '@monorepo/web/src/controls'
 
 // The surface every dropdown panel of the app shares: the filters' panels
 // (`BoardFilters`) and the menus of `DropdownMenu`
@@ -90,6 +91,5 @@ export const popoverItemClass =
   'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-label hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue'
 
 // A dropdown's trigger button, like the Filter button: a quiet filled
-// pill as tall as the toolbar's segmented controls
-export const popoverTriggerClass =
-  'flex h-7 items-center gap-1.5 rounded-lg bg-fill px-3 text-[13px] text-label hover:bg-fill/70 focus-visible:outline-2 focus-visible:outline-system-blue disabled:text-label-tertiary disabled:hover:bg-fill'
+// pill of the controls' one size (`controls.ts`)
+export const popoverTriggerClass = `flex ${CONTROL_SIZE} items-center gap-1 rounded-md bg-fill px-2 text-label hover:bg-fill/70 focus-visible:outline-2 focus-visible:outline-system-blue disabled:text-label-tertiary disabled:hover:bg-fill`
