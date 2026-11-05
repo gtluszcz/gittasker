@@ -2,8 +2,8 @@
 title: Hide empty board columns and drop the lock
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-05T17:23:03.730Z
+status: in_progress
+updatedAt: 2026-11-05T17:26:52.256Z
 createdAt: 2026-11-05T17:14:34.970Z
 summary: >-
   The board shows only columns with tasks for every field and layout
