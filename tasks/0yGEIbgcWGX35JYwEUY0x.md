@@ -2,18 +2,17 @@
 title: Choose which links the Graph follows and how deep
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T16:54:01.940Z
+status: finished
+updatedAt: 2026-11-05T16:57:51.436Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
   Added a Links control to the Graph's controls row: per pane, which way
   links are followed (what each task lists, the tasks that list it, or
   both), how deep Blocked by and Related go (Off, 1, 2, 3, All) and a
-  checkbox for the strength rule (Blocked by is stronger than Related, so
-  no Related link after a Blocked by one on a path), with the redraw at
-  once, a count of changed settings on the button and a Reset. The start
-  is the user's decision: what each task lists, Blocked by All, Related
-  1, the rule on.
+  "Consecutive links of one kind" checkbox (a path from the root follows
+  only the kind of its first link), with the redraw at once, a count of
+  changed settings on the button and a Reset. The start: what each task
+  lists, Blocked by All, Related 1, consecutive on.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, a1YddpI18kVoJnIweIRyO]
@@ -112,9 +111,11 @@ blocking chain.
 
 ### Summary
 
-PR #45; review round 2 in progress (below). Each Graph pane now has a Links control between the root combobox and
-the eye. Its panel sets the direction and each link kind's depth; the
-graph redraws at once. The start settings are what each task lists,
+PR #45, after two review rounds (below). Each Graph pane now has a
+Links control between the root combobox and the eye. Its panel sets the
+direction, each link kind's depth and "Consecutive links of one kind"
+(review round 2, replacing round 1's strength rule); the graph redraws
+at once. The start settings are what each task lists,
 Blocked by All and Related 1 (the user's decision during the task). The
 button shows how many settings differ from the start ("Links · 2"), and
 in a very narrow pane it keeps only its icon.
@@ -220,7 +221,10 @@ In the session's scratchpad (not committed), this repo's tasks, 1280×800:
 - The combobox keeps at least 128px before the Links button drops its
   name, so at the 288px pane minimum the button is still whole.
 
-### Review round 1
+### Review round 1 (replaced by round 2)
+
+The rule below was rejected by the user in review round 2 and removed;
+it's kept here as history.
 
 The user's words: "I think blocked is a stronger relationship than
 related; if a chain goes through a stronger relationship I don't want to
@@ -315,6 +319,84 @@ zoom task WCado3gcz3YJL1IsvCyKs):
     and `l2-10-related-2-rule-on-dark.png`.
   - Rule off, they're drawn: `l2-08-related-2-rule-off-light.png` and
     `l2-09-related-2-rule-off-dark.png`.
+
+### Review round 2
+
+The user rejected round 1's strength rule: "lets do consecutive
+checkbox instead, each next link needs to be the same type as the first
+one from root when its checked". This overrides round 1.
+
+User's decisions (from the user, relayed by the orchestrator):
+
+- **Consecutive links:** when checked, a path from the root follows
+  only the kind of its first link. A path that starts with Blocked by
+  follows only Blocked by links, and one that starts with Related only
+  Related links. Mixed chains are never followed, in either order:
+  - root, related to B, B blocked by C doesn't show C;
+  - root, blocked by X, X related to Y doesn't show Y.
+- Unchecked, the graph is as it was before any rule: every kind from
+  every task, within the depths.
+- Depths per kind still apply, counted from the root.
+- Default: checked. This was the orchestrator's call, in line with the
+  user's earlier "on" for the rule it replaces. The button's count and
+  Reset include it.
+
+What was done:
+
+- **Removed:** the strength order (`LINK_STRENGTH`, its docs and the
+  panel's hint), since nothing else needed it. The kinds' fixed order
+  still decides that a task in both lists of another is one Blocked by
+  edge.
+- **Rule:** `consecutive` replaces `noWeakerAfterStronger` in the rules
+  and in the pane's settings.
+- **Traversal:** it visits pairs of a task and what its path may still
+  follow. The root may follow any kind; every other task follows
+  exactly one kind (with the box on), or any (off). Each pair is
+  visited once, by its shortest path, breadth first.
+  - A task reached by both a Blocked by path and a Related path goes on
+    along each, from each one's own length.
+  - Each task is still shown once, in its shallowest layer.
+  - Links the rule doesn't follow aren't drawn.
+- **Panel:** the checkbox "Consecutive links of one kind", with the
+  hint "A path from the root follows only the kind of its first link."
+  The tooltip ends with "Consecutive links of one kind", or "Links of
+  any kind along a path" when off.
+- **Tests:**
+  - The user's two cases.
+  - The user's earlier depth example, with the box on and off.
+  - The root following both kinds.
+  - The multi-path case: T blocked by the root, and reached again by
+    Related links through R, goes on along both kinds. Its Related
+    links count from the longer path, so with Related 2 they stop.
+  - Skipped links aren't drawn.
+  - The rule in "Tasks that list it" and "Both ways".
+  - The brute-force check now enumerates walks that keep to their
+    first link's kind, for all 150 combinations, comparing layers and
+    edges.
+- AGENTS.md: a Consecutive links passage with the user's words, in
+  place of the Strength passage.
+
+Decisions:
+
+- Label "Consecutive links of one kind" and hint "A path from the root
+  follows only the kind of its first link." (as the orchestrator
+  suggested).
+- Skipped links aren't drawn, even between shown tasks, as before.
+
+Screenshots (`l3-`, same folder, from the zoom task
+WCado3gcz3YJL1IsvCyKs):
+
+- **Box on (the start), 3 tasks:** "Add a Graph view…" is reached by a
+  Related link, so its blocker "Keep a narrow pane's board controls on
+  one line" isn't shown. `l3-01-on-light.png`, `l3-02-on-dark.png`.
+- **Box off, 4 tasks, that blocker shown ("Links · 1"):**
+  `l3-05-off-dark.png`, `l3-06-off-light.png`.
+- **Panel:** on `l3-03-panel-on-dark.png` and
+  `l3-08-panel-on-light.png`; off `l3-04-panel-off-dark.png` and
+  `l3-07-panel-off-light.png`.
+- **Related All, for comparison:** on `l3-09-related-all-on-light.png`,
+  off `l3-10-related-all-off-light.png`. Both show 39 tasks here; on
+  draws fewer edges.
 
 ### Follow-ups
 

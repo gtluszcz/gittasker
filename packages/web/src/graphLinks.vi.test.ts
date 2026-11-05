@@ -7,7 +7,6 @@ import {
   describeLinkSettings,
   DIRECTIONS,
   graphRules,
-  strengthHint,
 } from '@monorepo/web/src/graphLinks'
 import type {
   DepthChoice,
@@ -17,7 +16,6 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   DEFAULT_GRAPH_RULES,
   LINK_KINDS,
-  LINK_STRENGTH,
   traverseGraph,
 } from '@monorepo/web/src/taskGraph'
 import type {
@@ -58,11 +56,11 @@ const settings = (
   direction: GraphLinkSettings['direction'],
   blockedBy: DepthChoice,
   related: DepthChoice,
-  noWeakerAfterStronger = true
+  consecutive = true
 ): GraphLinkSettings => ({
   direction,
   depth: { blockedBy, related },
-  noWeakerAfterStronger,
+  consecutive,
 })
 
 // Every combination the panel can set
@@ -78,7 +76,7 @@ const EVERY_SETTING: readonly GraphLinkSettings[] = [true, false].flatMap(
 )
 
 describe('graphRules', () => {
-  it('starts with the default rules: listed, Blocked by all the way, Related one step, no weaker after stronger', () => {
+  it('starts with the default rules: listed, Blocked by all the way, Related one step, consecutive links', () => {
     expect(DEFAULT_LINK_SETTINGS).toEqual(settings('listed', 'all', '1'))
     expect(graphRules(DEFAULT_LINK_SETTINGS)).toEqual(DEFAULT_GRAPH_RULES)
   })
@@ -100,12 +98,12 @@ describe('graphRules', () => {
     expect(graphRules(settings('both', 'off', '2'))).toEqual({
       direction: 'both',
       depth: { blockedBy: 0, related: 2 },
-      noWeakerAfterStronger: true,
+      consecutive: true,
     })
     expect(graphRules(settings('listing', '3', 'all', false))).toEqual({
       direction: 'listing',
       depth: { blockedBy: 3, related: Infinity },
-      noWeakerAfterStronger: false,
+      consecutive: false,
     })
   })
 
@@ -135,7 +133,7 @@ describe('graphRules', () => {
     // The graph by brute force: every walk from the root of up to
     // `MAX_STEPS` links, in the directions the rules follow, where a link
     // of a kind is taken only as one of the first `depth` steps and, with
-    // the rule, never a weaker kind after a stronger one. Each node's layer
+    // `consecutive`, only if it's the walk's first link's kind. Each node's layer
     // is its shortest walk; the edges are every link a walk takes (one per
     // pair, `blockedBy` when both kinds join it).
     function expectedGraph(
@@ -160,20 +158,21 @@ describe('graphRules', () => {
       ]
       const layers = new Map([[root, 0]])
       const edges = new Map<string, LinkKind>()
-      const walk = (id: string, steps: number, last: number) => {
+      const walk = (id: string, steps: number, first: LinkKind | undefined) => {
         if (steps === MAX_STEPS) return
         for (const kind of LINK_KINDS) {
-          const strength = LINK_STRENGTH.indexOf(kind)
           if (steps >= rules.depth[kind]) continue
-          if (rules.noWeakerAfterStronger && strength > last) continue
+          if (rules.consecutive && first !== undefined && kind !== first) {
+            continue
+          }
           for (const { to, edge } of links(id, kind)) {
             if (edges.get(edge) !== 'blockedBy') edges.set(edge, kind)
             layers.set(to, Math.min(layers.get(to) ?? Infinity, steps + 1))
-            walk(to, steps + 1, strength)
+            walk(to, steps + 1, first ?? kind)
           }
         }
       }
-      walk(root, 0, LINK_STRENGTH.length - 1)
+      walk(root, 0, undefined)
       return {
         layers,
         edges: [...edges].map(([edge, kind]) => `${edge} ${kind}`).sort(),
@@ -250,20 +249,12 @@ describe('changedLinkSettings', () => {
 })
 
 describe('describeLinkSettings', () => {
-  it('names the direction, each kind’s depth and the strength rule', () => {
+  it('names the direction, each kind’s depth and consecutive links', () => {
     expect(describeLinkSettings(DEFAULT_LINK_SETTINGS)).toBe(
-      'What each task lists; Blocked by: All; Related: 1; Only equal or stronger links along a path'
+      'What each task lists; Blocked by: All; Related: 1; Consecutive links of one kind'
     )
     expect(describeLinkSettings(settings('listing', 'off', '3', false))).toBe(
-      'Tasks that list it; Blocked by: Off; Related: 3; Any links along a path'
-    )
-  })
-})
-
-describe('strengthHint', () => {
-  it('says the kinds’ strength order', () => {
-    expect(strengthHint()).toBe(
-      'Blocked by is stronger than Related: after a Blocked by link, a path doesn’t go on through weaker ones.'
+      'Tasks that list it; Blocked by: Off; Related: 3; Links of any kind along a path'
     )
   })
 })

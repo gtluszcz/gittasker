@@ -1,4 +1,4 @@
-import { LINK_KINDS, LINK_STRENGTH } from '@monorepo/web/src/taskGraph'
+import { LINK_KINDS } from '@monorepo/web/src/taskGraph'
 import type {
   GraphDirection,
   GraphRules,
@@ -57,26 +57,23 @@ export const LINK_KIND_STYLES: Readonly<
 export type GraphLinkSettings = {
   direction: GraphDirection
   depth: Readonly<Record<LinkKind, DepthChoice>>
-  // Only equal or stronger links along a path (`noWeakerAfterStronger`)
-  noWeakerAfterStronger: boolean
+  // Consecutive links of one kind (`GraphRules.consecutive`)
+  consecutive: boolean
 }
 
 // The start (`DEFAULT_GRAPH_RULES`, the user's decisions): what each task
-// lists, Blocked by all the way, Related one step, no weaker link after a
-// stronger one
+// lists, Blocked by all the way, Related one step, consecutive links of
+// one kind
 export const DEFAULT_LINK_SETTINGS: GraphLinkSettings = {
   direction: 'listed',
   depth: { blockedBy: 'all', related: '1' },
-  noWeakerAfterStronger: true,
+  consecutive: true,
 }
 
-// The rule's checkbox in the Links panel, and its hint: the kinds'
-// strength order (`LINK_STRENGTH`) in words
-export const STRENGTH_RULE_LABEL = 'Only equal or stronger links along a path'
-export function strengthHint(): string {
-  const names = LINK_STRENGTH.map((kind) => LINK_KIND_STYLES[kind].name)
-  return `${names.join(' is stronger than ')}: after a ${names[0] ?? ''} link, a path doesn’t go on through weaker ones.`
-}
+// The rule's checkbox in the Links panel, and its hint
+export const CONSECUTIVE_LABEL = 'Consecutive links of one kind'
+export const CONSECUTIVE_HINT =
+  'A path from the root follows only the kind of its first link.'
 
 // A depth choice's number of steps (every choice is in `DEPTHS`)
 const depthOf = (choice: DepthChoice): number =>
@@ -90,20 +87,17 @@ export function graphRules(settings: GraphLinkSettings): GraphRules {
       blockedBy: depthOf(settings.depth.blockedBy),
       related: depthOf(settings.depth.related),
     },
-    noWeakerAfterStronger: settings.noWeakerAfterStronger,
+    consecutive: settings.consecutive,
   }
 }
 
-// How many of the settings (the direction, each kind's depth and the
-// strength rule) differ from the start: what the Links button shows ("Links · 2"), so a
+// How many of the settings (the direction, each kind's depth and
+// consecutive links) differ from the start: what the Links button shows ("Links · 2"), so a
 // narrowed graph isn't mistaken for the whole picture
 export function changedLinkSettings(settings: GraphLinkSettings): number {
   return (
     (settings.direction === DEFAULT_LINK_SETTINGS.direction ? 0 : 1) +
-    (settings.noWeakerAfterStronger ===
-    DEFAULT_LINK_SETTINGS.noWeakerAfterStronger
-      ? 0
-      : 1) +
+    (settings.consecutive === DEFAULT_LINK_SETTINGS.consecutive ? 0 : 1) +
     LINK_KINDS.filter(
       (kind) => settings.depth[kind] !== DEFAULT_LINK_SETTINGS.depth[kind]
     ).length
@@ -111,19 +105,19 @@ export function changedLinkSettings(settings: GraphLinkSettings): number {
 }
 
 // The settings in words, for the Links button's tooltip, e.g. "Tasks that
-// list it; Blocked by: All; Related: Off; Any links along a path"
+// list it; Blocked by: All; Related: Off; Links of any kind along a path"
 export function describeLinkSettings(settings: GraphLinkSettings): string {
   const direction =
     DIRECTIONS.find((option) => option.value === settings.direction)?.label ??
     settings.direction
-  const depths = LINK_STRENGTH.map((kind) => {
+  const depths = LINK_KINDS.map((kind) => {
     const depth =
       DEPTHS.find((option) => option.value === settings.depth[kind])?.label ??
       settings.depth[kind]
     return `${LINK_KIND_STYLES[kind].name}: ${depth}`
   })
-  const rule = settings.noWeakerAfterStronger
-    ? STRENGTH_RULE_LABEL
-    : 'Any links along a path'
+  const rule = settings.consecutive
+    ? CONSECUTIVE_LABEL
+    : 'Links of any kind along a path'
   return [direction, ...depths, rule].join('; ')
 }
