@@ -2,8 +2,8 @@
 title: Make a Graph card the root with Shift+click
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-05T18:32:05.990Z
+status: in_progress
+updatedAt: 2026-11-05T18:39:50.027Z
 createdAt: 2026-11-05T18:25:49.694Z
 summary: >-
   Shift+click anywhere on a Graph task card (its id button included), or
@@ -43,6 +43,11 @@ into the root combobox.
 
 - "Change the Graph root to the card clicked with Shift + left mouse
   button."
+- Review round 1 of PR #50: "can we have a history of root nodes in
+  memory? and then have undo and redo buttons like in a browser to go
+  back and forth?" This moves the history of roots into scope (the
+  orchestrator's defaults for it are under "Review round 1" in the
+  report).
 
 ### Behaviour
 
@@ -67,8 +72,9 @@ into the root combobox.
 
 ### Out of scope
 
-- A back/forward history of roots, and any visible hint for the
-  gesture beyond the docs.
+- Any visible hint for the gesture beyond the docs. (A back/forward
+  history of roots was out of scope too, until review round 1 moved it
+  in.)
 
 ### Docs
 
