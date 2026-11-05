@@ -1,20 +1,27 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockerLookup } from '@monorepo/web/src/blockers'
 import { CardSubtitleContext } from '@monorepo/web/src/boardLayout'
 import type { CardSubtitleState } from '@monorepo/web/src/boardLayout'
 import { GraphCanvas } from '@monorepo/web/src/components/GraphCanvas'
+import type { GraphCanvasControls } from '@monorepo/web/src/components/GraphCanvas'
 import { PaneToolbar } from '@monorepo/web/src/components/PaneToolbar'
 import { GraphToolbar } from '@monorepo/web/src/components/GraphToolbar'
 import { taskCard } from '@monorepo/web/src/components/TaskCard'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
+import type { ZoomAction } from '@monorepo/web/src/components/ZoomControl'
 import { graphRules } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
-import { START_PAN } from '@monorepo/web/src/graphPane'
+import { GRAPH_MARGIN } from '@monorepo/web/src/graphPane'
 import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
+import { clampZoom, startPan, zoomStep } from '@monorepo/web/src/graphZoom'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import { traverseGraph } from '@monorepo/web/src/taskGraph'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
+
+// How long the zoom waits after its last change before it's saved in the
+// pane's state, like the canvas's pan
+const ZOOM_SAVE_DELAY = 200
 
 // The Graph view of a pane (`paneViews.ts`): how tasks relate. The task
 // picked in the controls row's combobox is the root, at the top of a
@@ -23,9 +30,10 @@ import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 // control sets (`traverseGraph` with the pane's `graphRules`, laid out by
 // `layoutGraph`). Nodes are the
 // board's task cards, showing what the eye button chose; a click opens
-// the task dialog. Live: the graph follows edits to the task files. Every
-// setting is the pane's own (`GraphPaneState`); the board's filters don't
-// apply here.
+// the task dialog. The canvas zooms (`graphZoom.ts`), from a pinch,
+// Ctrl/Cmd + wheel or the controls row's zoom controls. Live: the graph
+// follows edits to the task files. Every setting is the pane's own
+// (`GraphPaneState`); the board's filters don't apply here.
 export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const { project } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
@@ -60,12 +68,30 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     }),
     [subtitle, setState]
   )
+  // The zoom as it is now: kept here while it changes (a pinch sends many
+  // events a second, and the pane's state re-renders the whole pane
+  // screen), and saved in the pane's state a moment after the last change
+  const [zoom, setZoom] = useState(state.zoom)
+  useEffect(() => {
+    if (zoom === state.zoom) return
+    const timer = setTimeout(() => {
+      setState((current) => ({ ...current, zoom }))
+    }, ZOOM_SAVE_DELAY)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [zoom, state.zoom, setState])
   const setRoot = useCallback(
     (root: string | undefined) => {
-      // A new root starts with it in view, near the top
-      setState((current) => ({ ...current, root, pan: START_PAN }))
+      // A new root keeps the zoom and starts with it in view, near the top
+      setState((current) => ({
+        ...current,
+        root,
+        pan: startPan(zoom, GRAPH_MARGIN),
+        zoom,
+      }))
     },
-    [setState]
+    [setState, zoom]
   )
   // A change applies at once; the pan, kept relative to the root's card,
   // keeps the root where it is
@@ -99,6 +125,21 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     setOpenTask({ id, openedFrom: id })
   }, [])
   const canvas = useRef<HTMLDivElement>(null)
+  // The canvas's zoom: around the view's middle, keeping the pan in step.
+  // With no graph, the zoom is just set, for the next one.
+  const canvasControls = useRef<GraphCanvasControls>(null)
+  const onZoom = (action: ZoomAction) => {
+    if (action === 'fit') {
+      canvasControls.current?.fit()
+      return
+    }
+    const next = action === 'actual' ? 1 : clampZoom(zoomStep(zoom, action))
+    if (canvasControls.current === null) {
+      setZoom(next)
+    } else {
+      canvasControls.current.zoomTo(next)
+    }
+  }
 
   if (project === undefined) return null
 
@@ -111,6 +152,9 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
           onPickRoot={setRoot}
           links={links}
           onLinksChange={setLinks}
+          zoom={zoom}
+          canFit={graph !== undefined}
+          onZoom={onZoom}
         />
       </PaneToolbar>
 
@@ -121,9 +165,12 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
         <GraphCanvas
           key={root}
           ref={canvas}
+          controls={canvasControls}
           graph={graph}
           pan={state.pan}
           onPanChange={setPan}
+          zoom={zoom}
+          onZoomChange={setZoom}
           onOpenTask={onOpenTask}
         />
       )}

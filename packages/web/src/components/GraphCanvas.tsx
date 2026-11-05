@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { TaskCard } from '@monorepo/web/src/components/TaskCard'
@@ -8,6 +15,13 @@ import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
 import type { GraphLayout, Rect } from '@monorepo/web/src/graphLayout'
 import { GRAPH_MARGIN } from '@monorepo/web/src/graphPane'
 import type { GraphPan } from '@monorepo/web/src/graphPane'
+import {
+  clampZoom,
+  fitView,
+  wheelZoomFactor,
+  zoomAround,
+} from '@monorepo/web/src/graphZoom'
+import type { ViewPoint } from '@monorepo/web/src/graphZoom'
 import type {
   GraphEdge,
   GraphNode,
@@ -19,41 +33,65 @@ import type {
 // as the narrowest column draws it
 const NODE_WIDTH = 256
 
-// How long the pan waits after the last scroll before it's saved in the
-// pane's state (saving re-renders the pane screen, so not on every frame)
+// How long the pan waits after the last scroll or zoom before it's saved
+// in the pane's state (saving re-renders the pane screen, so not on every
+// frame)
 const PAN_SAVE_DELAY = 200
+
+// An edge's line, at 100%
+const EDGE_WIDTH = 1.5
 
 // Each kind's edges in its colour (`LINK_KIND_STYLES`), drawn in this
 // order, so under the later ones where they meet: gray under red
 const EDGE_ORDER: readonly LinkKind[] = ['related', 'blockedBy']
 
+// What the zoom controls ask of the canvas (`GraphView` holds it)
+export type GraphCanvasControls = {
+  // Zooms to `zoom` (kept in range) around the view's middle
+  zoomTo: (zoom: number) => void
+  // Zooms to fit the whole graph in the pane (never above 100%), showing
+  // all of it
+  fit: () => void
+}
+
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
 // under them, in a scroller that pans in every direction, by scrolling
-// (trackpad or mouse wheel) or by dragging the background. The nodes are
-// drawn first, unplaced and hidden, to measure them; the layout follows
-// from their sizes before anything is painted, and again whenever one
-// changes size (a title edited, the eye button's choice). The pan
-// (`GraphPan`, relative to the root's card) is the pane's: applied when
-// the canvas opens, when the graph's layout changes and when the pane is
-// resized, so the root stays where it was in the view; saved after the
-// view is scrolled.
+// (trackpad or mouse wheel) or by dragging the background, and zooms
+// (`zoom`, `graphZoom.ts`) by pinching on a trackpad or Ctrl/Cmd + wheel,
+// around the pointer, or from the zoom controls (`controls`). The nodes
+// are drawn first, unplaced and hidden, to measure them; the layout
+// follows from their sizes before anything is painted, and again whenever
+// one changes size (a title edited, the eye button's choice). The drawing
+// is laid out at 100% and scaled as a whole (a CSS transform), so the
+// layout is the same at every zoom. The pan (`GraphPan`, relative to the
+// root's card, in the graph's units) is the pane's: applied when the
+// canvas opens, when the graph's layout or the zoom changes and when the
+// pane is resized, so the root stays where it was in the view; saved
+// after the view is scrolled or zoomed. The zoom itself is `GraphView`'s.
 export function GraphCanvas({
   ref,
+  controls,
   graph,
   pan,
   onPanChange,
+  zoom,
+  onZoomChange,
   onOpenTask,
 }: {
   // The scroller, where the dialog looks for the node to focus
   ref: RefObject<HTMLDivElement | null>
+  controls: RefObject<GraphCanvasControls | null>
   graph: TaskGraph
   // The pan the canvas opens with
   pan: GraphPan
   onPanChange: (pan: GraphPan) => void
+  zoom: number
+  onZoomChange: (zoom: number) => void
   onOpenTask: (taskId: string) => void
 }) {
   const scroller = ref
-  const drawing = useRef<HTMLDivElement>(null)
+  // The drawing's box: as large as the drawing at the zoom
+  const sizer = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const sizes = useNodeSizes(list, graph.nodes)
   const layout = useMemo(() => {
@@ -68,8 +106,20 @@ export function GraphCanvas({
   }, [graph, sizes])
   const rootId = graph.nodes[0]?.id
 
-  usePan({ scroller, drawing, layout, rootId, pan, onPanChange })
+  const view = useView({
+    scroller,
+    sizer,
+    layout,
+    rootId,
+    pan,
+    onPanChange,
+    zoom,
+    onZoomChange,
+  })
+  useImperativeHandle(controls, () => view, [view])
   const [dragging, setDragging] = useDragToPan(scroller)
+  const width = layout?.width ?? 0
+  const height = layout?.height ?? 0
 
   return (
     <div
@@ -96,42 +146,54 @@ export function GraphCanvas({
       }}
       className={`h-full overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue ${dragging === undefined ? 'cursor-grab' : 'cursor-grabbing'}`}
     >
-      {/* The drawing with a margin around it, centred when it's narrower
-          than the pane */}
+      {/* The drawing with a margin around it (the same at every zoom),
+          centred when it's narrower than the pane */}
       <div
         style={{ padding: GRAPH_MARGIN }}
         className="flex min-h-full w-max min-w-full items-start justify-center"
       >
         <div
-          ref={drawing}
-          style={{ width: layout?.width ?? 0, height: layout?.height ?? 0 }}
+          ref={sizer}
+          style={{ width: width * zoom, height: height * zoom }}
           className="relative shrink-0"
         >
-          {layout !== undefined && (
-            <Edges layout={layout} edges={graph.edges} />
-          )}
-          {/* In the traversal's order, layer by layer. Before the layout,
-              unplaced and hidden, to be measured */}
-          <ul
-            ref={list}
-            aria-label="Tasks in the graph"
-            className="[&>li]:cursor-default"
+          {/* Laid out at 100%, scaled to the zoom from its top left
+              corner: nodes, edges and spacing together, the text drawn
+              sharp at the new size */}
+          <div
+            style={{
+              width,
+              height,
+              transform: zoom === 1 ? undefined : `scale(${String(zoom)})`,
+            }}
+            className="absolute top-0 left-0 origin-top-left"
           >
-            {graph.nodes.map((node) => {
-              const rect = layout?.nodes.get(node.id)
-              const style = nodeStyle(rect, node.kind === 'task')
-              return node.kind === 'task' ? (
-                <TaskCard
-                  key={node.id}
-                  task={node.task}
-                  onOpen={onOpenTask}
-                  style={style}
-                />
-              ) : (
-                <Placeholder key={node.id} node={node} style={style} />
-              )
-            })}
-          </ul>
+            {layout !== undefined && (
+              <Edges layout={layout} edges={graph.edges} zoom={zoom} />
+            )}
+            {/* In the traversal's order, layer by layer. Before the
+                layout, unplaced and hidden, to be measured */}
+            <ul
+              ref={list}
+              aria-label="Tasks in the graph"
+              className="[&>li]:cursor-default"
+            >
+              {graph.nodes.map((node) => {
+                const rect = layout?.nodes.get(node.id)
+                const style = nodeStyle(rect, node.kind === 'task')
+                return node.kind === 'task' ? (
+                  <TaskCard
+                    key={node.id}
+                    task={node.task}
+                    onOpen={onOpenTask}
+                    style={style}
+                  />
+                ) : (
+                  <Placeholder key={node.id} node={node} style={style} />
+                )
+              })}
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -177,14 +239,19 @@ function Placeholder({
 
 // The edges, under the nodes: each a rounded orthogonal line with an
 // arrowhead at the listed task, red for `blockedBy` and gray for
-// `related`. Decoration only (hidden from screen readers).
+// `related`. Decoration only (hidden from screen readers). Scaled with the
+// drawing, but a line is never thinner than a screen pixel, so the edges
+// stay visible when zoomed far out.
 function Edges({
   layout,
   edges,
+  zoom,
 }: {
   layout: GraphLayout
   edges: readonly GraphEdge[]
+  zoom: number
 }) {
+  const strokeWidth = Math.max(EDGE_WIDTH, 1 / zoom)
   const shapes = edges.map((edge, index) => ({
     edge,
     shape: edgeShape(layout.edges[index] ?? []),
@@ -205,7 +272,7 @@ function Edges({
                 <path
                   d={shape.line}
                   fill="none"
-                  strokeWidth={1.5}
+                  strokeWidth={strokeWidth}
                   strokeLinecap="round"
                   className={LINK_KIND_STYLES[kind].stroke}
                 />
@@ -218,35 +285,47 @@ function Edges({
   )
 }
 
-// Every node's size as drawn, by id, read from the list's items (in the
-// nodes' order) whenever one changes size, before the browser paints
-// (`flushSync`, like the board toolbar's widths), so the layout never
-// paints a frame late
+type Size = { width: number; height: number }
+
+// Every node's size as laid out (at 100%, whatever the zoom), by id, read
+// from the list's items (in the nodes' order) whenever one changes size,
+// before the browser paints (`flushSync`, like the board toolbar's
+// widths), so the layout never paints a frame late. The sizes come from
+// the resize observer's border boxes, which the zoom's transform doesn't
+// scale.
 function useNodeSizes(
   list: RefObject<HTMLUListElement | null>,
   nodes: readonly GraphNode[]
-): ReadonlyMap<string, { width: number; height: number }> {
-  const [sizes, setSizes] = useState<
-    ReadonlyMap<string, { width: number; height: number }>
-  >(() => new Map())
+): ReadonlyMap<string, Size> {
+  const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map())
+  // Each item's latest size, kept across observers (a node added makes a
+  // new one)
+  const known = useRef(new WeakMap<Element, Size>())
   const ids = nodes.map((node) => node.id).join('\n')
   useLayoutEffect(() => {
     const element = list.current
     if (element === null) return
-    const read = () => {
-      const next = new Map<string, { width: number; height: number }>()
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const box = entry.borderBoxSize[0]
+        if (box === undefined) continue
+        known.current.set(entry.target, {
+          width: box.inlineSize,
+          height: box.blockSize,
+        })
+      }
+      const next = new Map<string, Size>()
       Array.from(element.children).forEach((child, index) => {
         const id = nodes[index]?.id
-        if (id === undefined) return
-        const rect = child.getBoundingClientRect()
-        next.set(id, { width: rect.width, height: rect.height })
+        const size = known.current.get(child)
+        if (id === undefined || size === undefined) return
+        next.set(id, size)
       })
       // eslint-disable-next-line @eslint-react/dom/no-flush-sync
       flushSync(() => {
         setSizes((current) => (sameSizes(current, next) ? current : next))
       })
-    }
-    const observer = new ResizeObserver(read)
+    })
     Array.from(element.children).forEach((child) => {
       observer.observe(child)
     })
@@ -260,8 +339,8 @@ function useNodeSizes(
 }
 
 function sameSizes(
-  a: ReadonlyMap<string, { width: number; height: number }>,
-  b: ReadonlyMap<string, { width: number; height: number }>
+  a: ReadonlyMap<string, Size>,
+  b: ReadonlyMap<string, Size>
 ): boolean {
   if (a.size !== b.size) return false
   for (const [id, size] of b) {
@@ -273,56 +352,141 @@ function sameSizes(
   return true
 }
 
-// Keeps the view where the pane's pan says, relative to the root's card:
-// applied before paint when the canvas opens, when the layout changes and
-// when the pane is resized; read back from the scroll position as the
-// user scrolls, and saved a moment after the last scroll
-function usePan({
+// Keeps the view where the pane's pan and zoom say, relative to the
+// root's card: the pan applied before paint when the canvas opens, when
+// the layout or the zoom changes and when the pane is resized; read back
+// from the scroll position as the user scrolls, and saved a moment after
+// the last scroll. Zooming (a pinch, Ctrl/Cmd + wheel, or the controls it
+// returns) keeps the graph's point under the pointer, or the view's
+// middle, where it is (`zoomAround`), then asks `GraphView` for the zoom.
+function useView({
   scroller,
-  drawing,
+  sizer,
   layout,
   rootId,
   pan,
   onPanChange,
+  zoom,
+  onZoomChange,
 }: {
   scroller: RefObject<HTMLDivElement | null>
-  drawing: RefObject<HTMLDivElement | null>
+  sizer: RefObject<HTMLDivElement | null>
   layout: GraphLayout | undefined
   rootId: string | undefined
   pan: GraphPan
   onPanChange: (pan: GraphPan) => void
-}) {
+  zoom: number
+  onZoomChange: (zoom: number) => void
+}): GraphCanvasControls & {
+  zoomAt: (zoom: number, point: ViewPoint | undefined) => void
+} {
   // The pan as it is now: the one the canvas opened with, then each one
-  // scrolled to
+  // scrolled or zoomed to
   const current = useRef(pan)
-  const save = useRef(onPanChange)
+  const callbacks = useRef({ onPanChange, onZoomChange })
   useEffect(() => {
-    save.current = onPanChange
+    callbacks.current = { onPanChange, onZoomChange }
   })
-  // The root's card in the layout
+  // The root's card in the layout, the layout's size and the zoom applied
   const root = useRef<Rect | undefined>(undefined)
+  const drawn = useRef<Size | undefined>(undefined)
+  const scale = useRef(zoom)
   // The canvas when its scroll position was last set or read
   const seen = useRef<Seen | undefined>(undefined)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  // Made once: they only read the refs when called
+  const [controls] = useState(() => {
+    // Saves the pan a moment after the last change
+    const savePan = () => {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = setTimeout(() => {
+        callbacks.current.onPanChange(current.current)
+      }, PAN_SAVE_DELAY)
+    }
+    // Zooms to `next` around `point` (`undefined`: the view's middle).
+    // From the pan as shown (the scroll position as far as it went), so
+    // the point is the one on screen.
+    const zoomAt = (next: number, point: ViewPoint | undefined) => {
+      const element = scroller.current
+      const from = scale.current
+      const to = clampZoom(next)
+      if (element === null || to === from) return
+      const shown =
+        readPan(element, sizer.current, root.current, from) ?? current.current
+      current.current = zoomAround(
+        shown,
+        from,
+        to,
+        point ?? { x: 0, y: element.clientHeight / 2 }
+      )
+      savePan()
+      callbacks.current.onZoomChange(to)
+    }
+    const fit = () => {
+      const element = scroller.current
+      if (
+        element === null ||
+        root.current === undefined ||
+        drawn.current === undefined
+      ) {
+        return
+      }
+      const fitted = fitView(
+        drawn.current,
+        root.current,
+        { width: element.clientWidth, height: element.clientHeight },
+        GRAPH_MARGIN
+      )
+      current.current = fitted.pan
+      savePan()
+      if (fitted.zoom === scale.current) {
+        seen.current = applyPan(
+          element,
+          sizer.current,
+          root.current,
+          scale.current,
+          current.current
+        )
+      } else {
+        callbacks.current.onZoomChange(fitted.zoom)
+      }
+    }
+    return {
+      savePan,
+      zoomAt,
+      zoomTo: (next: number) => {
+        zoomAt(next, undefined)
+      },
+      fit,
+    }
+  })
 
   useLayoutEffect(() => {
     root.current = rootId === undefined ? undefined : layout?.nodes.get(rootId)
+    drawn.current =
+      layout === undefined
+        ? undefined
+        : { width: layout.width, height: layout.height }
+    scale.current = zoom
     seen.current = applyPan(
       scroller.current,
-      drawing.current,
+      sizer.current,
       root.current,
+      zoom,
       current.current
     )
-  }, [scroller, drawing, layout, rootId])
+  }, [scroller, sizer, layout, rootId, zoom])
 
   useLayoutEffect(() => {
     const element = scroller.current
     if (element === null) return
-    let timer: ReturnType<typeof setTimeout> | undefined
     const apply = () => {
       seen.current = applyPan(
         element,
-        drawing.current,
+        sizer.current,
         root.current,
+        scale.current,
         current.current
       )
     }
@@ -344,26 +508,58 @@ function usePan({
       ) {
         return
       }
-      const point = anchorOf(element, drawing.current, root.current)
-      if (point === undefined) return
+      const scrolled = readPan(
+        element,
+        sizer.current,
+        root.current,
+        scale.current
+      )
+      if (scrolled === undefined) return
       // Scrolled by the user: the new pan, saved after the last scroll
       seen.current = see(element)
-      current.current = {
-        x: element.scrollLeft + element.clientWidth / 2 - point.x,
-        y: element.scrollTop - point.y,
+      current.current = scrolled
+      controls.savePan()
+    }
+    // A pinch on a trackpad comes as wheel events with Ctrl held, like
+    // Ctrl/Cmd + a mouse wheel: they zoom the canvas (not the page)
+    // around the pointer, once per frame however many arrive. Any other
+    // wheel event scrolls as usual.
+    let factor = 1
+    let point: ViewPoint = { x: 0, y: 0 }
+    let frame: number | undefined
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      const box = element.getBoundingClientRect()
+      factor *= wheelZoomFactor(event.deltaY, event.deltaMode)
+      point = {
+        x: event.clientX - box.left - element.clientWidth / 2,
+        y: event.clientY - box.top,
       }
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        save.current(current.current)
-      }, PAN_SAVE_DELAY)
+      if (frame !== undefined) return
+      frame = requestAnimationFrame(() => {
+        frame = undefined
+        const next = scale.current * factor
+        factor = 1
+        // Drawn in this frame, not the next
+        // eslint-disable-next-line @eslint-react/dom/no-flush-sync
+        flushSync(() => {
+          controls.zoomAt(next, point)
+        })
+      })
     }
     element.addEventListener('scroll', onScroll, { passive: true })
+    element.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       resize.disconnect()
       element.removeEventListener('scroll', onScroll)
-      clearTimeout(timer)
+      element.removeEventListener('wheel', onWheel)
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      clearTimeout(saveTimer.current)
     }
-  }, [scroller, drawing])
+  }, [scroller, sizer, controls])
+
+  return controls
 }
 
 // The canvas's size and its content's, and its scroll position: a scroll
@@ -388,36 +584,57 @@ function see(element: HTMLElement): Seen {
   }
 }
 
-// Where the root's card is in the scroller's content: the middle of its
-// top edge
+// Where the root's card is in the scroller's content, at `zoom`: the
+// middle of its top edge
 function anchorOf(
   scroller: HTMLElement | null,
-  drawing: HTMLElement | null,
-  root: Rect | undefined
+  sizer: HTMLElement | null,
+  root: Rect | undefined,
+  zoom: number
 ): { x: number; y: number } | undefined {
-  if (scroller === null || drawing === null || root === undefined) {
+  if (scroller === null || sizer === null || root === undefined) {
     return undefined
   }
   const box = scroller.getBoundingClientRect()
-  const drawn = drawing.getBoundingClientRect()
+  const drawn = sizer.getBoundingClientRect()
   return {
-    x: drawn.left - box.left + scroller.scrollLeft + root.x + root.width / 2,
-    y: drawn.top - box.top + scroller.scrollTop + root.y,
+    x:
+      drawn.left -
+      box.left +
+      scroller.scrollLeft +
+      (root.x + root.width / 2) * zoom,
+    y: drawn.top - box.top + scroller.scrollTop + root.y * zoom,
   }
 }
 
-// Scrolls the canvas to `pan`, as far as it goes, and gives what it's
-// like then (`undefined` when there's nothing to scroll to yet)
+// The pan the canvas shows now, from its scroll position
+function readPan(
+  scroller: HTMLElement,
+  sizer: HTMLElement | null,
+  root: Rect | undefined,
+  zoom: number
+): GraphPan | undefined {
+  const point = anchorOf(scroller, sizer, root, zoom)
+  if (point === undefined) return undefined
+  return {
+    x: (scroller.scrollLeft + scroller.clientWidth / 2 - point.x) / zoom,
+    y: (scroller.scrollTop - point.y) / zoom,
+  }
+}
+
+// Scrolls the canvas to `pan` at `zoom`, as far as it goes, and gives
+// what it's like then (`undefined` when there's nothing to scroll to yet)
 function applyPan(
   scroller: HTMLElement | null,
-  drawing: HTMLElement | null,
+  sizer: HTMLElement | null,
   root: Rect | undefined,
+  zoom: number,
   pan: GraphPan
 ): Seen | undefined {
-  const point = anchorOf(scroller, drawing, root)
+  const point = anchorOf(scroller, sizer, root, zoom)
   if (scroller === null || point === undefined) return undefined
-  scroller.scrollLeft = point.x + pan.x - scroller.clientWidth / 2
-  scroller.scrollTop = point.y + pan.y
+  scroller.scrollLeft = point.x + pan.x * zoom - scroller.clientWidth / 2
+  scroller.scrollTop = point.y + pan.y * zoom
   return see(scroller)
 }
 
