@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { MouseEvent, ReactNode, RefObject } from 'react'
+import { describeBlockers } from '@monorepo/web/src/blockers'
+import type { Blocker, BlockerLookup } from '@monorepo/web/src/blockers'
 import { formatTime } from '@monorepo/web/src/boardFields'
 import { CopyId } from '@monorepo/web/src/components/CopyId'
 import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
@@ -14,10 +16,13 @@ type TaskDialogProps = {
   task: ParsedProjectTask | undefined
   // The board's tasks by id, for the related tasks' titles
   tasksById: ReadonlyMap<string, ParsedProjectTask>
+  // Where the blockers (`blockedBy`) are looked up: on the whole board,
+  // with the tasks the filters hide, for their statuses
+  blockerLookup: BlockerLookup
   // The project's page on GitHub, for the PR link (`null`: the PR number is
   // plain text)
   githubUrl: string | null
-  // A related task was clicked: show it instead
+  // A related task or a blocker was clicked: show it instead
   onShow: (taskId: string) => void
   // The dialog closed (the X, a click outside, Escape, or no task)
   onClose: () => void
@@ -31,6 +36,7 @@ type TaskDialogProps = {
 export function TaskDialog({
   task,
   tasksById,
+  blockerLookup,
   githubUrl,
   onShow,
   onClose,
@@ -88,6 +94,7 @@ export function TaskDialog({
             <TaskFields
               task={task}
               tasksById={tasksById}
+              blockerLookup={blockerLookup}
               githubUrl={githubUrl}
               onShow={onShow}
             />
@@ -143,15 +150,18 @@ function TaskMain({
 }
 
 // The narrow column: every other field, as labelled rows; a row with no
-// value is left out
+// value is left out. The blockers come right after the status: together
+// they say whether the task can start.
 function TaskFields({
   task,
   tasksById,
+  blockerLookup,
   githubUrl,
   onShow,
 }: {
   task: ParsedProjectTask
   tasksById: ReadonlyMap<string, ParsedProjectTask>
+  blockerLookup: BlockerLookup
   githubUrl: string | null
   onShow: (taskId: string) => void
 }) {
@@ -166,6 +176,19 @@ function TaskFields({
           {statusLabel[content.status]}
         </span>
       </Field>
+      {content.blockedBy.length > 0 && (
+        <Field label="Blocked by">
+          <ul className="-mx-2 space-y-0.5">
+            {describeBlockers(content.blockedBy, blockerLookup).map(
+              (blocker) => (
+                <li key={blocker.id}>
+                  <BlockingTask blocker={blocker} onShow={onShow} />
+                </li>
+              )
+            )}
+          </ul>
+        </Field>
+      )}
       <Field label="Type">{typeLabel[content.type]}</Field>
       <Field label="Id">
         <CopyId id={task.task.id} title="Click to copy" className="text-[13px]">
@@ -278,6 +301,63 @@ function RelatedTask({
         {task.content.title}
       </span>
       {idLine}
+    </button>
+  )
+}
+
+// A blocker: its title, then its status (the dot and the name, so it's
+// visible whether it's finished) and id. A blocker the filters show is a
+// button that shows it in the same dialog; one they hide is plain text with
+// the same details. An id with no task on the board (unknown, or its file
+// can't be read) is the id and why its status isn't known.
+function BlockingTask({
+  blocker,
+  onShow,
+}: {
+  blocker: Blocker
+  onShow: (taskId: string) => void
+}) {
+  const idText = <span className="font-mono break-all">{blocker.id}</span>
+  if (blocker.kind !== 'task') {
+    return (
+      <span className="block px-2 py-1 text-xs text-label-secondary">
+        {idText}
+        <span className="block text-label-tertiary">
+          {blocker.kind === 'unknown'
+            ? 'No task with this id'
+            : "The task's file can't be read"}
+        </span>
+      </span>
+    )
+  }
+  const { content } = blocker.task
+  const details = (
+    <>
+      <span
+        className={`block leading-snug ${blocker.shown ? 'text-system-blue' : 'text-label'}`}
+      >
+        {content.title}
+      </span>
+      <span className="mt-0.5 flex items-baseline gap-1.5 text-xs text-label-secondary">
+        <span
+          className={`size-2 shrink-0 self-center rounded-full ${statusDot[content.status]}`}
+        />
+        <span className="shrink-0">{statusLabel[content.status]}</span>
+        <span aria-hidden="true">·</span>
+        {idText}
+      </span>
+    </>
+  )
+  if (!blocker.shown) return <span className="block px-2 py-1">{details}</span>
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onShow(blocker.id)
+      }}
+      className="block w-full rounded-lg px-2 py-1 text-left hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+    >
+      {details}
     </button>
   )
 }

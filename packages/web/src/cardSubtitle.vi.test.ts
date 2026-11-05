@@ -13,12 +13,13 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 function task(fields: Partial<TaskContentDto> = {}): ParsedProjectTask {
   const content: TaskContentDto = {
     title: 'A task',
-    version: 7,
+    version: 8,
     type: 'fix',
     status: 'in_progress',
     updatedAt: '2026-10-25T09:59:31.862Z',
     createdAt: '2026-10-24T16:03:51.408Z',
     tags: [],
+    blockedBy: [],
     summary: '',
     areas: [],
     related: [],

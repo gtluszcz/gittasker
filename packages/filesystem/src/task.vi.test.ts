@@ -33,7 +33,7 @@ describe('Task', () => {
     expect(task.id).toBe('abc')
     expect(task.content).toEqual({
       title: 'A',
-      version: 7,
+      version: 8,
       status: 'finished',
       updatedAt: '2026-10-25T09:59:31.862Z',
       summary: '',
@@ -43,6 +43,7 @@ describe('Task', () => {
       type: 'feature',
       createdAt: '2025-11-20T09:19:47.000Z',
       tags: [],
+      blockedBy: [],
       description: 'Body',
     })
   })

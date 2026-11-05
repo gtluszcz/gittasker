@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { Link } from '@tanstack/react-router'
+import type { BlockerLookup } from '@monorepo/web/src/blockers'
 import { BOARD_FIELDS } from '@monorepo/web/src/boardFields'
 import type { BoardFieldId } from '@monorepo/web/src/boardFields'
 import {
@@ -97,6 +98,17 @@ export function Dashboard() {
   const tasksById = useMemo(
     () => new Map(shownTasks.map((task) => [task.task.id, task] as const)),
     [shownTasks]
+  )
+  // Except the blockers' statuses in the dialog: a blocker the filters hide
+  // still shows whether it's finished, so it's always visible whether a
+  // task can start
+  const blockerLookup = useMemo(
+    (): BlockerLookup => ({
+      tasks: new Map(tasks.map((task) => [task.task.id, task] as const)),
+      unreadable: new Set(broken.map(({ task }) => task.id)),
+      shown: new Set(tasksById.keys()),
+    }),
+    [tasks, broken, tasksById]
   )
   // A filtered field groups only by the groups its filter keeps, so the
   // columns it excludes are hidden, not shown empty
@@ -189,6 +201,7 @@ export function Dashboard() {
       <TaskDialog
         task={openTask && tasksById.get(openTask.id)}
         tasksById={tasksById}
+        blockerLookup={blockerLookup}
         githubUrl={project.githubUrl}
         onShow={(id) => {
           setOpenTask((current) => current && { ...current, id })
