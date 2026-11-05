@@ -1,8 +1,9 @@
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // Which tasks the Graph view shows, and the links between them: from a
-// root task, the tasks it lists, layer by layer. Pure: the view lays the
-// result out (`graphLayout.ts`) and draws it.
+// root task, the tasks it lists below it and the tasks that list it above
+// it, row by row. Pure: the view lays the result out (`graphLayout.ts`)
+// and draws it.
 
 // The two ways a task file links tasks: `blockedBy` (tasks that must be
 // finished first) and `related` (loosely coupled tasks). In this order of
@@ -17,14 +18,21 @@ export type LinkKind = (typeof LINK_KINDS)[number]
 // task it lists, whichever way it was followed.
 export type GraphDirection = 'listed' | 'listing' | 'both'
 
+// A step along a path from the root: `down` to a task the current one
+// lists, a row below it; `up` to a task that lists it, a row above it (the
+// user's words: "if a node lists other nodes, the other ones go below; if
+// a node is listed by other nodes, the others go above")
+export type GraphStep = 'down' | 'up'
+
 // How the traversal goes: what each Graph pane's Links control sets
 // (`graphLinks.ts`, which turns the panel's choices into these). Every
 // rule is here, so a setting is a value of these.
 export type GraphRules = {
   direction: GraphDirection
   // How deep each kind of link is followed: a link is followed from tasks
-  // in layers above this one (the root is layer 0), so 1 follows only the
-  // root's links, `Infinity` goes all the way and 0 not at all
+  // fewer steps from the root than this (the root is 0 steps away), so 1
+  // follows only the root's links, `Infinity` goes all the way and 0 not
+  // at all. Steps count along the path, down or up alike.
   depth: Readonly<Record<LinkKind, number>>
   // Whether a path from the root keeps to the kind of its first link (the
   // user's words: "each next link needs to be the same type as the first
@@ -35,21 +43,34 @@ export type GraphRules = {
   // follow aren't drawn either, even between shown tasks. Off, every kind
   // is followed from every task.
   consecutive: boolean
+  // Whether a path from the root keeps the direction of its first step
+  // (`GraphStep`): a path that starts down follows only what tasks list,
+  // one that starts up only the tasks that list them, so with `both` what
+  // the root depends on is below it and what depends on it above, never
+  // mixed. Off, a path may turn (down to a blocker, then up to that
+  // blocker's other dependents, in the root's row). It only matters with
+  // `both`. Links the rule doesn't follow aren't drawn, like
+  // `consecutive`'s.
+  keepDirection: boolean
 }
 
 // The traversal's rules when none are given, and a Graph pane's at the
 // start (the user's decisions): what each task lists; `blockedBy` all the
 // way, `related` one step, so only the root's own related tasks ("the
 // default for a task should be related 1 level deep, blocked 'All'");
-// consecutive links of one kind
+// consecutive links of one kind; each path keeping its direction
 export const DEFAULT_GRAPH_RULES: GraphRules = {
   direction: 'listed',
   depth: { blockedBy: Infinity, related: 1 },
   consecutive: true,
+  keepDirection: true,
 }
 
 // A node of the graph: a task, or an id listed with no task to show (no
-// task has it, or its file can't be read), which isn't followed
+// task has it, or its file can't be read), which isn't followed. `layer`
+// is its row relative to the root's: 0 the root's, 1 the row below (the
+// tasks the root lists), -1 the row above (the tasks that list the root),
+// and so on.
 export type GraphNode = { id: string; layer: number } & (
   | { kind: 'task'; task: ParsedProjectTask }
   | { kind: 'unknown' }
@@ -60,9 +81,10 @@ export type GraphNode = { id: string; layer: number } & (
 export type GraphEdge = { from: string; to: string; kind: LinkKind }
 
 export type TaskGraph = {
-  // Every node once, in the order the traversal reached them (layer by
-  // layer, each task's links in its lists' order, `blockedBy` first): the
-  // root first
+  // Every node once, in the order the traversal reached them (step by
+  // step from the root, each task's links in its lists' order,
+  // `blockedBy` first, what it lists before what lists it): the root
+  // first
   nodes: readonly GraphNode[]
   // Every link followed, between shown nodes, once per pair and direction
   // (`blockedBy` when both lists have it), in the order they were followed
@@ -76,15 +98,31 @@ export type GraphLookup = {
   unreadable: ReadonlySet<string>
 }
 
-// The graph from `rootId`, by `rules`: the root in layer 0, the tasks its
-// links lead to in layer 1, theirs in layer 2, and so on until nothing new
-// is reached (breadth first). A path from the root follows a link of a
-// kind only from a step above that kind's depth, and, with
-// `consecutive`, only links of its first link's kind. Each
-// node appears once, in the shallowest layer a path reaches it at; a link
-// followed to a node already shown (a shared dependency, or a cycle) is
-// still an edge, to where that node is. `undefined` when the root isn't a
-// parsed task (gone, or its file can't be read).
+// Which of two rows a task reached in as few steps either way goes in
+// (`traverseGraph`): a row below the root before the root's own, the
+// root's before one above it ("ties go below", the orchestrator's
+// default), then the one nearer the root. True when `row` is the better.
+export function betterRow(row: number, than: number): boolean {
+  const side = (value: number) => (value > 0 ? 0 : value === 0 ? 1 : 2)
+  return (
+    side(row) < side(than) ||
+    (side(row) === side(than) && Math.abs(row) < Math.abs(than))
+  )
+}
+
+// The graph from `rootId`, by `rules`: the root in row 0, a task a path
+// reaches by a step `down` (a task the previous one lists) a row below
+// the previous one, by a step `up` (a task that lists the previous one) a
+// row above it. Breadth first, by steps from the root, until nothing new
+// is reached. A path follows a link of a kind only from fewer steps than
+// that kind's depth, with `consecutive` only links of its first link's
+// kind, and with `keepDirection` only steps the way its first one went.
+// Each node appears once, placed by its shortest path (the fewest steps);
+// when such paths put it in different rows, `betterRow` decides. The root
+// stays in row 0. A link followed to a node already shown (a shared
+// dependency, or a cycle) is still an edge, to where that node is.
+// `undefined` when the root isn't a parsed task (gone, or its file can't
+// be read).
 export function traverseGraph(
   rootId: string,
   lookup: GraphLookup,
@@ -98,6 +136,29 @@ export function traverseGraph(
   const nodes = new Map<string, GraphNode>([
     [rootId, { id: rootId, layer: 0, kind: 'task', task: root }],
   ])
+  // How many steps from the root each node's shortest path is
+  const nodeSteps = new Map([[rootId, 0]])
+  // Puts a node reached in `steps` in `row`: a new node, or one reached
+  // in as few steps in a worse row (`betterRow`). The root never moves.
+  const place = (id: string, steps: number, row: number) => {
+    const current = nodes.get(id)
+    if (current === undefined) {
+      const task = lookup.tasks.get(id)
+      nodeSteps.set(id, steps)
+      nodes.set(
+        id,
+        task !== undefined
+          ? { id, layer: row, kind: 'task', task }
+          : {
+              id,
+              layer: row,
+              kind: lookup.unreadable.has(id) ? 'unreadable' : 'unknown',
+            }
+      )
+    } else if (nodeSteps.get(id) === steps && betterRow(row, current.layer)) {
+      nodes.set(id, { ...current, layer: row })
+    }
+  }
   const edges = new Map<string, GraphEdge>()
   const addEdge = (edge: GraphEdge) => {
     const key = `${edge.from}\n${edge.to}`
@@ -112,66 +173,71 @@ export function traverseGraph(
     }
   }
 
-  // Where paths from the root have got to: a task, how many steps from
-  // the root, and the kinds of link the path may still follow: every kind
-  // (the root, or any task without `consecutive`), or, with `consecutive`,
-  // the kind of the path's first link. A task can be reached by paths of
-  // both kinds, e.g. one of `blockedBy` links and a longer one of
-  // `related` links, and goes on along each, from each one's own length:
-  // each pair of a task and what it may follow is visited once, by its
-  // shortest path. Breadth first, a task's first visit is also the
-  // shallowest layer it's reached at.
-  const visits: Visit[] = [{ id: rootId, task: root, layer: 0, follows: 'any' }]
-  const visited = new Set([`${rootId}\nany`])
-  // Follows a link of `kind` from `visit` to `id`: its edge, a new node in
-  // the next layer (or the one already shown) and, for a task, a visit to
-  // go on from
-  const follow = (
-    visit: Visit,
-    id: string,
-    kind: LinkKind,
-    edge: GraphEdge
-  ) => {
-    addEdge(edge)
-    const layer = visit.layer + 1
-    const task = lookup.tasks.get(id)
-    if (!nodes.has(id)) {
-      nodes.set(
-        id,
-        task !== undefined
-          ? { id, layer, kind: 'task', task }
-          : {
-              id,
-              layer,
-              kind: lookup.unreadable.has(id) ? 'unreadable' : 'unknown',
-            }
-      )
+  // Where paths from the root have got to (`Visit`), step by step. A
+  // state is a task and what its path may still follow: every kind and
+  // either way (the root, or any task without the rules), or, with
+  // `consecutive`, the kind of the path's first link and, with
+  // `keepDirection`, the way of its first step. A task can be reached by
+  // paths of both kinds, or from both sides, and goes on along each, from
+  // each one's own length. A state is visited by its shortest paths only,
+  // once per row they put it in: a longer path's tasks are all reached in
+  // fewer steps by the shorter one, while paths as short decide between
+  // rows (`betterRow`) for the tasks they lead to. So a task's first
+  // visit is the fewest steps it's reached in.
+  const visitedAt = new Map([[stateKey(rootId, 'any', 'any'), 0]])
+  let visits: Visit[] = [
+    { id: rootId, task: root, steps: 0, row: 0, follows: 'any', heads: 'any' },
+  ]
+  while (visits.length > 0) {
+    const next: Visit[] = []
+    // The rows each state of the next step is visited in
+    const nextRows = new Map<string, Set<number>>()
+    // Follows a link of `kind` from `visit` to `id` by `step`: its edge,
+    // the node (new, or placed already) and, for a task, a visit to go on
+    // from
+    const follow = (
+      visit: Visit,
+      id: string,
+      kind: LinkKind,
+      step: GraphStep,
+      edge: GraphEdge
+    ) => {
+      addEdge(edge)
+      const steps = visit.steps + 1
+      const row = visit.row + (step === 'down' ? 1 : -1)
+      place(id, steps, row)
+      const task = lookup.tasks.get(id)
+      if (task === undefined) return
+      const follows = rules.consecutive ? kind : 'any'
+      const heads = rules.keepDirection ? step : 'any'
+      const key = stateKey(id, follows, heads)
+      const at = visitedAt.get(key)
+      if (at !== undefined && at < steps) return
+      const rows = nextRows.get(key) ?? new Set<number>()
+      if (rows.has(row)) return
+      rows.add(row)
+      nextRows.set(key, rows)
+      visitedAt.set(key, steps)
+      next.push({ id, task, steps, row, follows, heads })
     }
-    if (task === undefined) return
-    const follows = rules.consecutive ? kind : 'any'
-    const key = `${id}\n${follows}`
-    if (visited.has(key)) return
-    visited.add(key)
-    visits.push({ id, task, layer, follows })
-  }
 
-  // Breadth first: the visits are in layer order, so going through them
-  // as they're added visits each layer after the one above it
-  for (const visit of visits) {
-    for (const kind of LINK_KINDS) {
-      if (visit.layer >= rules.depth[kind]) continue
-      if (visit.follows !== 'any' && visit.follows !== kind) continue
-      if (rules.direction !== 'listing') {
-        for (const id of visit.task.content[kind]) {
-          follow(visit, id, kind, { from: visit.id, to: id, kind })
+    for (const visit of visits) {
+      for (const kind of LINK_KINDS) {
+        if (visit.steps >= rules.depth[kind]) continue
+        if (visit.follows !== 'any' && visit.follows !== kind) continue
+        if (rules.direction !== 'listing' && visit.heads !== 'up') {
+          for (const id of visit.task.content[kind]) {
+            follow(visit, id, kind, 'down', { from: visit.id, to: id, kind })
+          }
         }
-      }
-      if (listing !== undefined) {
-        for (const id of listing[kind].get(visit.id) ?? []) {
-          follow(visit, id, kind, { from: id, to: visit.id, kind })
+        if (listing !== undefined && visit.heads !== 'down') {
+          for (const id of listing[kind].get(visit.id) ?? []) {
+            follow(visit, id, kind, 'up', { from: id, to: visit.id, kind })
+          }
         }
       }
     }
+    visits = next
   }
 
   return { nodes: [...nodes.values()], edges: [...edges.values()] }
@@ -181,9 +247,21 @@ export function traverseGraph(
 type Visit = {
   id: string
   task: ParsedProjectTask
-  layer: number
+  // How many links from the root, and in which row (`GraphNode.layer`)
+  steps: number
+  row: number
   // The kinds of link the path may still follow: every kind, or one
   follows: 'any' | LinkKind
+  // The way the path may still go: either way, or only on as it started
+  heads: 'any' | GraphStep
+}
+
+function stateKey(
+  id: string,
+  follows: Visit['follows'],
+  heads: Visit['heads']
+): string {
+  return `${id}\n${follows}\n${heads}`
 }
 
 // Per kind, the ids of the tasks that list each id, in the tasks' order

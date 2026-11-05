@@ -7,6 +7,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   startPan,
+  startView,
   wheelZoomFactor,
   zoomAround,
   zoomStep,
@@ -183,6 +184,20 @@ describe('zoomAround', () => {
     const back = zoomAround(zoomAround(pan, 1, 1.5, point), 1.5, 1, point)
     expect(back.x).toBeCloseTo(pan.x)
     expect(back.y).toBeCloseTo(pan.y)
+  })
+})
+
+describe('startView', () => {
+  it('starts near the top with nothing above the root', () => {
+    expect(startView(false, 80, 600, 1, 24)).toEqual(startPan(1, 24))
+    expect(startView(false, 80, 600, 0.5, 24)).toEqual(startPan(0.5, 24))
+  })
+
+  it('centres the root in the view with rows above it', () => {
+    // The view's top is half the view above the root's middle
+    expect(startView(true, 80, 600, 1, 24)).toEqual({ x: 0, y: 40 - 300 })
+    // At 50%, the view covers twice as much of the graph
+    expect(startView(true, 80, 600, 0.5, 24)).toEqual({ x: 0, y: 40 - 600 })
   })
 })
 

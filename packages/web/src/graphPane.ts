@@ -2,7 +2,6 @@ import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
 import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
 import { DEFAULT_LINK_SETTINGS } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
-import { startPan } from '@monorepo/web/src/graphZoom'
 
 // Where a Graph pane's canvas is panned to, relative to the root's card,
 // so the view stays put while the graph changes around it (a task added,
@@ -15,10 +14,9 @@ import { startPan } from '@monorepo/web/src/graphZoom'
 export type GraphPan = { x: number; y: number }
 
 // The space around the drawing, in screen pixels at every zoom, and above
-// the root's card when a root is picked: the root in view, centred, near
-// the top (the user's default; `startPan` at other zooms)
+// the root's card when a root with nothing above it is picked: the root
+// in view, centred, near the top (the user's default; `startView`)
 export const GRAPH_MARGIN = 24
-export const START_PAN: GraphPan = startPan(1, GRAPH_MARGIN)
 
 // Everything a Graph pane sets: the Graph view's state in the pane screen
 // (`paneViews.ts`). Each pane has its own; a split copies it. Never stored,
@@ -35,7 +33,10 @@ export type GraphPaneState = {
   // Which links the graph follows, and how deep, chosen with the Links
   // control (start: what each task lists, both kinds all the way)
   links: GraphLinkSettings
-  pan: GraphPan
+  // `undefined`: where a newly picked root starts (`startView`), worked
+  // out by the canvas once the graph is laid out, since it depends on the
+  // rows above the root and the pane's height
+  pan: GraphPan | undefined
   // The canvas's scale, 1 for 100% (`graphZoom.ts`), set by pinching,
   // Ctrl/Cmd + wheel and the zoom controls
   zoom: number
@@ -47,6 +48,6 @@ export const INITIAL_GRAPH_PANE: GraphPaneState = {
   root: undefined,
   subtitle: DEFAULT_SUBTITLE,
   links: DEFAULT_LINK_SETTINGS,
-  pan: START_PAN,
+  pan: undefined,
   zoom: 1,
 }

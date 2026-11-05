@@ -19,6 +19,8 @@ import {
   clampZoom,
   fitView,
   scrollRoom,
+  startPan,
+  startView,
   wheelZoomFactor,
   zoomAround,
 } from '@monorepo/web/src/graphZoom'
@@ -65,7 +67,9 @@ export type GraphCanvasControls = {
 // one changes size (a title edited, the eye button's choice). The drawing
 // is laid out at 100% and scaled as a whole (a CSS transform), so the
 // layout is the same at every zoom. The pan (`GraphPan`, relative to the
-// root's card, in the graph's units) is the pane's: applied when the
+// root's card, in the graph's units) is the pane's: worked out for a new
+// root once its graph is first laid out (`startView`: near the top, or
+// the root centred when there are rows above it), applied when the
 // canvas opens, when the graph's layout or the zoom changes and when the
 // pane is resized, so the root stays where it was in the view; saved
 // after the view is scrolled or zoomed. The zoom itself is `GraphView`'s.
@@ -83,8 +87,9 @@ export function GraphCanvas({
   ref: RefObject<HTMLDivElement | null>
   controls: RefObject<GraphCanvasControls | null>
   graph: TaskGraph
-  // The pan the canvas opens with
-  pan: GraphPan
+  // The pan the canvas opens with; `undefined`: a new root's start
+  // (`startView`), once the graph is laid out
+  pan: GraphPan | undefined
   onPanChange: (pan: GraphPan) => void
   zoom: number
   onZoomChange: (zoom: number) => void
@@ -106,6 +111,7 @@ export function GraphCanvas({
     return layoutGraph(nodes, graph.edges)
   }, [graph, sizes])
   const rootId = graph.nodes[0]?.id
+  const rowsAbove = graph.nodes.some((node) => node.layer < 0)
   const viewSize = useViewSize(scroller)
 
   const view = useView({
@@ -113,6 +119,7 @@ export function GraphCanvas({
     sizer,
     layout,
     rootId,
+    rowsAbove,
     pan,
     onPanChange,
     zoom,
@@ -411,6 +418,7 @@ function useView({
   sizer,
   layout,
   rootId,
+  rowsAbove,
   pan,
   onPanChange,
   zoom,
@@ -421,7 +429,9 @@ function useView({
   sizer: RefObject<HTMLDivElement | null>
   layout: GraphLayout | undefined
   rootId: string | undefined
-  pan: GraphPan
+  // Whether the graph has rows above the root, for the start view
+  rowsAbove: boolean
+  pan: GraphPan | undefined
   onPanChange: (pan: GraphPan) => void
   zoom: number
   onZoomChange: (zoom: number) => void
@@ -430,9 +440,11 @@ function useView({
 }): GraphCanvasControls & {
   zoomAt: (zoom: number, point: ViewPoint | undefined) => void
 } {
-  // The pan as it is now: the one the canvas opened with, then each one
+  // The pan as it is now: the one the canvas opened with (or, for a new
+  // root, its start view once the graph is first laid out), then each one
   // scrolled or zoomed to
-  const current = useRef(pan)
+  const current = useRef(pan ?? startPan(zoom, GRAPH_MARGIN))
+  const starting = useRef(pan === undefined)
   const callbacks = useRef({ onPanChange, onZoomChange })
   useEffect(() => {
     callbacks.current = { onPanChange, onZoomChange }
@@ -528,6 +540,22 @@ function useView({
         ? undefined
         : { width: layout.width, height: layout.height }
     scale.current = zoom
+    // A new root's first layout: where its view starts, kept from then on
+    if (
+      starting.current &&
+      root.current !== undefined &&
+      scroller.current !== null
+    ) {
+      starting.current = false
+      current.current = startView(
+        rowsAbove,
+        root.current.height,
+        scroller.current.clientHeight,
+        zoom,
+        GRAPH_MARGIN
+      )
+      controls.savePan()
+    }
     seen.current = applyPan(
       scroller.current,
       sizer.current,
@@ -537,7 +565,7 @@ function useView({
     )
     // A change of the pane's size (and so of the room around the drawing)
     // keeps the root where it was in the view
-  }, [scroller, sizer, layout, rootId, zoom, viewSize])
+  }, [scroller, sizer, layout, rootId, rowsAbove, zoom, viewSize, controls])
 
   useLayoutEffect(() => {
     const element = scroller.current

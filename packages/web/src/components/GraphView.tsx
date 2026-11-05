@@ -11,9 +11,8 @@ import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import type { ZoomAction } from '@monorepo/web/src/components/ZoomControl'
 import { graphRules } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
-import { GRAPH_MARGIN } from '@monorepo/web/src/graphPane'
 import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
-import { clampZoom, startPan, zoomStep } from '@monorepo/web/src/graphZoom'
+import { clampZoom, zoomStep } from '@monorepo/web/src/graphZoom'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import { traverseGraph } from '@monorepo/web/src/taskGraph'
@@ -24,9 +23,9 @@ import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 const ZOOM_SAVE_DELAY = 200
 
 // The Graph view of a pane (`paneViews.ts`): how tasks relate. The task
-// picked in the controls row's combobox is the root, at the top of a
-// canvas that pans, and under it, layer by layer, the tasks its links lead
-// to, `blockedBy` (red edges) and `related` (gray edges), as the Links
+// picked in the controls row's combobox is the root, on a canvas that
+// pans, with row by row the tasks it lists below it and the tasks that
+// list it above it, `blockedBy` (red edges) and `related` (gray edges), as the Links
 // control sets (`traverseGraph` with the pane's `graphRules`, laid out by
 // `layoutGraph`). Nodes are the
 // board's task cards, showing what the eye button chose; a click opens
@@ -83,11 +82,13 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   }, [zoom, state.zoom, setState])
   const setRoot = useCallback(
     (root: string | undefined) => {
-      // A new root keeps the zoom and starts with it in view, near the top
+      // A new root keeps the zoom and starts with it in view: near the
+      // top, or centred when there are rows above it, which the canvas
+      // works out once the graph is laid out (`startView`)
       setState((current) => ({
         ...current,
         root,
-        pan: startPan(zoom, GRAPH_MARGIN),
+        pan: undefined,
         zoom,
       }))
     },

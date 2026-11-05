@@ -3,7 +3,7 @@ title: Place listed tasks below the Graph's root and listing tasks above
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-05T18:01:55.968Z
+updatedAt: 2026-11-05T18:10:24.011Z
 createdAt: 2026-11-05T17:56:08.500Z
 summary: >-
   In the Graph, the tasks a task lists go below it and the tasks that list
@@ -122,4 +122,6 @@ by position.
 
 ### Summary
 
-Started: reading the Graph's traversal, layout and Links control.
+In progress: the traversal places tasks above and below the root, the
+"Keep each path’s direction" checkbox and the start view are in, with
+tests. Next: screenshots, AGENTS.md, the PR.
