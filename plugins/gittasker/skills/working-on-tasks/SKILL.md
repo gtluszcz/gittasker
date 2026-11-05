@@ -16,6 +16,14 @@ manager is whoever gave you the task:
 Read the `task-files` skill first: it has the format, and the rules for
 `updatedAt`, `summary` and the other fields.
 
+## Before you start
+
+Check your task's `blockedBy` (`task-files` has the query that lists the
+blockers with their statuses). If any blocker isn't `finished`, the task
+isn't ready: tell your manager which ones are open, and don't start
+unless they tell you to. `related` tasks don't block; read them for
+context when they help.
+
 ## While you work
 
 - **Edit only your own task file.** Never touch other task files, even to
@@ -31,7 +39,7 @@ Read the `task-files` skill first: it has the format, and the rules for
   note the mismatch in the report.
 - **Keep the status current**: set `status: in_progress` when you start and
   `status: finished` when the work is done. If your task is version 2 to
-  6, upgrade it to version 7 in that first edit (`task-files`). A version
+  7, upgrade it to version 8 in that first edit (`task-files`). A version
   1 task has no status; leave its frontmatter alone.
 - **Any work on a task means `in_progress`**, also on a task that's
   already `finished`. When you go back to fix something in its work
@@ -46,10 +54,11 @@ Read the `task-files` skill first: it has the format, and the rules for
   up if you stop.
 - **Keep the frontmatter accurate**: rewrite `summary` when the work changes
   direction, and when you finish, so it says what came out of the task.
-  Check `type`, `tags`, `areas` and `related` too. A tag that isn't in use
-  yet needs the user's approval (`managing-tasks`, "Choosing tags"): ask
-  your manager for it, and leave it out until it's approved. When you open a PR, add its number as
-  `pr` and commit (and push) that too.
+  Check `type`, `tags`, `areas`, `related` and `blockedBy` too. A tag
+  that isn't in use yet needs the user's approval (`managing-tasks`,
+  "Choosing tags"): ask your manager for it, and leave it out until it's
+  approved. When you open a PR, add its number as `pr` and commit (and
+  push) that too.
 - **Set `updatedAt` on every edit** of the file, report updates included.
 - **Continuing a relay:** if you took over from a previous agent, the report
   already has content. Build on it: add what you did and update what

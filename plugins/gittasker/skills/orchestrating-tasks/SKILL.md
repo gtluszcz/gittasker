@@ -21,6 +21,11 @@ instructions to workers build on them.
   branch, so they only see committed files. Ask the user before committing
   unless they already asked you to start the worker.
 - Only start a worker when the user asks for that task to be worked on.
+- **Its blockers are all `finished`** (`blockedBy`, `task-files` has the
+  query that lists them with their statuses). Don't start a worker on a
+  task that's still blocked: tell the user which blockers are open. If a
+  blocker is `cancelled`, or an id in `blockedBy` has no task file, ask
+  the user what to do; don't guess.
 
 ## Starting a worker
 
@@ -96,14 +101,32 @@ to `finished` again when the fix is done (`working-on-tasks`).
 1. Verify, don't trust the report: check the branch's commits and that the
    worktree is clean, that the PR exists and its branch matches the local
    one, that the task's frontmatter is accurate (`status`, a `summary` of
-   what came out of it, `tags`, `areas`, `related`, `pr`; a new tag only
-   with the user's approval), read the key code, and run the project's
-   checks in the worktree, without reusing the worker's cached results.
+   what came out of it, `tags`, `areas`, `related`, `blockedBy`, `pr`; a
+   new tag only with the user's approval), read the key code, and run the
+   project's checks in the worktree, without reusing the worker's cached
+   results.
 2. Report to the user: the PR link, what was built, decisions the worker
    made, anything that needs the user's judgement, and its follow-ups. Show
    key code (types, signatures) when the user would want to check the
    design.
 3. Ask whether to merge the PR.
+
+Once the task is finished on the main branch (merged), the tasks it was
+blocking may be ready: those are the candidates for the next workers.
+Tell the user which tasks are now unblocked; start workers on them only
+when the user asks. The `to_do` tasks whose blockers are all finished:
+
+```bash
+fm() { awk 'NR==1{next} /^---/{exit} {print}' "$1"; }
+for f in tasks/*.md; do fm "$f" | grep -q '^status: to_do$' || continue
+  ready=yes; for id in $(fm "$f" | sed -n 's/^blockedBy: *\[\(.*\)\] *$/\1/p' | tr ',' ' '); do
+    fm "tasks/$id.md" 2>/dev/null | grep -q '^status: finished$' || ready=no; done
+  [ $ready = yes ] && echo "${f#tasks/} $(fm "$f" | sed -n 's/^title: //p')"
+done
+```
+
+A blocker counts only when it's `finished` on the branch you run this
+on: a worker's finished copy waits in its worktree until it's merged.
 
 ## Merging and cleanup
 
