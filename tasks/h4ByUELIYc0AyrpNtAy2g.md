@@ -2,8 +2,8 @@
 title: Add a Graph view of how tasks relate
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T12:52:58.733Z
+status: in_progress
+updatedAt: 2026-11-05T12:57:58.033Z
 createdAt: 2026-11-05T12:40:05.524Z
 summary: >-
   A second pane view, Graph: pick a root task by title in a combobox on
