@@ -2,8 +2,8 @@
 title: Place listed tasks below the Graph's root and listing tasks above
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T18:15:04.425Z
+status: finished
+updatedAt: 2026-11-05T18:15:58.097Z
 createdAt: 2026-11-05T17:56:08.500Z
 summary: >-
   The Graph now places what a task lists a row below it and the tasks that
@@ -18,6 +18,7 @@ areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 0yGEIbgcWGX35JYwEUY0x]
 blockedBy: [JFPPxuf4jwyVcbk8hF0Mt]
+pr: 49
 ---
 
 ## Definition
