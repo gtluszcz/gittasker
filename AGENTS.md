@@ -541,25 +541,34 @@ filesystem ──▶ server ──(websocket)──▶ web
   scale), and laid out again when one changes size (a title, the
   eye's choice), before paint. A click on a node opens the task dialog
   (every task, no filters; the focus goes back to the node), at any
-  zoom. **Hovering an edge** (task m4IdKFdaKJknwKpeeIEWU, the user's
-  decisions: first "hide other lines", then "dim other lines and other
-  cards, like opacity 60%", then, in review, "increase the dim to like
-  40%"): while the pointer is on
-  a line, every card (placeholders too) not at either of its ends and
-  every other line go to 40% opacity, with a 100ms fade, and the line is
-  drawn again on top of the others, at full opacity; leaving it brings
-  everything back. A line reacts within `EDGE_HIT_WIDTH` (8) screen
+  zoom. **Hovering an edge or a card** (task m4IdKFdaKJknwKpeeIEWU, the
+  user's decisions: first "hide other lines", then "dim other lines and
+  other cards, like opacity 60%", then, in review, "increase the dim to
+  like 40%" and "should also work when hovering over a card: dim all
+  cards and connections not directly connected to that card"): what's
+  hovered lights some cards and lines, and every other card
+  (placeholders too) and line goes to 40% opacity, with a 100ms fade;
+  the lit lines are drawn again on top of the others, at full opacity;
+  leaving brings everything back. Over a line: the line and the cards at
+  its two ends. Over a card: the card, every line to or from it (either
+  kind, either direction) and the cards at their other ends; just the
+  card with no lines. Cards are drawn over the lines, so on both, the
+  card's rule applies. A line reacts within `EDGE_HIT_WIDTH` (8) screen
   pixels at any zoom: an invisible wider stroke over each line (the only
   part of the edges' SVG that takes the pointer), in drawing order, so
-  where two overlap the one drawn on top wins; cards are on top of them
-  and keep their clicks. The cursor stays the background's, a click on a
-  line does nothing, a drag from a line pans, and nothing is dimmed while
-  dragging. The pure part (an edge's key, which nodes stay lit) is
-  `web/src/graphHover.ts`, tested. **Keep it cheap:** the hover is the
-  `Edges` component's own state, so hovering re-renders only the edges
-  (their lines memoized), never the cards, the layout or other panes;
-  cards are dimmed by setting `data-dimmed` on the node list's items (in
-  the nodes' order, like their measuring), styled by the list's classes.
+  where two overlap the one drawn on top wins. Cards keep their hover
+  tints, clicks and buttons. The cursor over a line stays the
+  background's, a click on a line does nothing, a drag from a line pans,
+  and nothing is lit while dragging. Keyboard focus lights nothing. The
+  pure part (an edge's key, what a hovered edge or card lights) is
+  `web/src/graphHover.ts` (`graphHighlight`), tested. **Keep it cheap:**
+  the hover is the `Edges` component's own state, so hovering re-renders
+  only the edges (their lines memoized), never the cards, the layout or
+  other panes. A card's hover is read with `pointerover`/`pointerout`
+  listeners on the node list (not on the cards, so their rendering and
+  click handling stay untouched), and cards are dimmed by setting
+  `data-dimmed` on the list's items, both by the items' order (the
+  nodes' order, like their measuring), styled by the list's classes.
   **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside

@@ -2,15 +2,16 @@
 title: Highlight a Graph edge's two cards on hover
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T18:39:56.978Z
+status: finished
+updatedAt: 2026-11-05T18:44:30.900Z
 createdAt: 2026-11-05T18:27:01.618Z
 summary: >-
-  Hovering over an edge in the Graph dims every card that isn't at either
-  end of it and every other line to 40% opacity (the user's choice, after
-  hiding the other lines, then 60%), and draws the hovered line on top, so
-  it's clear which two tasks a line connects, even where lines run long
-  ways round and alongside each other.
+  Hovering in the Graph dims everything not connected to what's hovered
+  to 40% opacity (the user's choice, after hiding the other lines, then
+  60%): over a line, every other line and every card not at its ends;
+  over a card (added in review), every card and line not directly
+  connected to it. Lit lines are drawn on top, so it's clear which tasks
+  a line or a card connects.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 6FtRjJ4PpIVDvt1n2VpP7]
@@ -49,6 +50,9 @@ should answer that at once.
   hovered line is drawn on top of the others.
 - In review round 1 of PR #51: "increase the dim to like 40%". So the
   other cards and lines go to about 40% opacity instead of 60%.
+- Also in review round 1: "51 should also work when hovering over a
+  card: dim all cards and connections not directly connected to that
+  card". This moved card hover from Out of scope into scope (below).
 
 ### Behaviour
 
@@ -65,6 +69,14 @@ should answer that at once.
   one drawn on top, wins.
 - **Leaving the line** brings everything back. The change is quick
   (my default: a short fade, around 100ms), never laggy.
+- **Hover a card** (review round 1): while the pointer is over a card,
+  the card, every line to or from it (either kind, either direction) and
+  the cards at the other ends of those lines stay at full opacity; every
+  other card and line goes to the same 40%, with the same fade. A
+  placeholder counts as a card. A card with no lines leaves only itself
+  lit. Cards are drawn over the lines, so with the pointer on a card and
+  a line's hit area at once, the card's rule applies. The card's own
+  hover and pressed tints, clicks and buttons are unchanged.
 - **Nothing else changes:** hovering a line doesn't change the cursor
   much (the background's grab cursor may stay), a click on a line does
   nothing new, dragging the background still pans (no dimming while
@@ -72,18 +84,21 @@ should answer that at once.
 
 ### Out of scope
 
-- Highlighting on hovering a card (its own links), keyboard or screen
-  reader access to edges, and clicking a line.
+- Keyboard focus highlighting, keyboard or screen reader access to
+  edges, and clicking a line. (Highlighting on hovering a card was out
+  of scope until review round 1.)
 
 ### Docs
 
 - `AGENTS.md`: hovering an edge dims the cards not at its ends and
-  the other lines.
+  the other lines; hovering a card dims the cards and lines not directly
+  connected to it.
 
 ### Done when
 
 - Hovering an edge dims every card not at its ends and the other lines,
-  at every zoom, and leaving it restores them; panning and card
+  and hovering a card dims every card and line not directly connected
+  to it, at every zoom, and leaving restores them; panning and card
   clicks work as before.
 - New logic (e.g. which cards and edges stay lit for a hovered edge)
   comes with tests.
@@ -96,10 +111,12 @@ should answer that at once.
 ### Summary
 
 Hovering a line in the Graph now dims every card not at either of its
-ends and every other line to 40% opacity (60% before review round 1), with a 100ms fade, and draws
-the hovered line on top at full opacity. Leaving the line restores
-everything. Lines react within 8 screen pixels at any zoom. Panning,
-zooming and card clicks work as before. Checks pass, PR open.
+ends and every other line to 40% opacity (60% before review round 1),
+with a 100ms fade, and draws the hovered line on top at full opacity.
+Since review round 1, hovering a card does the same for the card, its
+lines and the cards at their other ends. Leaving restores everything.
+Lines react within 8 screen pixels at any zoom. Panning, zooming and
+card clicks work as before. Checks pass, PR open.
 
 ### What was done
 
@@ -181,13 +198,42 @@ zooming and card clicks work as before. Checks pass, PR open.
   drawing the hovered line on top and the 100ms fade are unchanged. The
   opacity is now named once each for the cards and for the lines in the
   canvas code. AGENTS.md was updated to match.
-- `yarn lint` and `yarn test` pass.
 - New screenshots of the same hovered line at the Fit zoom (73%, so
   the rows above the root show too):
   `h2-hover-light.png` and `h2-hover-dark.png`, in the orchestrator's
   scratchpad `shots` folder.
+- The user: "51 should also work when hovering over a card: dim all
+  cards and connections not directly connected to that card". Done:
+  - Hovering a card lights the card, every line to or from it (either
+    kind, either direction) and the cards at their other ends. Every
+    other card and line goes to 40%, and the lit lines are drawn on
+    top. A card with no lines lights only itself.
+  - The pure logic now handles both cases: what a hovered edge or a
+    hovered node lights, as sets of node ids and edge keys (`undefined`
+    when the graph no longer has it). The tests (20 now) cover cycles, a
+    card linked to itself, a pair linked both ways, a pair with a
+    blockedBy one way and a related the other, and a card with no lines.
+  - A card's hover is read from `pointerover`/`pointerout` listeners on
+    the node list, matched to a node by the item's order, like the
+    dimming. The cards' rendering and click handling are untouched, so
+    PR #50's change to card clicks merges cleanly. Hovering a card still
+    re-renders only the edges component, with no layout.
+  - The edge and card hovers are kept apart: when both are set (the
+    pointer moved from a line onto a card over it), the card wins, since
+    it's drawn on top. A drag of the background clears both.
+  - Checked in headless Chrome on this repo's graph. The root was
+    h4ByUELIYc0AyrpNtAy2g, with links both ways and Related at All (43
+    nodes). Every card was hovered in turn, and each lit between 1 and
+    10 lines and the matching cards, the rest dimmed (the root: 10
+    lines, 11 cards). Moving between a
+    card's title and its subtitle keeps the highlight. Moving onto the
+    background clears it, a card click opens the dialog, and nothing is
+    lit while dragging.
+  - Screenshots of a card hovered, at 40% zoom: `h2-card-hover-light.png`
+    and `h2-card-hover-dark.png`, in the same folder.
+- `yarn lint` and `yarn test` pass.
 
 ### Follow-ups
 
-- None needed. Possible later: highlight a card's own links when the
-  card is hovered (out of scope here).
+- Highlight on keyboard focus: light a card's links while the card's
+  title button has the focus, as on hover (out of scope here).

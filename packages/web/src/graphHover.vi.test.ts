@@ -3,20 +3,35 @@ import { EDGE_WIDTH } from '@monorepo/web/src/edgePath'
 import {
   dimmedNodes,
   EDGE_HIT_WIDTH,
-  edgeHighlight,
   edgeHitWidth,
   edgeKey,
+  graphHighlight,
 } from '@monorepo/web/src/graphHover'
+import type { GraphHighlight } from '@monorepo/web/src/graphHover'
 import type { GraphEdge } from '@monorepo/web/src/taskGraph'
 
-// Which cards and lines stay lit while an edge of the Graph is hovered
+// Which cards and lines stay lit while an edge or a card of the Graph is
+// hovered
 
-const edges: GraphEdge[] = [
-  { from: 'c', to: 'b', kind: 'blockedBy' },
-  { from: 'b', to: 'a', kind: 'blockedBy' },
-  { from: 'c', to: 'd', kind: 'related' },
-  { from: 'd', to: 'c', kind: 'related' },
-]
+// c blocked by b, b by a; c and d related both ways; e on its own
+const graph = {
+  nodes: ['c', 'b', 'd', 'a', 'e'].map((id) => ({ id })),
+  edges: [
+    { from: 'c', to: 'b', kind: 'blockedBy' },
+    { from: 'b', to: 'a', kind: 'blockedBy' },
+    { from: 'c', to: 'd', kind: 'related' },
+    { from: 'd', to: 'c', kind: 'related' },
+  ] satisfies GraphEdge[],
+}
+
+// A highlight's nodes and edges, sorted, to compare
+function lit(highlight: GraphHighlight | undefined) {
+  if (highlight === undefined) return undefined
+  return {
+    nodes: [...highlight.nodes].sort(),
+    edges: [...highlight.edges].sort(),
+  }
+}
 
 describe('edgeKey', () => {
   it('names an edge by its pair and direction', () => {
@@ -25,39 +40,128 @@ describe('edgeKey', () => {
   })
 
   it('gives every edge of a graph its own key', () => {
-    expect(new Set(edges.map(edgeKey)).size).toBe(edges.length)
+    expect(new Set(graph.edges.map(edgeKey)).size).toBe(graph.edges.length)
   })
 })
 
-describe('edgeHighlight', () => {
-  it('lights nothing with no edge hovered', () => {
-    expect(edgeHighlight(edges, undefined)).toBeUndefined()
+describe('graphHighlight', () => {
+  it('lights nothing with nothing hovered', () => {
+    expect(graphHighlight(graph, undefined)).toBeUndefined()
   })
 
-  it('lights the hovered edge and the nodes at its two ends', () => {
-    const highlight = edgeHighlight(edges, 'b>a')
-    expect(highlight?.key).toBe('b>a')
-    expect([...(highlight?.nodes ?? [])]).toEqual(['b', 'a'])
+  describe('an edge', () => {
+    it('lights itself and the nodes at its two ends', () => {
+      expect(lit(graphHighlight(graph, { kind: 'edge', key: 'b>a' }))).toEqual({
+        nodes: ['a', 'b'],
+        edges: ['b>a'],
+      })
+    })
+
+    it('tells the two directions between a pair apart', () => {
+      expect(lit(graphHighlight(graph, { kind: 'edge', key: 'd>c' }))).toEqual({
+        nodes: ['c', 'd'],
+        edges: ['d>c'],
+      })
+    })
+
+    it('lights one node for a task listing itself', () => {
+      const loop = {
+        nodes: [{ id: 'a' }],
+        edges: [{ from: 'a', to: 'a', kind: 'related' }] satisfies GraphEdge[],
+      }
+      expect(lit(graphHighlight(loop, { kind: 'edge', key: 'a>a' }))).toEqual({
+        nodes: ['a'],
+        edges: ['a>a'],
+      })
+    })
+
+    it('lights nothing once the graph no longer has it', () => {
+      expect(
+        graphHighlight(graph, { kind: 'edge', key: 'a>b' })
+      ).toBeUndefined()
+      expect(
+        graphHighlight({ nodes: [], edges: [] }, { kind: 'edge', key: 'c>b' })
+      ).toBeUndefined()
+    })
   })
 
-  it('tells the two directions between a pair apart', () => {
-    expect(edgeHighlight(edges, 'd>c')?.key).toBe('d>c')
-    expect([...(edgeHighlight(edges, 'd>c')?.nodes ?? [])]).toEqual(['d', 'c'])
-  })
+  describe('a node', () => {
+    it('lights itself, its edges both ways and the nodes at their other ends', () => {
+      expect(lit(graphHighlight(graph, { kind: 'node', id: 'b' }))).toEqual({
+        nodes: ['a', 'b', 'c'],
+        edges: ['b>a', 'c>b'],
+      })
+    })
 
-  it('lights one node for a task listing itself', () => {
-    const loop: GraphEdge[] = [{ from: 'a', to: 'a', kind: 'related' }]
-    expect([...(edgeHighlight(loop, 'a>a')?.nodes ?? [])]).toEqual(['a'])
-  })
+    it('lights a pair linked both ways once, with both edges', () => {
+      expect(lit(graphHighlight(graph, { kind: 'node', id: 'd' }))).toEqual({
+        nodes: ['c', 'd'],
+        edges: ['c>d', 'd>c'],
+      })
+    })
 
-  it('lights nothing once the graph no longer has the hovered edge', () => {
-    expect(edgeHighlight(edges, 'a>b')).toBeUndefined()
-    expect(edgeHighlight([], 'c>b')).toBeUndefined()
+    it('lights both edges of a pair with a blockedBy and a related link', () => {
+      const pair = {
+        nodes: [{ id: 'x' }, { id: 'y' }, { id: 'z' }],
+        edges: [
+          { from: 'x', to: 'y', kind: 'blockedBy' },
+          { from: 'y', to: 'x', kind: 'related' },
+          { from: 'y', to: 'z', kind: 'related' },
+        ] satisfies GraphEdge[],
+      }
+      expect(lit(graphHighlight(pair, { kind: 'node', id: 'x' }))).toEqual({
+        nodes: ['x', 'y'],
+        edges: ['x>y', 'y>x'],
+      })
+    })
+
+    it('follows only its own edges in a cycle', () => {
+      const cycle = {
+        nodes: [{ id: 'p' }, { id: 'q' }, { id: 'r' }, { id: 's' }],
+        edges: [
+          { from: 'p', to: 'q', kind: 'blockedBy' },
+          { from: 'q', to: 'r', kind: 'blockedBy' },
+          { from: 'r', to: 's', kind: 'blockedBy' },
+          { from: 's', to: 'p', kind: 'blockedBy' },
+        ] satisfies GraphEdge[],
+      }
+      expect(lit(graphHighlight(cycle, { kind: 'node', id: 'q' }))).toEqual({
+        nodes: ['p', 'q', 'r'],
+        edges: ['p>q', 'q>r'],
+      })
+    })
+
+    it('lights a link to itself, with its other edges', () => {
+      const loop = {
+        nodes: [{ id: 'a' }, { id: 'b' }],
+        edges: [
+          { from: 'a', to: 'a', kind: 'related' },
+          { from: 'a', to: 'b', kind: 'blockedBy' },
+        ] satisfies GraphEdge[],
+      }
+      expect(lit(graphHighlight(loop, { kind: 'node', id: 'a' }))).toEqual({
+        nodes: ['a', 'b'],
+        edges: ['a>a', 'a>b'],
+      })
+    })
+
+    it('lights only itself with no edges', () => {
+      expect(lit(graphHighlight(graph, { kind: 'node', id: 'e' }))).toEqual({
+        nodes: ['e'],
+        edges: [],
+      })
+    })
+
+    it('lights nothing once the graph no longer has it', () => {
+      expect(
+        graphHighlight(graph, { kind: 'node', id: 'gone' })
+      ).toBeUndefined()
+    })
   })
 })
 
 describe('dimmedNodes', () => {
-  const ids = ['c', 'b', 'd', 'a', 'missing']
+  const ids = graph.nodes.map((node) => node.id)
 
   it('dims nothing without a highlight', () => {
     expect(dimmedNodes(ids, undefined)).toEqual([
@@ -70,26 +174,30 @@ describe('dimmedNodes', () => {
   })
 
   it('dims every node not at an end of the hovered edge, in order', () => {
-    expect(dimmedNodes(ids, edgeHighlight(edges, 'c>b'))).toEqual([
-      false,
-      false,
-      true,
-      true,
-      true,
-    ])
+    expect(
+      dimmedNodes(ids, graphHighlight(graph, { kind: 'edge', key: 'c>b' }))
+    ).toEqual([false, false, true, true, true])
+  })
+
+  it('dims every node not linked to the hovered node', () => {
+    expect(
+      dimmedNodes(ids, graphHighlight(graph, { kind: 'node', id: 'c' }))
+    ).toEqual([false, false, false, true, true])
   })
 
   it('keeps a placeholder at an end of the edge lit, like a card', () => {
-    const toMissing: GraphEdge[] = [
-      { from: 'a', to: 'missing', kind: 'blockedBy' },
-    ]
-    expect(dimmedNodes(ids, edgeHighlight(toMissing, 'a>missing'))).toEqual([
-      true,
-      true,
-      true,
-      false,
-      false,
-    ])
+    const toMissing = {
+      nodes: [{ id: 'a' }, { id: 'missing' }, { id: 'b' }],
+      edges: [
+        { from: 'a', to: 'missing', kind: 'blockedBy' },
+      ] satisfies GraphEdge[],
+    }
+    expect(
+      dimmedNodes(
+        ['a', 'missing', 'b'],
+        graphHighlight(toMissing, { kind: 'edge', key: 'a>missing' })
+      )
+    ).toEqual([false, false, true])
   })
 })
 
