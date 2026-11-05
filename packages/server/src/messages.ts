@@ -11,8 +11,8 @@ export type TaskContentDto = {
   // introduced (`VERSION_3_INTRODUCED_AT` in `filesystem/src/content.ts`).
   updatedAt: string
   // For agents: what came out of the task, the packages it touches,
-  // connected task ids and its PR number. Files from format versions before
-  // 4 have an empty summary, empty lists and no PR.
+  // loosely connected task ids and its PR number. Files from format
+  // versions before 4 have an empty summary, empty lists and no PR.
   summary: string
   areas: string[]
   related: string[]
@@ -28,6 +28,10 @@ export type TaskContentDto = {
   // `card-subtitle`): lowercase letters, digits and hyphens, each once.
   // Files from format versions before 7 have none.
   tags: string[]
+  // Ids of the tasks that must be finished before this one can be worked
+  // on, each once. Whether they exist isn't checked. Files from format
+  // versions before 8 have none.
+  blockedBy: string[]
   description: string
 }
 
