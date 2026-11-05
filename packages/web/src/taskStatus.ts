@@ -14,8 +14,8 @@ export const statusLabel: Record<TaskStatusDto, string> = {
 }
 
 // The task types in the board's order (the user's decision). The same as
-// `TYPES` in `packages/filesystem/src/content.ts`, which is Node code, so
-// not imported.
+// `TYPES` in `packages/filesystem/src/taskFile/fields.ts`, which is Node
+// code, so not imported.
 export const TASK_TYPES: readonly TaskTypeDto[] = ['feature', 'fix', 'chore']
 
 // How each task type is shown, on the board and in the task dialog

@@ -24,7 +24,8 @@ export type ParsedProjectTask = ProjectTask & { content: TaskContentDto }
 export type BrokenProjectTask = ProjectTask & { error: string }
 
 // Every status, in the board's order. The same list as `STATUSES` in
-// `packages/filesystem/src/content.ts`, which is Node code, so not imported.
+// `packages/filesystem/src/taskFile/fields.ts`, which is Node code, so not
+// imported.
 export const TASK_STATUSES: readonly TaskStatusDto[] = [
   'backlog',
   'to_do',
