@@ -2,18 +2,21 @@
 title: Fix scrolling down a horizontal board taller than its pane
 version: 8
 type: fix
-status: in_progress
-updatedAt: 2026-11-05T19:46:42.134Z
+status: finished
+updatedAt: 2026-11-05T19:47:16.134Z
 createdAt: 2026-11-05T19:41:02.392Z
 summary: >-
-  In the horizontal board layout, a column with more cards than fit the
-  pane's height is cut off at the pane's bottom and the pane can't be
-  scrolled down, so some tasks can't be seen. The board must scroll down
-  to show every card.
+  Fixed: the horizontal board now grows as tall as its tallest column (at
+  least the rest of the pane) and the pane scrolls it down as a whole,
+  instead of flex shrinking the board to the pane so its clipping columns
+  cut off the cards that didn't fit. Broken since the pane screen (PR
+  #41); sideways scrolling, Day columns starting at the right end, column
+  animation and the vertical layout unchanged.
 areas: [web]
 tags: [board]
 related: [8oMcRiXyA0FWX9FnFEoi1, ZgOxmWCUqcGOgzpjaWDtK, wkSsgh5zllCPz63davoV1]
 blockedBy: []
+pr: 54
 ---
 
 ## Definition
