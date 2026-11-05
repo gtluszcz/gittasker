@@ -42,6 +42,7 @@ import {
 import { ResetButton } from '@monorepo/web/src/components/BoardFilters'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
+import { CONTROL_ICON, CONTROL_SQUARE } from '@monorepo/web/src/controls'
 import { Mark } from '@monorepo/web/src/components/Mark'
 import { PaneToolbar } from '@monorepo/web/src/components/PaneToolbar'
 import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
@@ -436,7 +437,7 @@ function Column({
     <section
       aria-label={label}
       data-collapsed={collapsed ? '' : undefined}
-      className={`board-column relative -mt-1 flex flex-col overflow-hidden ${collapsed ? 'w-11 min-w-11 grow-0' : 'w-64 min-w-64 grow'}`}
+      className={`board-column relative -mt-1 flex flex-col overflow-hidden ${collapsed ? 'w-7.5 min-w-7.5 grow-0' : 'w-64 min-w-64 grow'}`}
     >
       {/* The full column. Hidden (and out of the page's height) when
           collapsed; its fixed minimum width keeps the cards from reflowing
@@ -469,10 +470,12 @@ function Column({
         />
       </div>
 
-      {/* The collapsed strip: as tall as the board, the title sideways */}
+      {/* The collapsed strip: as tall as the board, the title sideways.
+          Compact (the user's review): 30px wide, just the 22px chevron
+          (`CONTROL_SQUARE`) with 4px (`p-1`) around it, compact text */}
       <div
         inert={!collapsed}
-        className={`board-column-strip absolute inset-x-0 top-1 bottom-0 flex flex-col items-center gap-3 rounded-xl bg-grouped-secondary py-2 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
+        className={`board-column-strip absolute inset-x-0 top-1 bottom-0 flex flex-col items-center gap-2 rounded-lg bg-grouped-secondary p-1 text-xs font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
         <button
           ref={expandButton}
@@ -480,9 +483,9 @@ function Column({
           aria-label={`Expand ${label}`}
           aria-expanded="false"
           onClick={onToggle}
-          className="rounded-md p-1.5 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+          className={`flex shrink-0 items-center justify-center rounded-md hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue ${CONTROL_SQUARE}`}
         >
-          <Chevron direction="right" />
+          <Chevron direction="right" className={CONTROL_ICON} />
         </button>
         <Mark mark={mark} />
         <span className="whitespace-nowrap [writing-mode:vertical-rl]">
@@ -496,7 +499,7 @@ function Column({
 
 // One column of the vertical layout: as wide as the board, its
 // cards in a responsive grid. Like `Column`, both states are rendered: the
-// full section and, on top, the collapsed strip, one header row tall with
+// full section and, on top, the collapsed strip, one compact line with
 // the title horizontal. The section is a one-row grid whose row animates
 // between `1fr` and `0fr` (the `.board-column` block in `index.css`); its
 // minimum height keeps the strip's row.
@@ -519,7 +522,7 @@ function VerticalColumn({
     <section
       aria-label={label}
       data-collapsed={collapsed ? '' : undefined}
-      className={`board-column relative grid min-h-10 overflow-hidden ${collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
+      className={`board-column relative grid min-h-7.5 overflow-hidden ${collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
     >
       {/* The full section. Its row shrinks to nothing when collapsed; the
           cards keep their width, so they don't reflow meanwhile */}
@@ -552,11 +555,14 @@ function VerticalColumn({
         />
       </div>
 
-      {/* The collapsed strip: one header row, the title horizontal, laid
-          out like the header so the two line up */}
+      {/* The collapsed strip: one compact line (the user's review), 30px
+          tall, just the 22px chevron (`CONTROL_SQUARE`) with 4px (`py-1`)
+          above and below, the title horizontal, compact text. Laid out
+          across like the header (`px-4`), so the mark, name and chevron
+          stay where they were */}
       <div
         inert={!collapsed}
-        className={`board-column-strip absolute inset-x-0 top-0 flex h-10 items-center gap-2 rounded-xl bg-grouped-secondary px-4 text-[13px] font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
+        className={`board-column-strip absolute inset-x-0 top-0 flex h-7.5 items-center gap-2 rounded-lg bg-grouped-secondary px-4 py-1 text-xs font-medium tracking-wide text-label-secondary uppercase ${collapsed ? '' : 'pointer-events-none'}`}
       >
         <Mark mark={mark} />
         {label}
@@ -566,9 +572,9 @@ function VerticalColumn({
           aria-label={`Expand ${label}`}
           aria-expanded="false"
           onClick={onToggle}
-          className="-m-1 rounded-md p-1 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue"
+          className={`-mx-1 flex shrink-0 items-center justify-center rounded-md hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue ${CONTROL_SQUARE}`}
         >
-          <Chevron direction="down" />
+          <Chevron direction="down" className={CONTROL_ICON} />
         </button>
         <span className="ml-auto font-normal tabular-nums">
           {column.tasks.length}

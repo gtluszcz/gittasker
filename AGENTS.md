@@ -497,7 +497,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   field, counting the tasks the pane's filters leave, so a column comes
   and goes live with its tasks; with no tasks and no filters the board
   says "No tasks yet". Each column opens and closes **with its chevron
-  only** (closed: a sideways strip with its name and count), starting
+  only** (closed: a sideways strip with its name and count, compact
+  (the user's review): 30px wide, the 22px chevron (`CONTROL_SQUARE`)
+  with 4px (`p-1`) around it, 12px text), starting
   open; nothing opens or closes one on its own, and there's no lock or
   "automatic" state (removed by the same task). Which columns are closed
   is the board pane's (`closedColumns` in `BoardPaneState`,
@@ -790,8 +792,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   or put in the URL. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
-  pane scrolls down). In vertical, a closed column is a short
-  full-width strip with its title horizontal, animated by the grid row
+  pane scrolls down). In vertical, a closed column is one compact
+  full-width line (30px tall: the 22px chevron with 4px above and below,
+  `px-4` across like the open header, so the mark, name and chevron stay
+  put; 12px text) with its title horizontal, animated by the grid row
   (`1fr` → `0fr`, the `.board-column` block in `index.css`). Closed
   columns are shared by both layouts; a switch remounts the
   columns, so it jumps without animating. The layout is the board
