@@ -2,15 +2,16 @@
 title: Choose which links the Graph follows and how deep
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T13:46:37.294Z
+status: in_progress
+updatedAt: 2026-11-05T13:57:31.588Z
 createdAt: 2026-11-05T13:46:37.294Z
 summary: >-
-  A Links control in the Graph's controls row sets, per pane, which way
+  Added a Links control to the Graph's controls row: per pane, which way
   links are followed (what each task lists, the tasks that list it, or
-  both) and how deep blockedBy and related are each followed (off, a
-  number of steps, or all the way). The graph redraws at once; the start
-  is today's behaviour (what each task lists, full depth for both).
+  both) and how deep Blocked by and Related go (Off, 1, 2, 3, All), with
+  the redraw at once, a count of changed settings on the button and a
+  Reset. The start is the user's decision: what each task lists, Blocked
+  by All, Related 1.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, a1YddpI18kVoJnIweIRyO]
@@ -103,3 +104,120 @@ blocking chain.
   settings, with Related off, with "Tasks that list it", and with the
   panel open, in light and dark, plus a narrow pane.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Each Graph pane now has a Links control between the root combobox and
+the eye. Its panel sets the direction and each link kind's depth; the
+graph redraws at once. The start settings are what each task lists,
+Blocked by All and Related 1 (the user's decision during the task). The
+button shows how many settings differ from the start ("Links · 2"), and
+in a very narrow pane it keeps only its icon.
+
+### What was done
+
+- **Links control:** a button (a new hand-drawn `Link` icon and
+  "Links") that opens a popover panel (dialog "Links"). The panel has
+  Direction ("What each task lists", "Tasks that list it", "Both ways")
+  and Depth (Blocked by and Related, each Off / 1 / 2 / 3 / All), all
+  shared `SegmentedControl`s. Each kind's row starts with a short line
+  in its edge colour (red, gray), so the panel works as a legend. Reset
+  goes back to the start and is disabled while the settings are the
+  start (the board's Reset button, which got an optional `disabled`).
+  When the panel opens, the focus goes to the checked direction. Escape
+  or a press outside closes it, and the focus goes back to the button.
+- **Button summary:** with changed settings it reads "Links · N"
+  (accessible name "Links, N changed"). Its tooltip spells out the
+  settings ("Links: What each task lists; Blocked by: All; Related:
+  1").
+- **Per pane:** the settings are part of the Graph pane's state
+  (`links`), copied by a split and never stored. Changing one pane
+  leaves the others alone (checked in the browser).
+- **Choices to rules:** the panel keeps the choices
+  (`GraphLinkSettings`), and a pure function turns them into the
+  traversal's existing `GraphRules`. The traversal itself didn't need
+  changes.
+- **One line:** the Graph's controls row now fits like the board's: a
+  pure, tested fit function picks a step from widths measured in a
+  hidden copy of the controls. The combobox shrinks first, down to
+  128px; past that the Links button shows only its icon and count. I
+  moved the measuring code (hidden copy, ResizeObserver with
+  `flushSync`) out of the board toolbar into a shared module, so both
+  rows use it and the zoom task (WCado3gcz3YJL1IsvCyKs) can add its
+  controls by adding their widths and, if they compact, a step.
+- **Edge colours** are defined once, with the kind names, and used by
+  both the canvas and the panel's legend.
+- **Tests:**
+  - Turning choices into rules.
+  - A brute-force check that every combination of direction and depths
+    (75 of them, from three roots in a fixture with chains, a cycle and
+    a related chain) gives the layers the rules describe.
+  - Both kinds off leaves just the root.
+  - The definition's "Tasks that list it" example.
+  - The changed-settings count (0 only at the start) and the tooltip
+    text.
+  - The fit steps.
+  - The traversal tests now pass full-depth rules explicitly, plus one
+    test for the new defaults.
+- AGENTS.md: the Links control, the start values and the user's
+  decision about them, the per-pane `links`, the row's compacting and
+  the shared measuring.
+
+### Screenshots
+
+In the session's scratchpad (not committed), this repo's tasks, 1280×800:
+
+- Start settings, root "Zoom the Graph's canvas in and out": 4 tasks.
+  Light `l-01-start-light.png`, dark `l-02-start-dark.png`.
+- Panel open at the start (Reset disabled): `l-03-panel-light.png`,
+  `l-04-panel-dark.png`.
+- Related All, for comparison: 39 tasks, "Links · 1". With the panel
+  open `l-05-related-all-panel-dark.png`, without it
+  `l-06-related-all-light.png`.
+- Related Off: 2 tasks, `l-07-related-off-light.png`.
+- "Tasks that list it" from "Add a Graph view of how tasks relate": 3
+  tasks, arrows still pointing at the listed task.
+  `l-08-listing-light.png`, `l-09-listing-dark.png`.
+- "Both ways", 7 tasks: `l-10-both-dark.png`.
+- Split, where the copy keeps the settings and Reset in one pane leaves
+  the other at "Links · 3": `l-11-split-light.png`.
+- Narrow panes: four panes of about 320px, the button whole,
+  `l-12-narrow-panes-light.png`. About 225px in a 900px window, icon
+  only (the link icon and "· 3"), `l-13-narrowest-icon-light.png`, and its panel
+  `l-14-narrowest-panel-light.png`.
+
+### Key findings
+
+- With the new start, a typical root in this repo shows a handful of
+  tasks rather than about 16. Related All reaches 39 tasks from the zoom
+  task.
+
+### Decisions
+
+- **User's decision (during the task, relayed by the orchestrator):**
+  "the default for a task should be related 1 level deep, blocked
+  'All'". So the start, and the traversal's default rules, are: what
+  each task lists, Blocked by All, Related 1. This overrides the
+  definition's start (All for both). The button's count and Reset
+  compare against this start.
+- The button shows a count of changed settings ("Links · 2"), like the
+  Filter button's "Filter · 2", rather than a dot. In icon form it keeps
+  the count.
+- Direction is a segmented control rather than a menu, so all three
+  ways are visible and one click applies. The panel stacks Direction
+  above Depth, about 330px wide.
+- The legend is a short coloured line per kind, not a dot, because it
+  stands for an edge.
+- Reset is always in the panel and disabled at the start, so the panel
+  doesn't change size as you change settings.
+- The pane state holds the panel's choices, not numbers, so it can't
+  hold a depth the panel can't show.
+- The combobox keeps at least 128px before the Links button drops its
+  name, so at the 288px pane minimum the button is still whole.
+
+### Follow-ups
+
+- None needed. The zoom task can add its controls to the Graph's fit
+  function and the measured copy.

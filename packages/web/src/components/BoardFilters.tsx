@@ -307,13 +307,22 @@ function FilterOverview<Id extends string>({
   )
 }
 
-// Removes every filter. Also offered by the board when no task matches.
-export function ResetButton({ onReset }: { onReset: () => void }) {
+// Removes every filter. Also offered by the board when no task matches,
+// and by the Graph's Links panel (back to the start settings; `disabled`
+// while they're the start)
+export function ResetButton({
+  onReset,
+  disabled = false,
+}: {
+  onReset: () => void
+  disabled?: boolean
+}) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onReset}
-      className={`${CONTROL_SIZE} shrink-0 rounded-md px-1.5 text-system-blue hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue`}
+      className={`${CONTROL_SIZE} shrink-0 rounded-md px-1.5 text-system-blue hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-system-blue disabled:text-label-tertiary disabled:hover:bg-transparent`}
     >
       Reset
     </button>

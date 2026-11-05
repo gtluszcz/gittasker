@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { TaskDto } from '@monorepo/server/src/messages'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import { DEFAULT_GRAPH_RULES, traverseGraph } from '@monorepo/web/src/taskGraph'
-import type { GraphLookup, TaskGraph } from '@monorepo/web/src/taskGraph'
+import type {
+  GraphLookup,
+  GraphRules,
+  TaskGraph,
+} from '@monorepo/web/src/taskGraph'
 
 // The Graph view's traversal: from a root, the tasks it lists, layer by
 // layer, each once
@@ -57,9 +61,23 @@ function edgesOf(graph: TaskGraph | undefined): string[] {
   )
 }
 
+// Both kinds followed all the way: most tests follow every link
+const ALL_THE_WAY: GraphRules = {
+  direction: 'listed',
+  depth: { blockedBy: Infinity, related: Infinity },
+}
+
+function traverse(
+  rootId: string,
+  lookup: GraphLookup,
+  rules: GraphRules = ALL_THE_WAY
+): TaskGraph | undefined {
+  return traverseGraph(rootId, lookup, rules)
+}
+
 describe('traverseGraph', () => {
   it('follows a chain down to the leaves, one layer each', () => {
-    const graph = traverseGraph(
+    const graph = traverse(
       'c',
       lookupOf([
         task('a'),
@@ -77,11 +95,11 @@ describe('traverseGraph', () => {
       task('b', { blockedBy: ['a'] }),
       task('c', { related: ['b'] }),
     ])
-    expect(nodesOf(traverseGraph('b', lookup))).toEqual(['b@0', 'a@1'])
+    expect(nodesOf(traverse('b', lookup))).toEqual(['b@0', 'a@1'])
   })
 
   it('follows both kinds, blockedBy first, each in its list order', () => {
-    const graph = traverseGraph(
+    const graph = traverse(
       'root',
       lookupOf([
         task('root', { blockedBy: ['b2', 'b1'], related: ['r1'] }),
@@ -102,7 +120,7 @@ describe('traverseGraph', () => {
 
   it('shows a shared dependency once, in the shallowest layer, with every edge to it', () => {
     // root → a → shared, root → b → c → shared
-    const graph = traverseGraph(
+    const graph = traverse(
       'root',
       lookupOf([
         task('root', { blockedBy: ['a', 'b'] }),
@@ -125,7 +143,7 @@ describe('traverseGraph', () => {
   it('puts a task reached at two depths in the shallower layer', () => {
     // root lists a and b, and a lists b too: b is in layer 1, and a → b is
     // an edge within the layer
-    const graph = traverseGraph(
+    const graph = traverse(
       'root',
       lookupOf([
         task('root', { related: ['a', 'b'] }),
@@ -138,7 +156,7 @@ describe('traverseGraph', () => {
   })
 
   it('stops at a cycle, still drawing the edge back', () => {
-    const graph = traverseGraph(
+    const graph = traverse(
       'a',
       lookupOf([
         task('a', { blockedBy: ['b'] }),
@@ -155,13 +173,13 @@ describe('traverseGraph', () => {
   })
 
   it('draws a task that lists itself as an edge to itself', () => {
-    const graph = traverseGraph('a', lookupOf([task('a', { related: ['a'] })]))
+    const graph = traverse('a', lookupOf([task('a', { related: ['a'] })]))
     expect(nodesOf(graph)).toEqual(['a@0'])
     expect(edgesOf(graph)).toEqual(['a>a related'])
   })
 
   it('makes a task listed in both lists of another one blockedBy edge', () => {
-    const graph = traverseGraph(
+    const graph = traverse(
       'a',
       lookupOf([task('a', { related: ['b'], blockedBy: ['b'] }), task('b')])
     )
@@ -169,7 +187,7 @@ describe('traverseGraph', () => {
   })
 
   it('shows ids with no task, or an unreadable file, as placeholders it does not follow', () => {
-    const graph = traverseGraph(
+    const graph = traverse(
       'a',
       lookupOf(
         [
@@ -188,7 +206,7 @@ describe('traverseGraph', () => {
   })
 
   it('shows a placeholder once, with an edge from each task listing it', () => {
-    const graph = traverseGraph(
+    const graph = traverse(
       'a',
       lookupOf([
         task('a', { related: ['b', 'gone'] }),
@@ -205,14 +223,35 @@ describe('traverseGraph', () => {
 
   it('has no graph when the root is gone or unreadable', () => {
     const lookup = lookupOf([task('a')], ['broken'])
-    expect(traverseGraph('gone', lookup)).toBeUndefined()
-    expect(traverseGraph('broken', lookup)).toBeUndefined()
+    expect(traverse('gone', lookup)).toBeUndefined()
+    expect(traverse('broken', lookup)).toBeUndefined()
   })
 
   it('shows just the root when it lists nothing', () => {
-    const graph = traverseGraph('a', lookupOf([task('a')]))
+    const graph = traverse('a', lookupOf([task('a')]))
     expect(nodesOf(graph)).toEqual(['a@0'])
     expect(edgesOf(graph)).toEqual([])
+  })
+
+  it("follows blockedBy all the way and related one step by default (the user's decision)", () => {
+    const lookup = lookupOf([
+      task('a', { blockedBy: ['b'], related: ['r'] }),
+      task('b', { blockedBy: ['c'], related: ['rb'] }),
+      task('c'),
+      task('r', { related: ['rr'] }),
+      task('rb'),
+      task('rr'),
+    ])
+    expect(DEFAULT_GRAPH_RULES).toEqual({
+      direction: 'listed',
+      depth: { blockedBy: Infinity, related: 1 },
+    })
+    expect(nodesOf(traverseGraph('a', lookup))).toEqual([
+      'a@0',
+      'b@1',
+      'r@1',
+      'c@2',
+    ])
   })
 
   describe('rules', () => {
@@ -228,8 +267,8 @@ describe('traverseGraph', () => {
     const lookup = lookupOf(tasks)
 
     it('follows each kind only as deep as its depth', () => {
-      const graph = traverseGraph('a', lookup, {
-        ...DEFAULT_GRAPH_RULES,
+      const graph = traverse('a', lookup, {
+        ...ALL_THE_WAY,
         depth: { blockedBy: Infinity, related: 1 },
       })
       expect(nodesOf(graph)).toEqual(['a@0', 'b@1', 'r@1', 'c@2'])
@@ -237,16 +276,16 @@ describe('traverseGraph', () => {
     })
 
     it('leaves a kind out at depth 0', () => {
-      const graph = traverseGraph('a', lookup, {
-        ...DEFAULT_GRAPH_RULES,
+      const graph = traverse('a', lookup, {
+        ...ALL_THE_WAY,
         depth: { blockedBy: 0, related: Infinity },
       })
       expect(nodesOf(graph)).toEqual(['a@0', 'r@1'])
     })
 
     it('follows the tasks that list a task, edges still pointing to the listed one', () => {
-      const graph = traverseGraph('b', lookup, {
-        ...DEFAULT_GRAPH_RULES,
+      const graph = traverse('b', lookup, {
+        ...ALL_THE_WAY,
         direction: 'listing',
       })
       expect(nodesOf(graph)).toEqual(['b@0', 'a@1', 'relater@1', 'lister@2'])
@@ -258,8 +297,8 @@ describe('traverseGraph', () => {
     })
 
     it('follows links both ways', () => {
-      const graph = traverseGraph('b', lookup, {
-        ...DEFAULT_GRAPH_RULES,
+      const graph = traverse('b', lookup, {
+        ...ALL_THE_WAY,
         direction: 'both',
       })
       expect(nodesOf(graph)).toEqual([

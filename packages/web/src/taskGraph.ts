@@ -11,25 +11,30 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 export const LINK_KINDS = ['blockedBy', 'related'] as const
 export type LinkKind = (typeof LINK_KINDS)[number]
 
-// How the traversal goes, the settings the Graph will offer later (the
-// user's plan). Every rule is here, so a setting is a value of these.
+// Which way links are followed from a shown task: `listed`, the tasks it
+// lists itself (the start, the user's decision); `listing`, the tasks that
+// list it; `both`. An edge always points from the task that lists to the
+// task it lists, whichever way it was followed.
+export type GraphDirection = 'listed' | 'listing' | 'both'
+
+// How the traversal goes: what each Graph pane's Links control sets
+// (`graphLinks.ts`, which turns the panel's choices into these). Every
+// rule is here, so a setting is a value of these.
 export type GraphRules = {
-  // Which links a shown task's links are followed by: `listed`, the tasks
-  // it lists itself (the user's decision); `listing`, the tasks that list
-  // it; `both`. An edge always points from the task that lists to the task
-  // it lists, whichever way it was followed.
-  direction: 'listed' | 'listing' | 'both'
+  direction: GraphDirection
   // How deep each kind of link is followed: a link is followed from tasks
   // in layers above this one (the root is layer 0), so 1 follows only the
   // root's links, `Infinity` goes all the way and 0 not at all
   depth: Readonly<Record<LinkKind, number>>
 }
 
-// The Graph's rules for now (the user's decisions): what each task lists,
-// both kinds, to the full depth
+// The traversal's rules when none are given, and a Graph pane's at the
+// start (the user's decisions): what each task lists; `blockedBy` all the
+// way, `related` one step, so only the root's own related tasks ("the
+// default for a task should be related 1 level deep, blocked 'All'")
 export const DEFAULT_GRAPH_RULES: GraphRules = {
   direction: 'listed',
-  depth: { blockedBy: Infinity, related: Infinity },
+  depth: { blockedBy: Infinity, related: 1 },
 }
 
 // A node of the graph: a task, or an id listed with no task to show (no

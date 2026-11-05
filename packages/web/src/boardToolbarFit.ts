@@ -86,8 +86,9 @@ export const TOOLBAR_STEPS: readonly ToolbarStep[] = [
   NARROWEST_STEP,
 ]
 
-// A row of controls' width: theirs plus a gap between each two
-function rowOf(widths: readonly number[]): number {
+// A row of controls' width: theirs plus a gap between each two (also
+// used by the Graph's controls row, `graphToolbarFit.ts`)
+export function rowOf(widths: readonly number[]): number {
   if (widths.length === 0) return 0
   return (
     widths.reduce((sum, width) => sum + width, 0) +
@@ -122,7 +123,7 @@ export function stepWidth(step: ToolbarStep, widths: ToolbarWidths): number {
 
 // Measured widths are fractions of a pixel, and the browser rounds when it
 // lays the row out: a step that's this much too wide still fits
-const TOLERANCE = 0.5
+export const TOLERANCE = 0.5
 
 // The roomiest step that fits the row's width (the last one if none does)
 export function fitToolbar(widths: ToolbarWidths): ToolbarStep {

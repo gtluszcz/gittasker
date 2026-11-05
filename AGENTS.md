@@ -358,7 +358,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   **Graph view** (task h4ByUELIYc0AyrpNtAy2g, the user's request: "all
   about relations between tasks"; `web/src/components/GraphView.tsx`):
   pick a root task, and the pane shows it at the top of a canvas with
-  the tasks it links to below it, layer by layer down to the leaves.
+  the tasks it links to below it, layer by layer, as deep as the pane's
+  Links control says.
   **Controls row:** the root combobox (`RootCombobox`, the ARIA combobox
   pattern on a `Popover`: a text box with a magnifying glass listing the
   tasks whose title contains the typed text, ignoring case, in the
@@ -370,17 +371,49 @@ filesystem ──▶ server ──(websocket)──▶ web
   the box (`aria-activedescendant`); not editing, the box shows the
   root's live title; its X, Escape, or leaving it empty clears the root,
   emptying the graph; the matching and moving are `web/src/rootSearch.ts`,
-  tested) and the eye button at the right end, choosing what the nodes
-  show, as on the board. One line at every width: the combobox takes the
-  free space (at most 24rem) and is what shrinks, the eye never moves.
+  tested), then, at the right end, the Links control (below) and the eye
+  button, choosing what the nodes show, as on the board
+  (`web/src/components/GraphToolbar.tsx`). One line at every width: the
+  combobox takes the free space (at most 24rem) and shrinks first, down
+  to `ROOT_MIN_WIDTH` (128px); past that the Links button keeps only its
+  icon (and its count), the eye never moves. Which step fits is pure and
+  tested (`web/src/graphToolbarFit.ts`, `fitGraphToolbar`, like the
+  board's `fitToolbar`), from widths measured in a hidden copy of the
+  controls; the measuring is shared with the board toolbar
+  (`web/src/components/Measures.tsx`: `Measures`, `Measure`,
+  `useControlWidths`). A new control in the row (e.g. zoom) adds its
+  widths there, and a step if it has a compact form. **Links control**
+  (task 0yGEIbgcWGX35JYwEUY0x, `web/src/components/LinksControl.tsx`;
+  the choices and their logic in `web/src/graphLinks.ts`, tested): a
+  button (the `Link` icon and "Links") opening a `Popover` (dialog
+  "Links", focus on the checked direction when it opens) with
+  Direction, a `SegmentedControl` ("What each task lists", "Tasks that
+  list it", "Both ways"), and Depth, one `SegmentedControl` per link kind
+  (Blocked by, Related: Off, 1, 2, 3 or All), each row with a short line
+  in its edge colour, so the panel is the graph's legend
+  (`LINK_KIND_STYLES`, also the canvas's edge colours), then Reset (back
+  to the start; disabled at the start). Every change redraws the graph
+  at once, the root staying where it is (the pan is relative to it).
+  The start (`DEFAULT_LINK_SETTINGS`, the user's decision: "the default
+  for a task should be related 1 level deep, blocked 'All'"): what each
+  task lists, Blocked by All, Related 1, so only the root's own related
+  tasks, while blocking chains are followed all the way. The button says
+  how many of the three settings differ from the start ("Links · 2",
+  named "Links, 2 changed", `changedLinkSettings`), so a narrowed graph
+  isn't mistaken for the whole picture, and its tooltip spells them out
+  (`describeLinkSettings`). `graphRules(settings)` turns the panel's
+  choices into the traversal's `GraphRules`.
   **Empty by default:** "No task picked" until a root is picked; a root
   that's gone or unreadable shows an empty pane saying so (its id is
   kept, so it comes back with its file). **Traversal**
   (`web/src/taskGraph.ts`, `traverseGraph(root, lookup, rules)`, pure and
   tested): breadth first from the root (layer 0), following from each
   shown task the ids it lists itself (`blockedBy`, then `related`, each
-  in its list order; not the tasks that list it), to the full depth, so
-  with C blocked by B and B by A, root C shows B, then A. Each task
+  in its list order) and, by the Links control's direction, the tasks
+  that list it, each kind as deep as its depth, so with C blocked by B
+  and B by A, root C shows B, then A (with "Tasks that list it", root A
+  shows B, then C). Edges always point at the listed task, whichever
+  way they were followed. Each task
   appears once, in the shallowest layer it's reached at; a link to a task
   already shown (a shared dependency, a cycle, a task listing itself) is
   still an edge, to where it is. A task listed in both lists of another
@@ -388,9 +421,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   read, is a small dashed placeholder node saying so (with the id), not
   followed, once per id. The rules are a parameter, `GraphRules`
   (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
-  `Infinity` all the way, 0 off), so the settings planned for the
-  controls row are values of it; `DEFAULT_GRAPH_RULES` (listed, full
-  depth) is the user's decision and the only one in use. **Layout**
+  `Infinity` all the way, 0 off; a link is followed from layers above
+  its depth, so depth counts steps from the root), set per pane by the
+  Links control; `DEFAULT_GRAPH_RULES` (listed, `blockedBy` all the way,
+  `related` 1) is the start, the user's decision. **Layout**
   (`web/src/graphLayout.ts`, `layoutGraph(nodes, edges)`, pure,
   synchronous and tested; our own, not `elkjs`: ELK picks its own layers,
   but ours are fixed by the traversal, and it's async and large): each
@@ -422,7 +456,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   the graph is recomputed from the store's tasks, so titles, statuses
   and links follow the files. **Per pane** (`GraphPaneState`,
   `web/src/graphPane.ts`): the root, the eye's choice (start: the board's
-  default) and the pan, copied by a split, never stored. The pan is kept
+  default), the link settings (`links`, start above) and the pan, copied
+  by a split, never stored. The pan is kept
   relative to the root's card (`x`: the view's middle right of the
   root's middle; `y`: the view's top below the root's top; start: the
   root centred, 24px from the top, also for a newly picked root), so the
@@ -740,7 +775,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   pane's split buttons), `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
   menus), `Eye` (the card subtitle button), `Magnifyingglass` (the
-  Graph's root combobox), `Ellipsis` (the board
+  Graph's root combobox), `Link` (the Graph's Links control), `Ellipsis` (the board
   toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
   upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
   Columns and Sections selectors);
