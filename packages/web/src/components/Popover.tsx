@@ -7,8 +7,14 @@ import { CONTROL_SIZE } from '@monorepo/web/src/controls'
 const panelClass =
   'absolute top-full z-20 mt-1.5 max-w-[calc(100vw-2rem)] rounded-xl bg-grouped-secondary p-1.5 text-[13px] shadow-lg ring-1 ring-separator dark:bg-grouped-tertiary'
 
+// The open popovers, the latest last. A popover can open inside another's
+// panel (a menu in the board's More panel): Escape dismisses only the
+// latest, so it closes one level at a time.
+const openPopovers: symbol[] = []
+
 // A dropdown: its trigger (the first child) and, while `open`, a panel
-// under it with the rest. Escape or a press outside both dismisses it.
+// under it with the rest. Escape or a press outside both dismisses it (a
+// press in a popover opened inside its panel is inside it too).
 // When it closes with the focus inside it (or lost, its button gone), the
 // focus goes back to the trigger's first button.
 export function Popover({
@@ -17,6 +23,7 @@ export function Popover({
   onDismiss,
   align = 'start',
   width = 'w-64',
+  className = '',
   children,
 }: {
   // The panel's accessible name, as a dialog. `undefined` for a panel
@@ -29,6 +36,9 @@ export function Popover({
   align?: 'start' | 'end'
   // The panel's width, as a Tailwind class
   width?: string
+  // More classes for the wrapper around the trigger and the panel, e.g. to
+  // keep it from shrinking in a row
+  className?: string
   children: [ReactNode, ReactNode]
 }) {
   const wrapper = useRef<HTMLDivElement>(null)
@@ -40,6 +50,8 @@ export function Popover({
 
   useEffect(() => {
     if (!open) return
+    const token = Symbol('popover')
+    openPopovers.push(token)
     const onPointerDown = (event: PointerEvent) => {
       if (
         event.target instanceof Node &&
@@ -49,7 +61,7 @@ export function Popover({
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || openPopovers.at(-1) !== token) return
       event.preventDefault()
       dismiss.current()
     }
@@ -57,6 +69,7 @@ export function Popover({
     document.addEventListener('keydown', onKeyDown)
     const element = wrapper.current
     return () => {
+      openPopovers.splice(openPopovers.indexOf(token), 1)
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('keydown', onKeyDown)
       const focused = document.activeElement
@@ -71,7 +84,7 @@ export function Popover({
   }, [open])
 
   return (
-    <div ref={wrapper} className="relative min-w-0">
+    <div ref={wrapper} className={`relative min-w-0 ${className}`}>
       {trigger}
       {open && (
         <div
