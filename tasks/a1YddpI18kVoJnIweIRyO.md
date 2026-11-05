@@ -1,9 +1,9 @@
 ---
 title: Add blockedBy to task files in format version 8
-version: 7
+version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-05T11:13:50.774Z
+status: in_progress
+updatedAt: 2026-11-05T11:14:54.604Z
 createdAt: 2026-11-05T11:08:16.143Z
 summary: >-
   Format version 8 adds a required blockedBy list of task ids (empty for
@@ -14,6 +14,7 @@ summary: >-
   workers.
 areas: [filesystem, server, web, repo]
 related: [UMc5Z47vJhBxKJ9Cm3lA3]
+blockedBy: []
 ---
 
 ## Definition
@@ -125,3 +126,10 @@ finished before a task can start, and agents can follow that order.
 - This task's own file is upgraded to version 8 when the worker edits it
   (the first version 8 file).
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Started: reading the parser, the wire types, the task dialog and the
+skills.
