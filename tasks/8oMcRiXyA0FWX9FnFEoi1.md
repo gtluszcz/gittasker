@@ -2,17 +2,21 @@
 title: Hide empty board columns and drop the lock
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-05T17:22:08.074Z
+status: finished
+updatedAt: 2026-11-05T17:23:03.730Z
 createdAt: 2026-11-05T17:14:34.970Z
 summary: >-
-  The board shows only columns that have tasks, whatever they group by;
-  each shown column opens and closes with its chevron alone, starting
-  open, and the lock on hand-collapsed columns goes away.
+  The board shows only columns with tasks for every field and layout
+  (Status and Type included), live as tasks and filters change; each
+  column opens and closes with its chevron alone, starting open, with no
+  lock or automatic collapse. Closed columns are kept in the board pane's
+  state per field, group and project, copied by a split, never stored;
+  an empty project says "No tasks yet".
 areas: [web]
 tags: [board]
 related: [Amww5eRdmL8Md36r6kiVW, jBf6xnMJ9tkm9W09dcyTI, KA49brVl7A9Y9n6egeoFp]
 blockedBy: []
+pr: 47
 ---
 
 ## Definition
@@ -105,6 +109,7 @@ The board shows only columns with tasks, for every field and in both
 layouts; each column opens and closes with its chevron alone, starting
 open; the lock and the automatic collapse are gone. Which columns are
 closed is now part of the board pane's state, so a split copies it.
+Finished, PR #47.
 
 ### What was done
 
