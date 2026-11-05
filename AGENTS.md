@@ -345,14 +345,91 @@ filesystem ──▶ server ──(websocket)──▶ web
   `name` in the picker, its `initialState` and its `Component`, which
   gets `state` and `setState`), so **adding a view is one entry there**
   plus its component (shown in task ZgOxmWCUqcGOgzpjaWDtK's report with a
-  temporary Task list view). Board is the only view so far
-  (`web/src/components/BoardView.tsx`). A pane keeps its view's state in
+  temporary Task list view). The views, in the picker's order: Board
+  (`web/src/components/BoardView.tsx`) and Graph
+  (`web/src/components/GraphView.tsx`, below). A pane keeps its view's
+  state in
   the tree; picking another view starts that view afresh. **The screen's
   state** (arrangement, views, every pane's settings) is a `useState` in
   `Root`, shared through `PaneScreenContext` (`usePaneScreen()`), never
   stored, like the theme: navigating keeps it (to another project too), a
   reload starts with one board pane. All panes read the same project
   store, so splitting opens no connection. The theme picker stays global.
+  **Graph view** (task h4ByUELIYc0AyrpNtAy2g, the user's request: "all
+  about relations between tasks"; `web/src/components/GraphView.tsx`):
+  pick a root task, and the pane shows it at the top of a canvas with
+  the tasks it links to below it, layer by layer down to the leaves.
+  **Controls row:** the root combobox (`RootCombobox`, the ARIA combobox
+  pattern on a `Popover`: a text box with a magnifying glass listing the
+  tasks whose title contains the typed text, ignoring case, in the
+  board's order, each with a check on the current root, its type icon,
+  title, status dot and short id; broken files aren't listed; typing
+  makes the first match active, Down and Up open the list and move
+  through it (wrapping), Enter picks, Escape closes the list or, closed,
+  clears the box, Tab or a press outside closes it; the focus stays in
+  the box (`aria-activedescendant`); not editing, the box shows the
+  root's live title; its X, Escape, or leaving it empty clears the root,
+  emptying the graph; the matching and moving are `web/src/rootSearch.ts`,
+  tested) and the eye button at the right end, choosing what the nodes
+  show, as on the board. One line at every width: the combobox takes the
+  free space (at most 24rem) and is what shrinks, the eye never moves.
+  **Empty by default:** "No task picked" until a root is picked; a root
+  that's gone or unreadable shows an empty pane saying so (its id is
+  kept, so it comes back with its file). **Traversal**
+  (`web/src/taskGraph.ts`, `traverseGraph(root, lookup, rules)`, pure and
+  tested): breadth first from the root (layer 0), following from each
+  shown task the ids it lists itself (`blockedBy`, then `related`, each
+  in its list order; not the tasks that list it), to the full depth, so
+  with C blocked by B and B by A, root C shows B, then A. Each task
+  appears once, in the shallowest layer it's reached at; a link to a task
+  already shown (a shared dependency, a cycle, a task listing itself) is
+  still an edge, to where it is. A task listed in both lists of another
+  is one `blockedBy` edge. An id with no task, or whose file can't be
+  read, is a small dashed placeholder node saying so (with the id), not
+  followed, once per id. The rules are a parameter, `GraphRules`
+  (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
+  `Infinity` all the way, 0 off), so the settings planned for the
+  controls row are values of it; `DEFAULT_GRAPH_RULES` (listed, full
+  depth) is the user's decision and the only one in use. **Layout**
+  (`web/src/graphLayout.ts`, `layoutGraph(nodes, edges)`, pure,
+  synchronous and tested; our own, not `elkjs`: ELK picks its own layers,
+  but ours are fixed by the traversal, and it's async and large): each
+  layer a row, top-aligned, as tall as its tallest node; rows ordered by
+  the barycenter heuristic (sweeps down and up, keeping the order with
+  the fewest crossings), nodes evenly spaced, every row centred on one
+  axis (so the root is centred). Edges are orthogonal: each leaves its
+  source's bottom from a port of its own (a side's ports spread around
+  its middle in the order of where they go) into the channel under the
+  row, then into the next row's node top (down), back up into a node of
+  the same row's bottom, or, for any other edge (up to an earlier row, or
+  down past one), along a lane outside every row on the nearer side to
+  the channel by its target. In a channel each sideways segment gets its
+  own track, stacked in the order that crosses fewest, so no two run
+  along each other and no edge passes through a node; channels grow with
+  their tracks. `web/src/edgePath.ts` (`edgeShape`, tested) draws a route
+  with rounded corners (8px, smaller where a segment is short) and an
+  arrowhead at the listed task's end. Colours: `blockedBy` red
+  (`system-red`), `related` gray (`system-gray`), red drawn over gray.
+  **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
+  by scrolling (trackpad or wheel) or by dragging the background (a
+  grab cursor; nodes keep their clicks), the drawing with a 24px margin,
+  centred when narrower than the pane; no zoom. Nodes are `TaskCard`s,
+  16rem wide (a board column), absolutely placed; they're drawn first,
+  hidden, to be measured (a `ResizeObserver` with `flushSync`, like the
+  board toolbar), and laid out again when one changes size (a title, the
+  eye's choice), before paint. A click on a node opens the task dialog
+  (every task, no filters; the focus goes back to the node). **Live:**
+  the graph is recomputed from the store's tasks, so titles, statuses
+  and links follow the files. **Per pane** (`GraphPaneState`,
+  `web/src/graphPane.ts`): the root, the eye's choice (start: the board's
+  default) and the pan, copied by a split, never stored. The pan is kept
+  relative to the root's card (`x`: the view's middle right of the
+  root's middle; `y`: the view's top below the root's top; start: the
+  root centred, 24px from the top, also for a newly picked root), so the
+  view stays put as the graph changes and as the pane is resized; it's
+  read back from the user's scrolling and saved 200ms after the last
+  scroll (a scroll the browser makes to keep the position in range after
+  a resize isn't saved). The board's filters don't apply.
   The Board view is **one kanban board for the
   whole project**, never split by worktree: columns (with counts; the
   board scrolls sideways when narrow; an empty column collapses to a
@@ -399,7 +476,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   Worktree, the subtitle from before it could be chosen (Tags off). The choice is
   the board pane's (`BoardPaneState`, in `web/src/boardLayout.ts`, part
   of the pane screen's state), passed down through `CardSubtitleContext`
-  (`useCardSubtitle()`), like the layout. **Grouping fields:** what
+  (`useCardSubtitle()`), like the layout; a Graph pane has its own (its
+  `GraphPaneState`). The card itself is one component, `TaskCard`
+  (`web/src/components/TaskCard.tsx`, with its subtitle), used by the
+  board and as the Graph's nodes, and the eye button is one,
+  `SubtitlePicker` (`web/src/components/SubtitlePicker.tsx`); never copy
+  either. **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
   Type | Tag; Sections: Status | Day | Type | Tag | None; start: status
@@ -657,7 +739,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   `RectangleSplit3x1`, `RectangleSplit2x1` and `RectangleSplit1x2` (the
   pane's split buttons), `Xmark`, `LadybugFill`, `WrenchFill`,
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
-  menus), `Eye` (the card subtitle button), `Ellipsis` (the board
+  menus), `Eye` (the card subtitle button), `Magnifyingglass` (the
+  Graph's root combobox), `Ellipsis` (the board
   toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
   upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
   Columns and Sections selectors);
@@ -829,7 +912,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, the pane tree, the
-  board toolbar's steps, repo links, the project
+  board toolbar's steps, the Graph's traversal, layout, edge paths and
+  root search, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of

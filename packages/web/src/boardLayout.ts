@@ -88,7 +88,9 @@ export type CardSubtitleState = {
 }
 
 // The items the pane's task cards show under their title
-// (`cardSubtitle.tsx`), chosen with its board toolbar's eye button
+// (`cardSubtitle.tsx`), chosen with the eye button of its controls row.
+// Provided by every view with cards, from its pane's state: `BoardView`
+// and `GraphView`.
 export const CardSubtitleContext = createContext<CardSubtitleState | undefined>(
   undefined
 )
@@ -97,7 +99,7 @@ export function useCardSubtitle(): CardSubtitleState {
   const state = useContext(CardSubtitleContext)
   if (state === undefined) {
     throw new Error(
-      'useCardSubtitle needs the CardSubtitleContext of BoardView'
+      'useCardSubtitle needs the CardSubtitleContext of a view with cards'
     )
   }
   return state

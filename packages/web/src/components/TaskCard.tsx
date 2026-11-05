@@ -1,0 +1,108 @@
+import type { CSSProperties } from 'react'
+import { useCardSubtitle } from '@monorepo/web/src/boardLayout'
+import { cardSubtitle, SUBTITLE_ITEMS } from '@monorepo/web/src/cardSubtitle'
+import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
+
+// A task's card, as the board shows it in its columns and the Graph view
+// as a node: the title and, under it, the subtitle items chosen with the
+// pane's eye button. One component, so the two look exactly alike.
+
+// A card opens the task dialog when clicked. It can't be one button, since
+// its subtitle has buttons of its own (the id copies it) and a button
+// can't hold buttons. So the title is the card's button, the one the
+// keyboard and screen readers use (it's named by the title), and a click
+// anywhere else on the card opens the dialog too, except on the subtitle's
+// buttons (a mouse convenience, the "redundant click" card pattern). The
+// title button draws the card's focus ring around the whole card (an
+// inset `after:` overlay that lets clicks through; the horizontal
+// layout's columns clip what sticks out). `data-task-card` finds it again
+// to give it the focus back when the dialog closes. The hover and pressed
+// tints are an overlay (`before:`) over the card's own background, left
+// off while the pointer is on one of the subtitle's buttons, which have
+// their own. `style` places it, for a card that isn't in a column's flow
+// (a Graph node); it's never needed to change how a card looks.
+export function TaskCard({
+  task,
+  onOpen,
+  style,
+}: {
+  task: ParsedProjectTask
+  onOpen: (taskId: string) => void
+  style?: CSSProperties | undefined
+}) {
+  const open = () => {
+    onOpen(task.task.id)
+  }
+  return (
+    <li
+      onClick={(event) => {
+        // The title button opens it itself, the others do something else
+        if (event.target instanceof Element && event.target.closest('button'))
+          return
+        open()
+      }}
+      style={style}
+      className="relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill"
+    >
+      <button
+        type="button"
+        data-task-card={task.task.id}
+        onClick={open}
+        className="block w-full text-left text-[15px] leading-snug text-label outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-system-blue"
+      >
+        {task.content.title}
+      </button>
+      <TaskSubtitle task={task} />
+    </li>
+  )
+}
+
+// The card of a task in a pane (on its board, or in its graph), if it's
+// there
+export function taskCard(
+  pane: HTMLElement | null,
+  taskId: string
+): HTMLElement | null | undefined {
+  return pane?.querySelector<HTMLElement>(
+    `[data-task-card="${CSS.escape(taskId)}"]`
+  )
+}
+
+// A task card's subtitle: the items chosen with the pane's eye button
+// that the task has a value for (`cardSubtitle`), or nothing at all. The
+// `start` items never get cut short: they wrap onto more lines when the
+// card is too narrow for them. The `end` items (the worktree) sit on the
+// right and take what's left, cut short when it's not enough; the grid
+// keeps them at least 3rem wide.
+function TaskSubtitle({ task }: { task: ParsedProjectTask }) {
+  const { subtitle } = useCardSubtitle()
+  const shown = cardSubtitle(task, subtitle)
+  if (shown === undefined) return null
+  const startItems = (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {shown.start.map(({ id, value }) => (
+        <span key={id} className="flex items-center whitespace-nowrap">
+          {SUBTITLE_ITEMS[id].render(value)}
+        </span>
+      ))}
+    </span>
+  )
+  return (
+    <span className="mt-1 block text-xs text-label-secondary">
+      {shown.end.length === 0 ? (
+        startItems
+      ) : (
+        <span className="grid grid-cols-[auto_minmax(3rem,1fr)] items-start gap-3">
+          {startItems}
+          <span className="flex min-w-0 justify-end gap-2">
+            {shown.end.map(({ id, value }) => (
+              <span key={id} className="min-w-0 truncate">
+                {SUBTITLE_ITEMS[id].render(value)}
+              </span>
+            ))}
+          </span>
+        </span>
+      )}
+    </span>
+  )
+}
