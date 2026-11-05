@@ -8,6 +8,7 @@ import {
 import { SegmentedControl } from '@monorepo/web/src/components/SegmentedControl'
 import type { SegmentedOption } from '@monorepo/web/src/components/SegmentedControl'
 import { CONTROL_ICON } from '@monorepo/web/src/controls'
+import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
 import {
   changedLinkSettings,
   CONSECUTIVE_HINT,
@@ -23,6 +24,7 @@ import type {
   GraphLinkSettings,
 } from '@monorepo/web/src/graphLinks'
 import { LINK_KINDS } from '@monorepo/web/src/taskGraph'
+import type { LinkKind } from '@monorepo/web/src/taskGraph'
 
 const depthOptions = DEPTHS.map(
   ({ value, label }): SegmentedOption<DepthChoice> => ({ value, label })
@@ -102,14 +104,12 @@ export function LinksControl({
             const style = LINK_KIND_STYLES[kind]
             return (
               <div key={kind} className="contents">
-                {/* The kind's edge colour: the panel is the graph's legend */}
+                {/* The kind's edge: the panel is the graph's legend */}
                 <span
                   aria-hidden="true"
                   className="flex items-center gap-2 text-xs text-label"
                 >
-                  <span
-                    className={`h-0.5 w-3.5 shrink-0 rounded-full ${style.background}`}
-                  />
+                  <LinkSwatch kind={kind} />
                   {style.name}
                 </span>
                 <SegmentedControl
@@ -160,6 +160,41 @@ export function LinksControl({
         </div>
       </div>
     </Popover>
+  )
+}
+
+// A kind's edge as the legend shows it: a short line drawn like the
+// canvas's edges (`edgeShape`, same width and colour), with an arrowhead
+// at its right end when the kind's edges have one. Not an icon: a piece of
+// the graph's drawing.
+const SWATCH = { width: 18, height: 8 }
+const SWATCH_ROUTE = [
+  { x: 1, y: SWATCH.height / 2 },
+  { x: SWATCH.width, y: SWATCH.height / 2 },
+]
+
+function LinkSwatch({ kind }: { kind: LinkKind }) {
+  const style = LINK_KIND_STYLES[kind]
+  const shape = edgeShape(SWATCH_ROUTE, style.arrow === 'none' ? 'none' : 'end')
+  if (shape === undefined) return null
+  return (
+    <svg
+      width={SWATCH.width}
+      height={SWATCH.height}
+      viewBox={`0 0 ${String(SWATCH.width)} ${String(SWATCH.height)}`}
+      className="shrink-0 overflow-visible"
+    >
+      <path
+        d={shape.line}
+        fill="none"
+        strokeWidth={EDGE_WIDTH}
+        strokeLinecap="round"
+        className={style.stroke}
+      />
+      {shape.arrow === undefined ? null : (
+        <path d={shape.arrow} className={style.fill} />
+      )}
+    </svg>
   )
 }
 

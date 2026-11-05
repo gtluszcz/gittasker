@@ -7,7 +7,11 @@ import {
   describeLinkSettings,
   DIRECTIONS,
   graphRules,
+  LINK_KIND_STYLES,
 } from '@monorepo/web/src/graphLinks'
+import { edgeShape } from '@monorepo/web/src/edgePath'
+import { layoutGraph } from '@monorepo/web/src/graphLayout'
+import type { Point } from '@monorepo/web/src/graphLayout'
 import type {
   DepthChoice,
   GraphLinkSettings,
@@ -218,13 +222,98 @@ describe('graphRules', () => {
       expect(
         traverseGraph('c', lookup, listing)?.nodes.map((node) => node.id)
       ).toEqual(['c'])
-      // A blocks B, which blocks C; the arrows still point at the listed
+      // A blocks B, which blocks C; the edges still run from the task that
+      // lists the link
       expect(traverseGraph('a', lookup, listing)?.edges).toEqual([
         { from: 'b', to: 'a', kind: 'blockedBy' },
         { from: 'r3', to: 'a', kind: 'blockedBy' },
         { from: 'c', to: 'b', kind: 'blockedBy' },
       ])
     })
+
+    describe('arrowheads', () => {
+      // The point an arrowhead's path starts at: its tip
+      function tipOf(arrow: string): Point {
+        const match = /^M(-?[\d.]+) (-?[\d.]+)L/.exec(arrow)
+        if (match === null) throw new Error(`Not an arrowhead: ${arrow}`)
+        return { x: Number(match[1]), y: Number(match[2]) }
+      }
+
+      // From each root, in every direction, with every link followed:
+      // each blockedBy edge's arrowhead has its tip where the route meets
+      // the blocked task (the edge's `from`, which lists the blocker), on
+      // that task's border, and no related edge has one
+      function expectArrowheads(lookup: GraphLookup, roots: string[]) {
+        for (const { value: direction } of DIRECTIONS) {
+          for (const root of roots) {
+            const graph = traverseGraph(
+              root,
+              lookup,
+              graphRules(settings(direction, 'all', 'all', false))
+            )
+            if (graph === undefined) throw new Error(`No graph for ${root}`)
+            const layout = layoutGraph(
+              graph.nodes.map(({ id, layer }) => ({
+                id,
+                layer,
+                width: 256,
+                height: 60,
+              })),
+              graph.edges
+            )
+            graph.edges.forEach((edge, index) => {
+              const route = layout.edges[index] ?? []
+              const shape = edgeShape(route, LINK_KIND_STYLES[edge.kind].arrow)
+              const message = `${direction} from ${root}: ${edge.from}>${edge.to} ${edge.kind}`
+              if (edge.kind === 'related') {
+                expect(shape?.arrow, message).toBeUndefined()
+                return
+              }
+              const blocked = layout.nodes.get(edge.from)
+              const start = route[0]
+              if (shape?.arrow === undefined || !blocked || !start) {
+                throw new Error(`No arrowhead: ${message}`)
+              }
+              const tip = tipOf(shape.arrow)
+              expect(tip.x, message).toBeCloseTo(start.x, 2)
+              expect(tip.y, message).toBeCloseTo(start.y, 2)
+              const onBlockedBorder =
+                (Math.abs(tip.y - blocked.y) < 0.01 ||
+                  Math.abs(tip.y - (blocked.y + blocked.height)) < 0.01) &&
+                tip.x >= blocked.x - 0.01 &&
+                tip.x <= blocked.x + blocked.width + 0.01
+              expect(onBlockedBorder, message).toBe(true)
+            })
+          }
+        }
+      }
+
+      it('point from the blocker to the blocked task, and none is on related edges, in every direction', () => {
+        expectArrowheads(lookup, ['a', 'b', 'c', 'd', 'e', 'r2', 'x'])
+      })
+
+      it('keep the rule for a task in both lists of another and a task listing itself', () => {
+        expectArrowheads(
+          {
+            tasks: new Map(
+              [
+                task('s', { blockedBy: ['s', 't'], related: ['t', 's'] }),
+                task('t', { related: ['s'] }),
+              ].map((task) => [task.task.id, task])
+            ),
+            unreadable: new Set(),
+          },
+          ['s', 't']
+        )
+      })
+    })
+  })
+})
+
+describe('LINK_KIND_STYLES', () => {
+  it('puts the blockedBy arrowhead at the listing (blocked) task’s end, and none on related', () => {
+    expect(LINK_KIND_STYLES.blockedBy.arrow).toBe('start')
+    expect(LINK_KIND_STYLES.related.arrow).toBe('none')
   })
 })
 
