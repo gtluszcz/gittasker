@@ -2,18 +2,20 @@
 title: Rerun a worker's checks only when there's a reason
 version: 8
 type: chore
-status: to_do
-updatedAt: 2026-11-05T18:56:04.177Z
+status: finished
+updatedAt: 2026-11-05T18:58:42.350Z
 createdAt: 2026-11-05T18:53:24.266Z
 summary: >-
-  The orchestrating-tasks skill no longer has the orchestrator rerun the
-  project's checks on every finished worker's branch and again on the
-  main branch after every merge, since workers run them at the end of
-  their work; it runs them only when something is suspicious or it
-  knows the checks weren't run at the end of the work.
+  The orchestrating-tasks skill (new section "Rerunning the checks") and
+  AGENTS.md no longer have the orchestrator rerun the project's checks on
+  a finished worker's branch or on the main branch after a merge; it
+  relies on the worker's run, which the DONE message must now report,
+  and reruns them (with --force here) only when something is suspicious
+  or it knows they weren't run at the end of the work.
 areas: [repo]
 related: []
 blockedBy: []
+pr: 52
 ---
 
 ## Definition
@@ -90,4 +92,63 @@ them at the end of its work.
 - The skills and `AGENTS.md` ask the orchestrator to run the checks,
   on a worker's branch or on the main branch, only in the cases above, the cleanup steps still read correctly (numbering,
   the reference to step 1), and `claude plugin validate .` passes.
+- `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+The `orchestrating-tasks` skill and `AGENTS.md` no longer have the
+orchestrator rerun the project's checks on every finished worker's
+branch and on the main branch after every merge; it relies on the
+worker's run, reported in its `DONE:` message, and reruns them only when
+there's a reason. Checks pass; PR #52.
+
+### What was done
+
+- `orchestrating-tasks`, "When a worker finishes", step 1: the
+  verification no longer runs the checks; it says not to run them again
+  unless there's a reason, pointing to the new section.
+- New section "Rerunning the checks" (between "When a worker finishes"
+  and "Merging and cleanup"): workers run the checks at the end of their
+  work and say whether they passed, so the orchestrator doesn't rerun
+  them by default, on a worker's branch or on the main branch; it does
+  when something is suspicious or it knows they weren't run at the end,
+  with examples (the report doesn't say they passed, or says they failed
+  or were skipped; code commits after the worker's last run; the
+  orchestrator changed the branch; the merged result has changes the
+  checks never ran on, i.e. a branch behind the main branch merged
+  without updating, or conflicts resolved after the worker's run). Before
+  a merge it runs them in the worker's worktree without cached results,
+  and on failure tells the user and sends the worker back; after a merge,
+  on the main branch.
+- "Merging and cleanup", step 3 is now conditional ("Only when there's a
+  reason … run the project's checks on the main branch"), so the
+  numbering and step 4's reference to step 1 are unchanged.
+- Worker prompt: the checks stay required, now "after its last change to
+  the work", and the `DONE:` message must say whether the checks passed
+  (and any it couldn't run), so the orchestrator can rely on it.
+- `AGENTS.md`: the line that said an orchestrator verifying a worker
+  runs `yarn test --force` now follows the same rule, and names both
+  `yarn lint --force` and `yarn test --force` for when it does run them.
+- `working-on-tasks` unchanged (it already requires the checks before
+  finishing).
+
+### Decisions
+
+- Kept "Merging and cleanup" step 3 as a conditional step instead of
+  removing it, so the cleanup still says where the checks go and what to
+  do when they fail, and no renumbering is needed.
+- A commit that only updates the task file (e.g. adding `pr` after the
+  PR is opened) doesn't count as a change after the worker's checks;
+  otherwise every PR would trigger a rerun.
+- On a failed rerun before a merge, the orchestrator tells the user and
+  sends the worker back (the existing "send a finished worker back"
+  rule), rather than fixing it itself, since it doesn't do workers' work.
+
+### Checks
+
+- `claude plugin validate .` and `claude plugin validate
+  plugins/gittasker` pass (only the expected version, license and icon
+  warnings).
 - `yarn lint` and `yarn test` pass.
