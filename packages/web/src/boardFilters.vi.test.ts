@@ -159,17 +159,14 @@ describe('restrictField', () => {
     expect(restrictField(letter, undefined)).toBe(letter)
   })
 
-  it('hides the fixed columns a filter excludes, keeps the empty ones it keeps', () => {
+  it('hides the fixed columns a filter excludes, and the empty ones it keeps', () => {
     const filter = oneOf('letter', 'c', 'b')
     const shown = filterTasks(tasks, [filter], fields)
     expect(
       summary(
         groupBoard(shown, restrictField(letter, filter), undefined, 'vertical')
       )
-    ).toEqual([
-      ['c', []],
-      ['b', ['t2', 't5']],
-    ])
+    ).toEqual([['b', ['t2', 't5']]])
   })
 
   it('shows a task with several values only under the kept ones', () => {
@@ -191,7 +188,7 @@ describe('restrictField', () => {
       columns.map((column) =>
         column.sections?.map((section) => [section.group, ids(section.tasks)])
       )
-    ).toEqual([[], [['y', ['t4']]], [['y', ['t2']]]])
+    ).toEqual([[['y', ['t4']]], [['y', ['t2']]]])
   })
 
   it('keeps the field’s name, labels, marks and order', () => {
@@ -307,7 +304,10 @@ describe('every field', () => {
           undefined,
           'vertical'
         )
-        expect(summary(board)).toEqual([[group, ids(shown)]])
+        // One column, the filter's group, or none if it has no tasks
+        expect(summary(board)).toEqual(
+          shown.length > 0 ? [[group, ids(shown)]] : []
+        )
       }
     })
   }

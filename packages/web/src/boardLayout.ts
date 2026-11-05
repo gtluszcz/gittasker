@@ -5,6 +5,7 @@ import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
 import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
 import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
+import type { ClosedColumns } from '@monorepo/web/src/closedColumns'
 
 // How the kanban board lays out its columns: side by side, left to
 // right, or stacked, top to bottom
@@ -27,15 +28,18 @@ export type BoardPaneState = {
   layout: BoardLayout
   subtitle: readonly SubtitleItemId[]
   filters: ProjectFilters | undefined
+  // The columns closed with their chevrons (`closedColumns.ts`)
+  closedColumns: ClosedColumns | undefined
 }
 
 // A new board: status columns with day sections, side by side, the
-// default subtitle, no filters
+// default subtitle, no filters, every column open
 export const INITIAL_BOARD_PANE: BoardPaneState = {
   grouping: DEFAULT_GROUPING,
   layout: 'horizontal',
   subtitle: DEFAULT_SUBTITLE,
   filters: undefined,
+  closedColumns: undefined,
 }
 
 // The contexts below hand a board pane's settings to its toolbar and

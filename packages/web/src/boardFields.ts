@@ -17,8 +17,7 @@ export const BOARD_FIELDS = {
   status: defineField({
     name: 'Status',
     groupsOf: (task) => [task.content.status],
-    // All five, always, in the board's order: an empty status column
-    // collapses to a strip
+    // In the board's order (only the statuses with tasks are shown)
     groups: TASK_STATUSES,
     label: (status) => statusLabel[status],
     mark: (status) => ({ kind: 'dot', color: statusDot[status] }),
@@ -37,7 +36,7 @@ export const BOARD_FIELDS = {
   type: defineField({
     name: 'Type',
     groupsOf: (task) => [task.content.type],
-    // All three, always, like the statuses
+    // In a fixed order, like the statuses
     groups: TASK_TYPES,
     label: (type) => typeLabel[type],
     mark: (type) => ({ kind: 'icon', ...typeIcon[type] }),
