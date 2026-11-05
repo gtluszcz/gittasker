@@ -556,7 +556,36 @@ filesystem ──▶ server ──(websocket)──▶ web
   nothing (`web/src/rootGesture.ts`, tested). When the focus was in the
   graph (Shift+Enter), the new root's card gets it (without scrolling),
   since the keyed canvas is replaced. `TaskCard` does it only with an
-  `onMakeRoot` prop, which the board doesn't pass. **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
+  `onMakeRoot` prop, which the board doesn't pass.
+  **Hovering an edge or a card** (task m4IdKFdaKJknwKpeeIEWU, the
+  user's decisions: first "hide other lines", then "dim other lines and
+  other cards, like opacity 60%", then, in review, "increase the dim to
+  like 40%" and "should also work when hovering over a card: dim all
+  cards and connections not directly connected to that card"): what's
+  hovered lights some cards and lines, and every other card
+  (placeholders too) and line goes to 40% opacity, with a 100ms fade;
+  the lit lines are drawn again on top of the others, at full opacity;
+  leaving brings everything back. Over a line: the line and the cards at
+  its two ends. Over a card: the card, every line to or from it (either
+  kind, either direction) and the cards at their other ends; just the
+  card with no lines. Cards are drawn over the lines, so on both, the
+  card's rule applies. A line reacts within `EDGE_HIT_WIDTH` (8) screen
+  pixels at any zoom: an invisible wider stroke over each line (the only
+  part of the edges' SVG that takes the pointer), in drawing order, so
+  where two overlap the one drawn on top wins. Cards keep their hover
+  tints, clicks, Shift+click and buttons. The cursor over a line stays the
+  background's, a click on a line does nothing, a drag from a line pans,
+  and nothing is lit while dragging. Keyboard focus lights nothing. The
+  pure part (an edge's key, what a hovered edge or card lights) is
+  `web/src/graphHover.ts` (`graphHighlight`), tested. **Keep it cheap:**
+  the hover is the `Edges` component's own state, so hovering re-renders
+  only the edges (their lines memoized), never the cards, the layout or
+  other panes. A card's hover is read with `pointerover`/`pointerout`
+  listeners on the node list (not on the cards, so their rendering and
+  click handling stay untouched), and cards are dimmed by setting
+  `data-dimmed` on the list's items, both by the items' order (the
+  nodes' order, like their measuring), styled by the list's classes.
+  **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside
   a box of the scaled size (so the scroll range fits it, and the layout
@@ -1134,7 +1163,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
   board toolbar's steps, the Graph's traversal, layout, edge paths,
-  root search and zoom, repo links, the project
+  edge hover, root search and zoom, repo links, the project
   store with a fake socket and fake timers); the `Task` watcher and
   `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
