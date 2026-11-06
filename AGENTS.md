@@ -616,6 +616,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   tested): breadth first from the root (row 0), by steps from it,
   following paths that each go one way: `down` from a task to the ids in
   its `blockedBy`, in their order, and `up` to the tasks that list it,
+  by id (never in the project's task order, which is newest `updatedAt`
+  first, or finishing a task would move its card),
   each as many steps as the Blockers control says, so with C blocked by
   B and B by A, root C shows B, then A, below it (with "What waits for
   it", root A shows B, then C, above it). An edge always runs from the
@@ -708,7 +710,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   their tracks. Two tasks blocking each other keep two arrows.
   `web/src/edgePath.ts` (`edgeShape`, tested) draws a route
   with rounded corners (8px, smaller where a segment is short) and an
-  arrowhead at its first point, its tip on the card's edge.
+  arrowhead at its first point, its tip on the card's edge, the line
+  starting at the arrowhead's base (so a dashed line's first dash touches it).
   **Arrowheads** (task JFPPxuf4jwyVcbk8hF0Mt, the user's words: "the
   blocked links should have an arrow that points from the blocking node
   to the blocked"): an edge's is at the blocked task (the listing task,
@@ -719,7 +722,23 @@ filesystem ──▶ server ──(websocket)──▶ web
   rule, which runs around the rows to the blocker above or beside it).
   The same every way, for cycles and a task listing itself (tested
   through the traversal and the layout in `graphBlockers.vi.test.ts`).
-  Lines and arrowheads are red (`system-red`).
+  **Solid and dashed** (task QbokAPJ4k5B4t60IEs2tZ, the user's words:
+  "the arrows coming out of unfinished tasks should be dashed and the
+  ones coming out of finished solid"): like a tech tree's links, an
+  arrow shows whether it's cleared. Lines and arrowheads are gray
+  (`system-gray`) in both themes. An arrow comes out of the blocker, the
+  edge's `to`, so that's the status that counts (`isEdgeCleared` in
+  `web/src/taskGraph.ts`, tested): solid when it's `finished`, dashed
+  otherwise, also from a placeholder, which can't be seen to be finished
+  (a cancelled blocker has no arrow). Only the line is dashed, never the
+  arrowhead. It's live, and nothing else changes with it: a status
+  change moves no card (it does change `updatedAt`, and with it the
+  project's task order, so the traversal never uses that order). Dashes
+  (`edgeDashes`, tested) are 6 on, 4 off at 100%, scale with the drawing,
+  and never get below 3 on, 2 off on screen, so a line stays dashed at
+  10%. Lines have butt caps: round ones grow every dash by the line's
+  width and close the gaps. Hit areas aren't dashed, so a dashed line
+  reacts along its whole length.
   **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
   by scrolling (trackpad or wheel) or by dragging the background (a
   grab cursor; nodes keep their clicks), **freely** (review round 1 of

@@ -44,8 +44,23 @@ export type GraphNode = { id: string; layer: number } & (
   | { kind: 'unreadable' }
 )
 
-// A link between two shown nodes: `from` lists `to` in its `blockedBy`
+// A link between two shown nodes: `from` lists `to` in its `blockedBy`, so
+// `to` is the blocker and `from` the task it blocks
 export type GraphEdge = { from: string; to: string }
+
+// Whether a link no longer holds work back: its blocker (the edge's `to`) is
+// finished. The canvas draws such an edge solid and the others dashed, like
+// a tech tree's cleared links (the user's words: "the arrows coming out of
+// unfinished tasks should be dashed and the ones coming out of finished
+// solid"). A placeholder (`GraphNode`) can't be seen to be finished, so its
+// links never are. A cancelled blocker has no edge at all (`isInGraph`).
+export function isEdgeCleared(
+  edge: GraphEdge,
+  nodes: readonly GraphNode[]
+): boolean {
+  const blocker = nodes.find((node) => node.id === edge.to)
+  return blocker?.kind === 'task' && blocker.task.content.status === 'finished'
+}
 
 export type TaskGraph = {
   // Every node once, in the order the traversal reached them (step by
@@ -225,7 +240,9 @@ function visitKey(id: string, way: GraphStep): string {
   return `${id}\n${way}`
 }
 
-// The ids of the tasks each id blocks, in the tasks' order
+// The ids of the tasks each id blocks, sorted. Never in the order of
+// `tasks`: that's newest `updatedAt` first, so finishing a task would move
+// it among the ones blocked with it, and its card in the Graph with it.
 function blockedIndex(
   tasks: ReadonlyMap<string, ParsedProjectTask>
 ): ReadonlyMap<string, readonly string[]> {
@@ -237,5 +254,6 @@ function blockedIndex(
       else ids.push(id)
     }
   }
+  for (const ids of index.values()) ids.sort()
   return index
 }

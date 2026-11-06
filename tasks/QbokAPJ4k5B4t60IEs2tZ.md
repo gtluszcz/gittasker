@@ -2,8 +2,8 @@
 title: Show in the Graph's arrows whether a blocker is finished
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-06T12:27:28.461Z
+status: in_progress
+updatedAt: 2026-11-06T12:29:56.303Z
 createdAt: 2026-11-06T11:28:25.799Z
 summary: >-
   The Graph's arrows turn gray, solid when the blocker they come from is
