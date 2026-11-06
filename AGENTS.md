@@ -219,8 +219,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   server per data folder:** the queue covers one process, and there's no
   file locking, so two servers on one folder can overwrite each other. The
   defaults keep them apart (Electron: `userData`; standalone:
-  `~/.config/gittasker`). `dashboards.json` in Electron's `userData` is the
-  app's, not the server's (below, Dashboard setup).
+  `~/.config/gittasker`). The `dashboards` folder in Electron's `userData`
+  is the app's, not the server's (below, Dashboard setup).
 - **The server's host interface:** `ServerOptions` (`server/src/server.ts`)
   is everything a host provides: `port`, `webRoot` and `dataDir` (the folder for the server's own files, above). Each host has a
   thin entry file that builds the options, starts the server and reports on
@@ -389,15 +389,16 @@ filesystem ──▶ server ──(websocket)──▶ web
     and never reaches the store.
   - **Stored format** (`versions.ts`, `migrations.ts`, `parseSetup.ts`;
     not the task files' format, but the same rules): a project's setup is
-    JSON, `{ "version": 1, "screen": <the pane tree> }`, one zod schema per
+    a JSON document of its own, `{ "version": 1, "screen": <the pane
+    tree> }` (one version per document, the user's decision; nothing else
+    has a version), one zod schema per
     version with `version` a literal, `VERSIONS`, `Content` (the latest)
     and `LATEST_VERSION`. `parseSetup(text)` tries every schema from the
     oldest (`parseVersioned`, which knows no format, so its tests run a
     made-up chain of versions) and migrates to the latest
     (`migrate`, pure; version 1 has nothing to migrate yet). A migrated
     setup isn't written back: the next save writes the latest version.
-    Each project's setup has its own version, so they migrate on their
-    own. **A schema checks the shape only.** Names that come and go are
+    **A schema checks the shape only.** Names that come and go are
     plain strings there: board field ids and subtitle items are checked
     afterwards by `restoreScreen` (`restoreScreen.ts`), which drops the
     ones that are gone (a grouping field falls back to the start's, a
@@ -417,24 +418,23 @@ filesystem ──▶ server ──(websocket)──▶ web
     and what was stored stays as it is until something changes; then every
     save keeps it, as text, under the setup's `unreadable` key (outside
     every schema, so no version has to carry it, and both hosts stay plain
-    key-value stores). It stays until the project is removed. Two windows
-    on one project: the last save wins.
-  - **Where it's kept:** `window.native` (below). The browser: localStorage,
-    `gittasker_dashboard_<project id>`. Desktop: `<userData>/dashboards.json`,
-    `{ "projects": { "<id>": <setup> } }`, in `app/src/dashboardStore.ts`
-    (tested; the server's `data.json` isn't touched). The main process
-    knows nothing of a setup's form, only keeps JSON objects: it takes
-    project ids only (`isProjectId`: 12 hex characters, so no path or
-    `__proto__`; the path never comes from the page), and a setup must be
-    a JSON object under 1,000,000 characters. Atomic writes (temp file +
-    rename, `writeJsonAtomically`, shared with the data store), one at a
-    time and in order, reads included, and no cache, since a packaged and
-    a dev app can share the folder (a write changes one project's entry of
-    what the file has then; with both writing in the same instant one can
-    still lose that one save). A file that can't be read at all (not JSON,
-    or no `projects` object) reads as nothing and is logged; the first
-    write moves it to `dashboards.unreadable-<time>.json` rather than
-    overwriting it. Quitting waits for writes in progress (`will-quit`);
+    key-value stores, which a backup beside the data wouldn't: each host
+    would need a way to move it aside, and the page a way to ask). It
+    stays until the project is removed. Two windows on one project: the
+    last save wins; on different projects they write different files, so
+    they can't touch each other.
+  - **Where it's kept:** one document per project, through `window.native`
+    (below). The browser: localStorage, `gittasker_dashboard_<project id>`.
+    Desktop: `<userData>/dashboards/<project id>.json`, in
+    `app/src/dashboardStore.ts` (tested; the server's `data.json` isn't
+    touched). The main process knows nothing of a setup's form: it hands
+    back a file's text as it is and keeps JSON objects. It takes project
+    ids only (`isProjectId`: 12 hex characters, and a file's path is built
+    from nothing else), and a setup must be a JSON object under 1,000,000
+    characters. Atomic writes (temp file + rename, `writeJsonAtomically`,
+    shared with the data store), one at a time and in order, reads
+    included. Removing deletes that project's file only. Quitting waits
+    for writes in progress (`will-quit`);
     the page saves on `pagehide`, as the window closes. Checked with
     closing and quitting right after a change; a `window.close()` from
     the page's own script loses that write, but nothing calls it.

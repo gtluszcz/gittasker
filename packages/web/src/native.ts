@@ -26,9 +26,9 @@ export type Native = {
   copyToClipboard: (text: string) => Promise<void>
   // The dashboard setup stored for a project, or `null` if there's none.
   // Text, whose form only the web knows (`dashboardSetup/`): Electron keeps
-  // it in `dashboards.json` in its data folder, the browser build in
-  // localStorage. The project id is the only key: Electron's main process
-  // takes nothing but a project id, and rejects anything else
+  // it in a file of its own in its data folder, the browser build in a
+  // localStorage key of its own. The project id is the only key: Electron's
+  // main process takes nothing but a project id, and rejects anything else
   readDashboard: (projectId: string) => Promise<string | null>
   // Stores a project's dashboard setup in place of the one it has, or
   // removes it (`null`). Resolves once it's stored; a call made while the

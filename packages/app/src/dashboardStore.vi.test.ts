@@ -8,7 +8,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDashboardStore } from '@monorepo/app/src/dashboardStore'
 import type { DashboardStore } from '@monorepo/app/src/dashboardStore'
 
@@ -18,23 +18,22 @@ const setup = (version: number) => JSON.stringify({ version, screen: {} })
 
 let root: string
 let dataDir: string
-let file: string
+let folder: string
 let store: DashboardStore
 
-const stored = async (): Promise<unknown> =>
-  JSON.parse(await readFile(file, 'utf8'))
+const fileOf = (projectId: string) => join(folder, `${projectId}.json`)
+const stored = async (projectId: string): Promise<unknown> =>
+  JSON.parse(await readFile(fileOf(projectId), 'utf8'))
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'gittasker-dashboards-'))
   // Not there yet: the first write makes it
   dataDir = join(root, 'data')
-  file = join(dataDir, 'dashboards.json')
+  folder = join(dataDir, 'dashboards')
   store = createDashboardStore(dataDir)
-  vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
 afterEach(async () => {
-  vi.restoreAllMocks()
   await rm(root, { recursive: true, force: true })
 })
 
@@ -48,31 +47,39 @@ describe('dashboard store', () => {
   it('reads back what it stored, per project', async () => {
     await store.write(one, setup(1))
     await store.write(two, setup(2))
-    expect(await store.read(one)).toBe(setup(1))
-    expect(await store.read(two)).toBe(setup(2))
+    expect(JSON.parse((await store.read(one)) ?? '')).toEqual(
+      JSON.parse(setup(1))
+    )
+    expect(JSON.parse((await store.read(two)) ?? '')).toEqual(
+      JSON.parse(setup(2))
+    )
   })
 
-  it('keeps the setups as JSON in one file, each with its version', async () => {
-    await store.write(one, setup(1))
-    expect(await stored()).toEqual({
-      projects: { [one]: { version: 1, screen: {} } },
-    })
-  })
-
-  it('replaces a project’s setup, leaving the others alone', async () => {
+  it('keeps each project’s setup in its own file, with its version on top', async () => {
     await store.write(one, setup(1))
     await store.write(two, setup(1))
-    await store.write(one, setup(2))
-    expect(await store.read(one)).toBe(setup(2))
-    expect(await store.read(two)).toBe(setup(1))
+    expect((await readdir(folder)).sort()).toEqual([
+      `${two}.json`,
+      `${one}.json`,
+    ])
+    expect(await stored(one)).toEqual({ version: 1, screen: {} })
   })
 
-  it('removes a project’s setup', async () => {
+  it('replaces a project’s setup, without touching another’s file', async () => {
+    await store.write(one, setup(1))
+    await store.write(two, setup(1))
+    const other = await readFile(fileOf(two), 'utf8')
+    await store.write(one, setup(2))
+    expect(await stored(one)).toMatchObject({ version: 2 })
+    expect(await readFile(fileOf(two), 'utf8')).toBe(other)
+  })
+
+  it('removes a project’s file, and only that one', async () => {
     await store.write(one, setup(1))
     await store.write(two, setup(1))
     await store.write(one, null)
     expect(await store.read(one)).toBeNull()
-    expect(await store.read(two)).toBe(setup(1))
+    await expect(readdir(folder)).resolves.toEqual([`${two}.json`])
   })
 
   it('runs in order, so concurrent writes all land and a read sees them', async () => {
@@ -80,39 +87,24 @@ describe('dashboard store', () => {
       index.toString(16).padStart(12, '0')
     )
     const writes = ids.map((id) => store.write(id, setup(1)))
-    const last = store.write(one, setup(1))
-    const lastAgain = store.write(one, setup(2))
+    const first = store.write(one, setup(1))
+    const last = store.write(one, setup(2))
     const read = store.read(one)
-    await Promise.all([...writes, last, lastAgain])
-    expect(await read).toBe(setup(2))
-    for (const id of ids) expect(await store.read(id)).toBe(setup(1))
+    await Promise.all([...writes, first, last])
+    expect(JSON.parse((await read) ?? '')).toMatchObject({ version: 2 })
+    for (const id of ids) expect(await stored(id)).toMatchObject({ version: 1 })
   })
 
   it('leaves no temporary file behind', async () => {
     await store.write(one, setup(1))
-    await expect(readdir(dataDir)).resolves.toEqual(['dashboards.json'])
-  })
-
-  it('reads the file every time, so another app’s changes are kept', async () => {
-    await store.write(one, setup(1))
-    const other = createDashboardStore(dataDir)
-    await other.write(two, setup(1))
-    await store.write(one, setup(2))
-    expect(await other.read(two)).toBe(setup(1))
-    expect(await other.read(one)).toBe(setup(2))
-  })
-
-  it('keeps other top-level keys', async () => {
-    await mkdir(dataDir)
-    await writeFile(file, '{"projects": {}, "later": 1}')
-    await store.write(one, setup(1))
-    expect(await stored()).toMatchObject({ later: 1 })
+    await expect(readdir(folder)).resolves.toEqual([`${one}.json`])
   })
 
   it('never touches the server’s data file', async () => {
     await mkdir(dataDir)
     await writeFile(join(dataDir, 'data.json'), '{"projects": {}}')
     await store.write(one, setup(1))
+    await store.write(one, null)
     expect(await readFile(join(dataDir, 'data.json'), 'utf8')).toBe(
       '{"projects": {}}'
     )
@@ -121,14 +113,20 @@ describe('dashboard store', () => {
   it('tells when everything asked for has finished', async () => {
     const write = store.write(one, setup(1))
     await store.settled()
-    expect(await stored()).toMatchObject({ projects: { [one]: {} } })
+    expect(await stored(one)).toMatchObject({ version: 1 })
     await write
   })
 
   it('goes on after a failure', async () => {
     await expect(store.write(one, 'nope')).rejects.toThrow()
     await store.write(one, setup(1))
-    expect(await store.read(one)).toBe(setup(1))
+    expect(await stored(one)).toMatchObject({ version: 1 })
+  })
+
+  it('hands the web a file of any form: the web decides on it', async () => {
+    await mkdir(folder, { recursive: true })
+    await writeFile(fileOf(one), '{"version": 1, "scr')
+    expect(await store.read(one)).toBe('{"version": 1, "scr')
   })
 })
 
@@ -142,6 +140,7 @@ describe('what the page sends', () => {
     'a1b2c3d4e5f',
     'a1b2c3d4e5f67',
     `${one}\n`,
+    `${one}/..`,
     '',
     null,
     undefined,
@@ -163,7 +162,7 @@ describe('what the page sends', () => {
 
   it('rejects anything but a JSON object, leaving the file as it was', async () => {
     await store.write(one, setup(1))
-    const before = await readFile(file, 'utf8')
+    const before = await readFile(fileOf(one), 'utf8')
     for (const bad of [
       undefined,
       5,
@@ -178,63 +177,11 @@ describe('what the page sends', () => {
     ]) {
       await expect(store.write(one, bad)).rejects.toThrow()
     }
-    expect(await readFile(file, 'utf8')).toBe(before)
+    expect(await readFile(fileOf(one), 'utf8')).toBe(before)
   })
 
   it('rejects a setup too long to be real', async () => {
     const huge = JSON.stringify({ version: 1, padding: 'x'.repeat(1_000_000) })
     await expect(store.write(one, huge)).rejects.toThrow('Setup too long')
-  })
-
-  it('can’t change the prototype of what it reads', async () => {
-    await store.write(one, '{"__proto__": {"polluted": true}}')
-    expect(({} as { polluted?: boolean }).polluted).toBeUndefined()
-    expect(await store.read(one)).toBe('{"__proto__":{"polluted":true}}')
-  })
-})
-
-describe('a file that can’t be read', () => {
-  const damaged = async (text: string) => {
-    await mkdir(dataDir)
-    await writeFile(file, text)
-  }
-  const backups = async () =>
-    (await readdir(dataDir)).filter((name) => name !== 'dashboards.json')
-
-  for (const [problem, text] of [
-    ['isn’t JSON', '{"projects": {"a'],
-    ['isn’t an object', '[1, 2]'],
-    ['has no projects', '{"version": 7}'],
-    ['has projects of another form', '{"projects": []}'],
-  ] as const) {
-    it(`reads as nothing and stays in place when it ${problem}`, async () => {
-      await damaged(text)
-      expect(await store.read(one)).toBeNull()
-      expect(await readFile(file, 'utf8')).toBe(text)
-      expect(console.error).toHaveBeenCalled()
-    })
-
-    it(`is moved aside, not overwritten, by a write when it ${problem}`, async () => {
-      await damaged(text)
-      await store.write(one, setup(1))
-      expect(await store.read(one)).toBe(setup(1))
-      const [backup, ...others] = await backups()
-      expect(others).toEqual([])
-      expect(backup).toMatch(/^dashboards\.unreadable-\d+\.json$/)
-      expect(await readFile(join(dataDir, backup ?? ''), 'utf8')).toBe(text)
-      expect(console.error).toHaveBeenCalled()
-    })
-  }
-
-  it('stays in place when a setup is removed', async () => {
-    await damaged('{')
-    await store.write(one, null)
-    expect(await readFile(file, 'utf8')).toBe('{')
-    expect(await backups()).toEqual([])
-  })
-
-  it('hands the web an entry of any form: the web decides on it', async () => {
-    await damaged(`{"projects": {"${one}": 5}}`)
-    expect(await store.read(one)).toBe('5')
   })
 })

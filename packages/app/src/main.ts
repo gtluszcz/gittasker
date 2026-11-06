@@ -131,8 +131,8 @@ ipcMain.handle(IpcChannel.copyToClipboard, async (_event, text: unknown) => {
 })
 
 // `window.native.readDashboard` and `writeDashboard`: the page's dashboard
-// setups, in one file of the data folder. The store checks what the page
-// sends, and the file's path never comes from the page.
+// setups, a file per project in the data folder. The store checks what the
+// page sends, and a file's path is built only from a checked project id.
 const dashboards = createDashboardStore(app.getPath('userData'))
 ipcMain.handle(IpcChannel.readDashboard, (_event, projectId: unknown) =>
   dashboards.read(projectId)
