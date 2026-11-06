@@ -2,8 +2,8 @@
 title: Show in the Graph's arrows whether a blocker is finished
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-06T15:45:54.612Z
+status: in_progress
+updatedAt: 2026-11-06T15:52:32.435Z
 createdAt: 2026-11-06T11:28:25.799Z
 summary: >-
   The Graph's arrows are all solid lines: prominent (the label colour, black in
