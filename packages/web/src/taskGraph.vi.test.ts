@@ -4,6 +4,9 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   betterRow,
   DEFAULT_GRAPH_RULES,
+  isInGraph,
+  noGraphReason,
+  reachGraph,
   traverseGraph,
 } from '@monorepo/web/src/taskGraph'
 import type {
@@ -17,7 +20,11 @@ import type {
 
 function task(
   id: string,
-  links: { blockedBy?: string[]; related?: string[] } = {}
+  links: {
+    blockedBy?: string[]
+    related?: string[]
+    status?: ParsedProjectTask['content']['status']
+  } = {}
 ): ParsedProjectTask {
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
@@ -25,7 +32,7 @@ function task(
     content: {
       title: id,
       version: 8,
-      status: 'to_do',
+      status: links.status ?? 'to_do',
       updatedAt: '2026-11-02T10:00:00.000Z',
       summary: '',
       areas: [],
@@ -125,19 +132,25 @@ describe('traverseGraph', () => {
     ])
   })
 
-  it('shows a shared dependency once, in the shallowest layer, with every edge to it', () => {
+  it('shows a shared dependency once, below every task it blocks, with every edge to it', () => {
     // root → a → shared, root → b → c → shared
-    const graph = traverse(
-      'root',
-      lookupOf([
-        task('root', { blockedBy: ['a', 'b'] }),
-        task('a', { blockedBy: ['shared'] }),
-        task('b', { blockedBy: ['c'] }),
-        task('c', { blockedBy: ['shared'] }),
-        task('shared'),
-      ])
-    )
-    expect(nodesOf(graph)).toEqual(['root@0', 'a@1', 'b@1', 'shared@2', 'c@2'])
+    const lookup = lookupOf([
+      task('root', { blockedBy: ['a', 'b'] }),
+      task('a', { blockedBy: ['shared'] }),
+      task('b', { blockedBy: ['c'] }),
+      task('c', { blockedBy: ['shared'] }),
+      task('shared'),
+    ])
+    const graph = traverse('root', lookup)
+    expect(nodesOf(graph)).toEqual(['root@0', 'a@1', 'b@1', 'shared@3', 'c@2'])
+    // Reached by its shortest path, it's in the shallowest layer
+    expect(nodesOf(reachGraph('root', lookup, ALL_THE_WAY))).toEqual([
+      'root@0',
+      'a@1',
+      'b@1',
+      'shared@2',
+      'c@2',
+    ])
     expect(edgesOf(graph)).toEqual([
       'root>a blockedBy',
       'root>b blockedBy',
@@ -478,6 +491,122 @@ describe('traverseGraph', () => {
     })
   })
 
+  describe('cancelled tasks', () => {
+    const cancelled = (
+      id: string,
+      links: { blockedBy?: string[]; related?: string[] } = {}
+    ) => task(id, { ...links, status: 'cancelled' })
+    const BOTH_WAYS: GraphRules = { ...ALL_THE_WAY, direction: 'both' }
+
+    it('shows no node, line or placeholder for a listed cancelled task', () => {
+      const graph = traverse(
+        'a',
+        lookupOf([
+          task('a', { blockedBy: ['x', 'b'], related: ['x'] }),
+          task('b'),
+          cancelled('x'),
+        ])
+      )
+      expect(nodesOf(graph)).toEqual(['a@0', 'b@1'])
+      expect(edgesOf(graph)).toEqual(['a>b blockedBy'])
+    })
+
+    it('shows just the root when it lists only cancelled tasks', () => {
+      const graph = traverse(
+        'a',
+        lookupOf([task('a', { related: ['x'] }), cancelled('x')])
+      )
+      expect(nodesOf(graph)).toEqual(['a@0'])
+      expect(edgesOf(graph)).toEqual([])
+    })
+
+    it('follows nothing through a cancelled task', () => {
+      const lookup = lookupOf([
+        task('a', { blockedBy: ['x'] }),
+        cancelled('x', { blockedBy: ['b'], related: ['gone', 'broken'] }),
+        task('b'),
+      ])
+      expect(nodesOf(traverse('a', lookup))).toEqual(['a@0'])
+      expect(nodesOf(traverse('a', lookup, BOTH_WAYS))).toEqual(['a@0'])
+      // Up from B, likewise
+      expect(nodesOf(traverse('b', lookup, BOTH_WAYS))).toEqual(['b@0'])
+    })
+
+    it('leaves out a cancelled task that lists a shown one', () => {
+      const lookup = lookupOf([
+        task('a'),
+        task('b', { blockedBy: ['a'] }),
+        cancelled('x', { blockedBy: ['a'], related: ['a'] }),
+      ])
+      for (const direction of ['listing', 'both'] as const) {
+        const graph = traverse('a', lookup, { ...ALL_THE_WAY, direction })
+        expect(nodesOf(graph)).toEqual(['a@0', 'b@-1'])
+        expect(edgesOf(graph)).toEqual(['b>a blockedBy'])
+      }
+    })
+
+    it('still shows a task with another way to it', () => {
+      const graph = traverse(
+        'a',
+        lookupOf([
+          task('a', { blockedBy: ['x', 'b'] }),
+          cancelled('x', { blockedBy: ['c'] }),
+          task('b', { blockedBy: ['c'] }),
+          task('c'),
+        ])
+      )
+      expect(nodesOf(graph)).toEqual(['a@0', 'b@1', 'c@2'])
+      expect(edgesOf(graph)).toEqual(['a>b blockedBy', 'b>c blockedBy'])
+    })
+
+    it('breaks a cycle through a cancelled task', () => {
+      const lookup = lookupOf([
+        task('a', { blockedBy: ['b'] }),
+        task('b', { blockedBy: ['x'] }),
+        cancelled('x', { blockedBy: ['a'] }),
+      ])
+      const graph = traverse('a', lookup, BOTH_WAYS)
+      expect(nodesOf(graph)).toEqual(['a@0', 'b@1'])
+      expect(edgesOf(graph)).toEqual(['a>b blockedBy'])
+    })
+
+    it('keeps the placeholders of ids with no task and unreadable files', () => {
+      const graph = traverse(
+        'a',
+        lookupOf(
+          [task('a', { related: ['x', 'gone', 'broken'] }), cancelled('x')],
+          ['broken']
+        )
+      )
+      expect(nodesOf(graph)).toEqual([
+        'a@0',
+        'gone@1 unknown',
+        'broken@1 unreadable',
+      ])
+    })
+
+    it('has no graph from a cancelled root', () => {
+      const lookup = lookupOf([cancelled('x', { blockedBy: ['a'] }), task('a')])
+      expect(traverse('x', lookup)).toBeUndefined()
+      expect(traverse('x', lookup, BOTH_WAYS)).toBeUndefined()
+    })
+
+    it('follows the status: a task leaves when cancelled, and comes back', () => {
+      const tasks = (status: 'cancelled' | 'to_do') =>
+        lookupOf([
+          task('a', { blockedBy: ['b'] }),
+          task('b', { status, blockedBy: ['c'] }),
+          task('c'),
+        ])
+      expect(nodesOf(traverse('a', tasks('cancelled')))).toEqual(['a@0'])
+      expect(nodesOf(traverse('a', tasks('to_do')))).toEqual([
+        'a@0',
+        'b@1',
+        'c@2',
+      ])
+    })
+  })
+
   describe('placement above and below the root', () => {
     // A chain: top lists mid, mid lists root, root lists low, low lists
     // bottom; and a sibling, which lists low too
@@ -571,13 +700,17 @@ describe('traverseGraph', () => {
         task('t', { blockedBy: ['p'] }),
         task('u', { blockedBy: ['a', 'p'] }),
       ])
-      const graph = traverse('root', lookup, { ...free, direction: 'both' })
+      const graph = reachGraph('root', lookup, { ...free, direction: 'both' })
       expect(nodesOf(graph)).toContain('t@2')
       expect(nodesOf(graph)).toContain('u@0')
       // Keeping each path's direction, U is only reached going up
-      const kept = traverse('root', lookup, { ...keep, direction: 'both' })
+      const kept = reachGraph('root', lookup, { ...keep, direction: 'both' })
       expect(nodesOf(kept)).toContain('t@2')
       expect(nodesOf(kept)).toContain('u@-2')
+      // U is blocked by P, so it can't stay beside the root, over P
+      expect(
+        nodesOf(traverse('root', lookup, { ...free, direction: 'both' }))
+      ).toContain('u@-2')
     })
 
     it('never moves the root, even when a path comes back to it', () => {
@@ -591,6 +724,30 @@ describe('traverseGraph', () => {
         expect(graph?.nodes[0]).toMatchObject({ id: 'root', layer: 0 })
       }
     })
+  })
+})
+
+describe('isInGraph', () => {
+  it('leaves out only cancelled tasks', () => {
+    const shown = (['backlog', 'to_do', 'in_progress', 'finished'] as const)
+      .map((status) => task('a', { status }))
+      .every(isInGraph)
+    expect(shown).toBe(true)
+    expect(isInGraph(task('a', { status: 'cancelled' }))).toBe(false)
+  })
+})
+
+describe('noGraphReason', () => {
+  const { tasks } = lookupOf(
+    [task('a'), task('x', { status: 'cancelled' })],
+    ['broken']
+  )
+
+  it('tells no root, a gone root and a cancelled root apart', () => {
+    expect(noGraphReason(undefined, tasks)).toBe('no-root')
+    expect(noGraphReason('gone', tasks)).toBe('gone')
+    expect(noGraphReason('broken', tasks)).toBe('gone')
+    expect(noGraphReason('x', tasks)).toBe('cancelled')
   })
 })
 

@@ -21,6 +21,7 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   DEFAULT_GRAPH_RULES,
   LINK_KINDS,
+  reachGraph,
   traverseGraph,
 } from '@monorepo/web/src/taskGraph'
 import type {
@@ -34,7 +35,11 @@ import type {
 
 function task(
   id: string,
-  links: { blockedBy?: string[]; related?: string[] } = {}
+  links: {
+    blockedBy?: string[]
+    related?: string[]
+    status?: ParsedProjectTask['content']['status']
+  } = {}
 ): ParsedProjectTask {
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
@@ -42,7 +47,7 @@ function task(
     content: {
       title: id,
       version: 8,
-      status: 'to_do',
+      status: links.status ?? 'to_do',
       updatedAt: '2026-11-02T10:00:00.000Z',
       summary: '',
       areas: [],
@@ -120,11 +125,19 @@ describe('graphRules', () => {
 
   describe('in the traversal', () => {
     // C blocked by B, B by A; a chain of related tasks from A; a task
-    // related to C; a cycle through D and E
+    // related to C; a cycle through D and E; a cancelled task listed by B
+    // and C, and listing A, an id with no task and a task nothing else
+    // reaches, none of which any of the tests below ever see
     const tasks = [
       task('a', { related: ['r1'] }),
-      task('b', { blockedBy: ['a'] }),
-      task('c', { blockedBy: ['b'], related: ['d'] }),
+      task('b', { blockedBy: ['a', 'k'] }),
+      task('c', { blockedBy: ['b'], related: ['d', 'k'] }),
+      task('k', {
+        status: 'cancelled',
+        blockedBy: ['only'],
+        related: ['a', 'gone'],
+      }),
+      task('only'),
       task('d', { blockedBy: ['e'] }),
       task('e', { related: ['d', 'c'] }),
       task('r1', { related: ['r2'] }),
@@ -147,7 +160,8 @@ describe('graphRules', () => {
     // `consecutive` only if it's the walk's first link's kind, and with
     // `keepDirection` only the way the walk's first step went. A step
     // down (to a listed task) is a row lower, a step up (to a listing
-    // task) a row higher. Each node's layer is its shortest walk's row;
+    // task) a row higher. A walk never steps onto a cancelled task. Each
+    // node's layer is its shortest walk's row;
     // of shortest walks in different rows, one below the root wins, then
     // one in its row, then the nearest the root. The root stays in row 0.
     // The edges are every link a walk takes (one per pair, `blockedBy`
@@ -157,7 +171,7 @@ describe('graphRules', () => {
       rules: GraphRules
     ): { layers: Map<string, number>; edges: string[] } {
       type Step = 'down' | 'up'
-      const links = (id: string, kind: LinkKind) => [
+      const linksOf = (id: string, kind: LinkKind) => [
         ...(rules.direction === 'listing'
           ? []
           : (lookup.tasks.get(id)?.content[kind] ?? []).map((to) => ({
@@ -175,6 +189,10 @@ describe('graphRules', () => {
                 step: 'up' as Step,
               }))),
       ]
+      const cancelled = (id: string) =>
+        lookup.tasks.get(id)?.content.status === 'cancelled'
+      const links = (id: string, kind: LinkKind) =>
+        linksOf(id, kind).filter(({ to }) => !cancelled(to))
       // Smaller is better: below the root, its row, above; then nearer
       const rank = (row: number) =>
         (row > 0 ? 0 : row === 0 ? 1 : 2) * 1000 + Math.abs(row)
@@ -226,8 +244,8 @@ describe('graphRules', () => {
     it('gives every combination of settings the graph its rules describe', () => {
       for (const choice of EVERY_SETTING) {
         const rules = graphRules(choice)
-        for (const root of ['a', 'b', 'c', 'e']) {
-          const graph = traverseGraph(root, lookup, rules)
+        for (const root of ['a', 'b', 'c', 'e', 'only']) {
+          const graph = reachGraph(root, lookup, rules)
           const expected = expectedGraph(root, rules)
           const message = `${root} ${JSON.stringify(choice)}`
           expect(
@@ -240,7 +258,33 @@ describe('graphRules', () => {
               .sort(),
             message
           ).toEqual(expected.edges)
+          // Placing the blockers only moves rows
+          const shown = traverseGraph(root, lookup, rules)
+          expect(
+            shown?.nodes.map((node) => node.id),
+            message
+          ).toEqual(graph?.nodes.map((node) => node.id))
+          expect(shown?.edges, message).toEqual(graph?.edges)
         }
+      }
+    })
+
+    it('never shows a cancelled task, or what only it leads to', () => {
+      for (const choice of EVERY_SETTING) {
+        const rules = graphRules(choice)
+        for (const root of ['a', 'b', 'c', 'e', 'only']) {
+          const graph = traverseGraph(root, lookup, rules)
+          const message = `${root} ${JSON.stringify(choice)}`
+          const shown = graph?.nodes.map((node) => node.id) ?? []
+          expect(shown, message).not.toContain('k')
+          expect(shown, message).not.toContain('gone')
+          if (root !== 'only') expect(shown, message).not.toContain('only')
+          expect(
+            graph?.edges.filter(({ from, to }) => from === 'k' || to === 'k'),
+            message
+          ).toEqual([])
+        }
+        expect(traverseGraph('k', lookup, rules)).toBeUndefined()
       }
     })
 

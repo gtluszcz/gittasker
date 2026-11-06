@@ -1,9 +1,18 @@
+import { settleRows } from '@monorepo/web/src/graphRows'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // Which tasks the Graph view shows, and the links between them: from a
 // root task, the tasks it lists below it and the tasks that list it above
 // it, row by row. Pure: the view lays the result out (`graphLayout.ts`)
 // and draws it.
+
+// Whether the Graph shows a task. A cancelled one is left out altogether
+// (the user's words: "Cancelled tasks should not be displayed in the graph
+// at all"): links are read as if it weren't there, so it's not a
+// placeholder, and it's not offered as a root.
+export function isInGraph(task: ParsedProjectTask): boolean {
+  return task.content.status !== 'cancelled'
+}
 
 // The two ways a task file links tasks: `blockedBy` (tasks that must be
 // finished first) and `related` (loosely coupled tasks). In this order of
@@ -66,7 +75,7 @@ export const DEFAULT_GRAPH_RULES: GraphRules = {
   keepDirection: true,
 }
 
-// A node of the graph: a task, or an id listed with no task to show (no
+// A node of the graph: a task, or an id listed with no task behind it (no
 // task has it, or its file can't be read), which isn't followed. `layer`
 // is its row relative to the root's: 0 the root's, 1 the row below (the
 // tasks the root lists), -1 the row above (the tasks that list the root),
@@ -91,15 +100,21 @@ export type TaskGraph = {
   edges: readonly GraphEdge[]
 }
 
-// Where the traversal looks ids up: the project's parsed tasks, and the
-// ids of the task files that can't be read
+// What the rules reach, each node in the row of its shortest path
+// (`reachGraph`), and the nodes that, keeping each path's direction, only
+// paths going up reached
+export type ReachedGraph = TaskGraph & { onlyAbove: ReadonlySet<string> }
+
+// Where the traversal looks ids up: the project's parsed tasks (every one:
+// a cancelled task has to be known, or an id listing it would look like an
+// id with no task), and the ids of the task files that can't be read
 export type GraphLookup = {
   tasks: ReadonlyMap<string, ParsedProjectTask>
   unreadable: ReadonlySet<string>
 }
 
 // Which of two rows a task reached in as few steps either way goes in
-// (`traverseGraph`): a row below the root before the root's own, the
+// (`reachGraph`): a row below the root before the root's own, the
 // root's before one above it ("ties go below", the orchestrator's
 // default), then the one nearer the root. True when `row` is the better.
 export function betterRow(row: number, than: number): boolean {
@@ -110,26 +125,55 @@ export function betterRow(row: number, than: number): boolean {
   )
 }
 
-// The graph from `rootId`, by `rules`: the root in row 0, a task a path
-// reaches by a step `down` (a task the previous one lists) a row below
-// the previous one, by a step `up` (a task that lists the previous one) a
-// row above it. Breadth first, by steps from the root, until nothing new
+// The graph from `rootId`, by `rules`: the tasks and links `reachGraph`
+// finds, in its rows except where a blocker has to move below a task it
+// blocks (`settleRows`), so outside a cycle every `blockedBy` link runs
+// down to a lower row. Which tasks and links are shown doesn't depend on
+// that. `undefined` when there's no graph from it (`noGraphReason` says
+// why): the root is gone, its file can't be read, or it's cancelled.
+export function traverseGraph(
+  rootId: string,
+  lookup: GraphLookup,
+  rules: GraphRules = DEFAULT_GRAPH_RULES
+): TaskGraph | undefined {
+  const reached = reachGraph(rootId, lookup, rules)
+  if (reached === undefined) return undefined
+  const rows = settleRows(
+    rootId,
+    new Map(reached.nodes.map((node) => [node.id, node.layer])),
+    reached.edges,
+    reached.onlyAbove
+  )
+  return {
+    nodes: reached.nodes.map((node) => ({
+      ...node,
+      layer: rows.get(node.id) ?? node.layer,
+    })),
+    edges: reached.edges,
+  }
+}
+
+// What the rules reach from `rootId`, each node in the row of its shortest
+// path: the root in row 0, a task a path reaches by a step `down` (a task
+// the previous one lists) a row below the previous one, by a step `up` (a
+// task that lists the previous one) a row above it. Breadth first, by steps from the root, until nothing new
 // is reached. A path follows a link of a kind only from fewer steps than
 // that kind's depth, with `consecutive` only links of its first link's
 // kind, and with `keepDirection` only steps the way its first one went.
 // Each node appears once, placed by its shortest path (the fewest steps);
 // when such paths put it in different rows, `betterRow` decides. The root
 // stays in row 0. A link followed to a node already shown (a shared
-// dependency, or a cycle) is still an edge, to where that node is.
-// `undefined` when the root isn't a parsed task (gone, or its file can't
-// be read).
-export function traverseGraph(
+// dependency, or a cycle) is still an edge, to where that node is. A link
+// to or from a task the Graph leaves out (`isInGraph`) isn't followed, so
+// it isn't drawn, and what's only reached through that task isn't shown.
+// `undefined` when the root isn't a parsed task the Graph shows.
+export function reachGraph(
   rootId: string,
   lookup: GraphLookup,
-  rules: GraphRules = DEFAULT_GRAPH_RULES
-): TaskGraph | undefined {
+  rules: GraphRules
+): ReachedGraph | undefined {
   const root = lookup.tasks.get(rootId)
-  if (root === undefined) return undefined
+  if (root === undefined || !isInGraph(root)) return undefined
 
   const listing =
     rules.direction === 'listed' ? undefined : listingIndex(lookup.tasks)
@@ -159,6 +203,8 @@ export function traverseGraph(
       nodes.set(id, { ...current, layer: row })
     }
   }
+  // What a path reached other than by keeping to going up
+  const reachedNotUp = new Set<string>([rootId])
   const edges = new Map<string, GraphEdge>()
   const addEdge = (edge: GraphEdge) => {
     const key = `${edge.from}\n${edge.to}`
@@ -194,7 +240,8 @@ export function traverseGraph(
     const nextRows = new Map<string, Set<number>>()
     // Follows a link of `kind` from `visit` to `id` by `step`: its edge,
     // the node (new, or placed already) and, for a task, a visit to go on
-    // from
+    // from. Every link, either way, ends up here, so this is the one place
+    // that leaves out what the Graph doesn't show.
     const follow = (
       visit: Visit,
       id: string,
@@ -202,14 +249,16 @@ export function traverseGraph(
       step: GraphStep,
       edge: GraphEdge
     ) => {
+      const task = lookup.tasks.get(id)
+      if (task !== undefined && !isInGraph(task)) return
       addEdge(edge)
       const steps = visit.steps + 1
       const row = visit.row + (step === 'down' ? 1 : -1)
       place(id, steps, row)
-      const task = lookup.tasks.get(id)
+      const heads = rules.keepDirection ? step : 'any'
+      if (heads !== 'up') reachedNotUp.add(id)
       if (task === undefined) return
       const follows = rules.consecutive ? kind : 'any'
-      const heads = rules.keepDirection ? step : 'any'
       const key = stateKey(id, follows, heads)
       const at = visitedAt.get(key)
       if (at !== undefined && at < steps) return
@@ -240,10 +289,27 @@ export function traverseGraph(
     visits = next
   }
 
-  return { nodes: [...nodes.values()], edges: [...edges.values()] }
+  return {
+    nodes: [...nodes.values()],
+    edges: [...edges.values()],
+    onlyAbove: new Set([...nodes.keys()].filter((id) => !reachedNotUp.has(id))),
+  }
 }
 
-// A task a path from the root has reached (`traverseGraph`)
+// Why a pane has no graph (`traverseGraph` gave none, or there's no root):
+// no root picked, a root that's gone (no task has its id, or its file
+// can't be read) or a cancelled one, which comes back if it's reopened
+export type NoGraphReason = 'no-root' | 'gone' | 'cancelled'
+
+export function noGraphReason(
+  rootId: string | undefined,
+  tasks: GraphLookup['tasks']
+): NoGraphReason {
+  if (rootId === undefined) return 'no-root'
+  return tasks.has(rootId) ? 'cancelled' : 'gone'
+}
+
+// A task a path from the root has reached (`reachGraph`)
 type Visit = {
   id: string
   task: ParsedProjectTask

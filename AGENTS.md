@@ -513,7 +513,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   pattern on a `Popover`: a text box with a magnifying glass listing the
   tasks whose title contains the typed text, ignoring case, in the
   board's order, each with a check on the current root, its type icon,
-  title, status dot and short id; broken files aren't listed; typing
+  title, status dot and short id; broken files and cancelled tasks
+  aren't listed; typing
   makes the first match active, Down and Up open the list and move
   through it (wrapping), Enter picks, Escape closes the list or, closed,
   clears the box, Tab or a press outside closes it; the focus stays in
@@ -574,7 +575,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   choices into the traversal's `GraphRules`.
   **Empty by default:** "No task picked" until a root is picked; a root
   that's gone or unreadable shows an empty pane saying so (its id is
-  kept, so it comes back with its file). **Traversal**
+  kept, so it comes back with its file), and a cancelled root another
+  one, "The task was cancelled" (`noGraphReason`; below, Cancelled
+  tasks). **Traversal**
   (`web/src/taskGraph.ts`, `traverseGraph(root, lookup, rules)`, pure and
   tested): breadth first from the root (row 0), by steps from it,
   following from each shown task the ids it lists itself (`blockedBy`,
@@ -595,8 +598,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   what it depends on below and what depends on it above. With
   `keepDirection` (on at the start), a path keeps the way of its first
   step: down paths follow only what tasks list, up paths only what lists
-  them, so the two sides never mix and nothing but the root is in its
-  row; links it doesn't follow aren't drawn. Off, a path may turn (down
+  them, so the two sides never mix (below, Blockers' rows, for the one
+  exception) and nothing but the root is in its row; links it doesn't
+  follow aren't drawn. Off, a path may turn (down
   to a blocker, then up to that blocker's other dependents), and a task
   is placed by the steps along it (a sibling, down then up, lands in the
   root's row). Depth counts steps along the path, down or up alike. Each
@@ -604,17 +608,63 @@ filesystem ──▶ server ──(websocket)──▶ web
   paths that short put it in different rows, `betterRow` decides: below
   the root before the root's row before above ("ties go below", the
   orchestrator's default), then nearer the root. The root never moves.
-  With every link placed this way, the lister is above the listed task,
-  so every `blockedBy` arrow points up (it's at the blocked task's
-  bottom, below, Arrowheads; tested for every direction and both
-  settings of the rule). A link to a task
+  A link to a task
   already shown (a shared dependency, a cycle, a task listing itself) is
-  still an edge, to where it is. A task listed in both lists of another
+  still an edge, to where it is, so shortest paths alone can put a
+  listed task level with, or above, its lister. **Blockers' rows** (task
+  Q7fpNKsloPPLAf91IQPz5, the user's words: "block arrows always go
+  upwards"; `web/src/graphRows.ts`, `settleRows`, pure and tested):
+  `traverseGraph` is `reachGraph` (the shortest paths above, which decide
+  what's shown) and then `settleRows`, which only changes rows: outside
+  a cycle, a blocker is in a row below every shown task it blocks, for
+  every Links setting, placeholders too, and never in the same row. So
+  with Root blocked by Support and Other, Other by Build and Build by
+  Support, the rows are Root, Other, Build, Support, and Root's link to
+  Support runs down past the rows between them. Only `blockedBy` edges
+  that are drawn count. `related` links have no direction, force no row
+  (a `related` link may run upward or inside a row) and lose to
+  `blockedBy`. Tasks move away from the root only as far as the rule
+  needs, those below it further down and those above it further up, and
+  rows that already keep it stay. Nothing but the root lands in its row
+  (a task that's there with `keepDirection` off may stay). A task
+  crosses the root's row only for a blocker on the other side: the
+  root's blockers (directly or not) are below it and what it blocks
+  above it, whichever way a path reached them; a task only up paths
+  reached (with `keepDirection`) stays above unless the root waits for
+  it, and takes the tasks it blocks up with it; otherwise a blocker goes
+  to the side of the task it blocks. So blocking links never mix the
+  sides. Only `related` links can: with a depth cutting a chain short,
+  a task reached only down its `related` link from the root is still
+  above the root if the root blocks it (`blockedBy` wins). In a cycle,
+  each link that would close it is left out of the rule, wrong-way links
+  first, so the cycle keeps its rows and every other link follows the
+  rule; a task listing itself is left alone. With the rule, every
+  `blockedBy` arrow outside a cycle points up, from the blocker below
+  (it's at the blocked task's bottom, below, Arrowheads). A random
+  graph check covers every Links setting and root
+  (`graphRows.vi.test.ts`). A task listed in both lists of another
   is one `blockedBy` edge. Two tasks that list each other in `related`
   are two edges of the graph, but drawn as one line (below, Two-way
   related links). An id with no task, or whose file can't be
   read, is a small dashed placeholder node saying so (with the id), not
-  followed, once per id. The rules are a parameter, `GraphRules`
+  followed, once per id. **Cancelled tasks** (task
+  WpBQQdxSvl0W73sGjypOG, the user's words: "Cancelled tasks should not
+  be displayed in the graph at all"; `isInGraph` in
+  `web/src/taskGraph.ts`): links are read as if a cancelled task weren't
+  there, in every direction and every Links setting: no card, no line
+  to or from it, no placeholder, and nothing followed through it, so a
+  task reached only through one isn't shown (nor does a cycle through
+  one count). `GraphLookup.tasks` still holds cancelled tasks, or an id
+  listing one would look like an id with no task; the traversal's one
+  place that follows a link leaves them out. The Graph's task dialog
+  isn't changed: it still lists a cancelled blocker or related task. A
+  cancelled root has no graph and shows its empty state, its id kept,
+  so it comes back when the task is reopened; the combobox doesn't list
+  it (`matchTasks`), but while it's the root the box shows its title,
+  so it can be cleared, and Back and Forward name it by its title. A
+  check that a graph with cancelled tasks equals the same graph with
+  them removed covers every Links setting and root
+  (`graphRows.vi.test.ts`). The rules are a parameter, `GraphRules`
   (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
   `Infinity` all the way, 0 off; a link is followed from tasks fewer
   steps from the root than its depth, so depth counts steps from the
@@ -686,8 +736,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   `blockedBy` edge's at the blocked task (the listing task, the route's
   `start`), so it points from the blocker to the task it blocks; every
   route leaves its source's bottom, so the arrowhead is always on the
-  blocked task's bottom pointing up (with Placement, the blocker is
-  below); a `related` edge has none, its line running from
+  blocked task's bottom pointing up (with Blockers' rows, the blocker
+  is below, except for a link a cycle leaves out of that rule, which
+  runs around the rows to the blocker above or beside it); a `related`
+  edge has none, its line running from
   card to card. The same in every direction setting, for a task in both
   lists of another (one `blockedBy` edge), cycles and a task listing
   itself (tested through the traversal and the layout in
@@ -805,7 +857,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   the controls row (icon-only `Chevron`s with the zoom buttons' look),
   go one entry that way without adding one. The view comes back where
   it was when that root was left. The zoom and Links settings stay.
-  A gone or unreadable root shows the usual empty state. Each button is
+  A gone, unreadable or cancelled root shows the usual empty state.
+  Each button is
   named after where it goes ("Back to <title>", "Back to no root", the
   id for a task that's gone), and is disabled with nothing that way. A
   button disabled by its own click hands the focus to the other one, or
@@ -1347,7 +1400,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
-  board toolbar's steps, the Graph's traversal, layout, two-way related
+  board toolbar's steps, the Graph's traversal, rows, layout, two-way related
   links, edge paths,
   edge hover, root search and zoom, repo links, the dashboard setup's
   format, profiles and saving, the project

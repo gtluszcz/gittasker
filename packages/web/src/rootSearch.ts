@@ -1,20 +1,21 @@
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
+import { isInGraph } from '@monorepo/web/src/taskGraph'
 
 // The logic of the Graph's root picker (`components/RootCombobox.tsx`), a
 // combobox listing the tasks whose title matches what's typed. Pure, for
 // the tests.
 
-// The tasks whose title contains `text`, ignoring case and the spaces
-// around it, in the order given (the board's: newest first). Nothing typed
-// lists every task.
+// The tasks the Graph can show (`isInGraph`) whose title contains `text`,
+// ignoring case and the spaces around it, in the order given (the board's:
+// newest first). Nothing typed lists all of them.
 export function matchTasks(
   tasks: readonly ParsedProjectTask[],
   text: string
 ): readonly ParsedProjectTask[] {
   const typed = text.trim().toLocaleLowerCase()
-  if (typed === '') return tasks
-  return tasks.filter((task) =>
-    task.content.title.toLocaleLowerCase().includes(typed)
+  return tasks.filter(
+    (task) =>
+      isInGraph(task) && task.content.title.toLocaleLowerCase().includes(typed)
   )
 }
 
