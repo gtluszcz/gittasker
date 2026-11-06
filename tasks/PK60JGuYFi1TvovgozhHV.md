@@ -3,7 +3,7 @@ title: Highlight unblocked tasks in the Graph
 version: 8
 type: feature
 status: finished
-updatedAt: 2026-11-06T11:26:38.779Z
+updatedAt: 2026-11-06T11:27:00.907Z
 createdAt: 2026-11-06T11:17:28.210Z
 summary: >-
   Graph cards of tasks that can be started now (backlog or to do, every blocker
@@ -15,6 +15,7 @@ areas: [web]
 tags: [graph]
 related: [lYS6xzps4wUj6NFJrL9vC, h4ByUELIYc0AyrpNtAy2g]
 blockedBy: []
+pr: 60
 ---
 
 ## Definition
