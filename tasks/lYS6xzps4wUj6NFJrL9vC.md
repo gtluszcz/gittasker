@@ -3,7 +3,7 @@ title: Focus the Graph on blockers, with a depth up and down
 version: 8
 type: feature
 status: finished
-updatedAt: 2026-11-06T11:36:21.115Z
+updatedAt: 2026-11-06T11:37:08.489Z
 createdAt: 2026-11-06T11:17:28.210Z
 summary: >-
   The Graph follows and draws only blockedBy links. The Links control became
@@ -16,6 +16,7 @@ areas: [web]
 tags: [graph]
 related: [PK60JGuYFi1TvovgozhHV, 0yGEIbgcWGX35JYwEUY0x, Qp1uxuDd7eIfVjAQmbcHJ]
 blockedBy: []
+pr: 61
 ---
 
 ## Definition
