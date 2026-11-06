@@ -11,21 +11,38 @@ import {
 import {
   firstEnabled,
   initialIndex,
+  itemPositions,
   lastEnabled,
+  menuNavItems,
   nextEnabled,
   typeahead,
 } from '@monorepo/web/src/menuNavigation'
-import type { MenuNavItem } from '@monorepo/web/src/menuNavigation'
+
+// Something a menu does rather than chooses (a `menuitem`, never checked):
+// picking it closes the menu, then runs `onSelect`
+export type DropdownAction = {
+  // Its name, shown in the menu's actions; a tooltip on an item's action
+  label: string
+  icon: ReactNode
+  onSelect: () => void
+}
 
 export type DropdownItem<T extends string> = {
   value: T
   label: string
+  // The tooltip of an item that isn't disabled, e.g. for a label that can
+  // be cut short
+  title?: string | undefined
   // Drawn before the label with `Mark`, like the board's groups
   mark?: GroupMark | undefined
   // Shown dimmed, and can't be chosen; the arrow keys skip it.
   // `disabledTitle` (its tooltip) says why.
   disabled?: boolean
   disabledTitle?: string
+  // An icon button at the row's end, for the item itself (remove it). Not
+  // inside the item, which can't hold a button: a menu item of its own,
+  // right after it, so the arrow keys reach it too, also on a disabled item
+  action?: DropdownAction | undefined
 }
 
 // What the menu chooses: `one` value (a check mark on it; picking an item
@@ -40,6 +57,8 @@ export type DropdownSelection<T extends string> =
       onChange: (values: readonly T[]) => void
     }
 
+const NO_ACTIONS: readonly DropdownAction[] = []
+
 // A button that opens a menu of `items` (the ARIA menu button pattern) in
 // a `Popover`, the panel the filters use. Enter, Space or an arrow key on
 // the button opens it, with the focus on the checked item (or the first
@@ -48,11 +67,15 @@ export type DropdownSelection<T extends string> =
 // jumps to the next item starting with it, Enter or Space picks, Escape
 // closes with the focus back on the button, and Tab closes it and moves
 // on. A press outside closes it too. Nothing is applied but what's picked.
+// A menu can have `actions`, under its items after a separator, and an item
+// its own (`DropdownItem`); the keyboard goes through them all in order.
 export function DropdownMenu<T extends string>({
   label,
   trigger,
   triggerLabel,
+  triggerClass = '',
   items,
+  actions = NO_ACTIONS,
   selection,
   align,
 }: {
@@ -63,7 +86,10 @@ export function DropdownMenu<T extends string>({
   // The button's accessible name and tooltip, for a button whose content
   // doesn't say it (an icon); `undefined` when the content names it
   triggerLabel: string | undefined
+  // More classes for the button, e.g. so a long label can be cut short
+  triggerClass?: string
   items: readonly DropdownItem<T>[]
+  actions?: readonly DropdownAction[]
   selection: DropdownSelection<T>
   align: 'start' | 'end'
 }) {
@@ -73,12 +99,10 @@ export function DropdownMenu<T extends string>({
   // Where the focus starts when the menu opens (`initialIndex`)
   const [start, setStart] = useState<'first' | 'last'>('first')
 
-  const navItems = items.map(
-    (item): MenuNavItem => ({
-      label: item.label,
-      disabled: item.disabled === true,
-    })
-  )
+  // Every menu item in the menu's order; `positions` has each of `items`'
+  // place among them
+  const navItems = menuNavItems(items, actions)
+  const positions = itemPositions(items)
   const isChecked = (value: T) =>
     selection.mode === 'one'
       ? selection.value === value
@@ -88,7 +112,7 @@ export function DropdownMenu<T extends string>({
     selection.mode === 'one'
       ? items.findIndex((item) => item.value === selection.value)
       : -1
-  const current = currentIndex === -1 ? undefined : currentIndex
+  const current = positions[currentIndex]
   const firstFocus = initialIndex(navItems, current, start)
 
   const menuItems = () =>
@@ -117,6 +141,11 @@ export function DropdownMenu<T extends string>({
         )
         .map((other) => other.value)
     )
+  }
+
+  const run = (action: DropdownAction) => {
+    close()
+    action.onSelect()
   }
 
   const onTriggerKeyDown = (event: KeyboardEvent) => {
@@ -197,7 +226,7 @@ export function DropdownMenu<T extends string>({
           }
         }}
         onKeyDown={onTriggerKeyDown}
-        className={popoverTriggerClass}
+        className={`${popoverTriggerClass} ${triggerClass}`}
       >
         {trigger}
       </button>
@@ -208,39 +237,84 @@ export function DropdownMenu<T extends string>({
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
+          className="max-w-72"
         >
           {items.map((item, index) => {
             const checked = isChecked(item.value)
             const disabled = item.disabled === true
+            const position = positions[index]
+            const { action } = item
             return (
-              <button
-                key={item.value}
-                type="button"
-                role={
-                  selection.mode === 'one'
-                    ? 'menuitemradio'
-                    : 'menuitemcheckbox'
-                }
-                aria-checked={checked}
-                aria-disabled={disabled || undefined}
-                title={disabled ? item.disabledTitle : undefined}
-                tabIndex={-1}
-                // A menu takes the focus when it opens (React focuses this
-                // item as it mounts)
-                autoFocus={index === firstFocus}
-                onClick={() => {
-                  choose(item)
-                }}
-                className={`${popoverItemClass} aria-disabled:cursor-default aria-disabled:text-label-tertiary aria-disabled:hover:bg-transparent`}
-              >
-                <span className="flex size-3.5 shrink-0 items-center text-system-blue">
-                  {checked && <Checkmark />}
-                </span>
-                <Mark mark={item.mark} small />
-                <span className="truncate">{item.label}</span>
-              </button>
+              <div key={item.value} role="none" className="flex items-center">
+                <button
+                  type="button"
+                  role={
+                    selection.mode === 'one'
+                      ? 'menuitemradio'
+                      : 'menuitemcheckbox'
+                  }
+                  aria-checked={checked}
+                  aria-disabled={disabled || undefined}
+                  title={disabled ? item.disabledTitle : item.title}
+                  tabIndex={-1}
+                  // A menu takes the focus when it opens (React focuses this
+                  // item as it mounts)
+                  autoFocus={position === firstFocus}
+                  onClick={() => {
+                    choose(item)
+                  }}
+                  className={`${popoverItemClass} min-w-0 aria-disabled:cursor-default aria-disabled:text-label-tertiary aria-disabled:hover:bg-transparent`}
+                >
+                  <span className="flex size-3.5 shrink-0 items-center text-system-blue">
+                    {checked && <Checkmark />}
+                  </span>
+                  <Mark mark={item.mark} small />
+                  <span className="truncate">{item.label}</span>
+                </button>
+                {action !== undefined && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-label={action.label}
+                    title={action.label}
+                    tabIndex={-1}
+                    autoFocus={
+                      position !== undefined && position + 1 === firstFocus
+                    }
+                    onClick={() => {
+                      run(action)
+                    }}
+                    className="ml-0.5 shrink-0 rounded-lg p-1.5 text-label-secondary hover:bg-fill-tertiary hover:text-label focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue"
+                  >
+                    {action.icon}
+                  </button>
+                )}
+              </div>
             )
           })}
+          {actions.length > 0 && (
+            <div role="separator" className="mx-2.5 my-1 h-px bg-separator" />
+          )}
+          {actions.map((action, index) => (
+            <button
+              key={action.label}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              autoFocus={
+                navItems.length - actions.length + index === firstFocus
+              }
+              onClick={() => {
+                run(action)
+              }}
+              className={popoverItemClass}
+            >
+              <span className="flex size-3.5 shrink-0 items-center">
+                {action.icon}
+              </span>
+              <span className="truncate">{action.label}</span>
+            </button>
+          ))}
         </div>
       )}
     </Popover>

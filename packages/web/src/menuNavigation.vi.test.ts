@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   firstEnabled,
   initialIndex,
+  itemPositions,
   lastEnabled,
+  menuNavItems,
   nextEnabled,
   typeahead,
 } from '@monorepo/web/src/menuNavigation'
@@ -16,6 +18,43 @@ const item = (label: string, disabled = false): MenuNavItem => ({
 // Status | Day (disabled) | Type | None, like Sections with status columns
 // would be if Day were the columns' field
 const items = [item('Status'), item('Day', true), item('Type'), item('None')]
+
+describe('a menu with actions', () => {
+  const remove = { label: 'Remove B' }
+  const menuItems = [
+    { label: 'A' },
+    { label: 'B', action: remove },
+    { label: 'C', disabled: true, action: { label: 'Remove C' } },
+    { label: 'D' },
+  ]
+  const entries = menuNavItems(menuItems, [{ label: 'Add…' }])
+
+  it('lists an item’s action right after it, the menu’s last', () => {
+    expect(entries).toEqual([
+      item('A'),
+      item('B'),
+      item('Remove B'),
+      item('C', true),
+      item('Remove C'),
+      item('D'),
+      item('Add…'),
+    ])
+  })
+
+  it('reaches the action of an item that can’t be chosen', () => {
+    expect(nextEnabled(entries, 2, 1)).toBe(4)
+  })
+
+  it('knows where each item is among the entries', () => {
+    expect(itemPositions(menuItems)).toEqual([0, 1, 3, 5])
+  })
+
+  it('leaves a menu with no actions as it is', () => {
+    const plain = [{ label: 'A' }, { label: 'B', disabled: true }]
+    expect(menuNavItems(plain, [])).toEqual([item('A'), item('B', true)])
+    expect(itemPositions(plain)).toEqual([0, 1])
+  })
+})
 
 describe('nextEnabled', () => {
   it('moves down and up, skipping disabled items', () => {

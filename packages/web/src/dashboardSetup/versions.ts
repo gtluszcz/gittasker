@@ -109,25 +109,64 @@ function nodeIds(screen: ScreenV1): string[] {
     : [screen.id, ...nodeIds(screen.first), ...nodeIds(screen.second)]
 }
 
+// A screen as stored, in every version so far
+const storedScreen = screenV1.refine(
+  (screen) => {
+    const ids = nodeIds(screen)
+    return new Set(ids).size === ids.length
+  },
+  { error: 'Repeated pane id' }
+)
+
 // Version 1: the arrangement of panes, each with its view and settings.
 export const contentV1 = z.object({
   version: z.literal(1),
-  screen: screenV1.refine(
-    (screen) => {
-      const ids = nodeIds(screen)
-      return new Set(ids).size === ids.length
-    },
-    { error: 'Repeated pane id' }
-  ),
+  screen: storedScreen,
 })
 export type ContentV1 = z.output<typeof contentV1>
 
+// The profile every project has (`profiles.ts`). Its name is part of the
+// format: a version 1 setup becomes this profile.
+export const DEFAULT_PROFILE = 'Default'
+
+const profileV2 = z.object({
+  name: z.string().trim().min(1),
+  screen: storedScreen,
+})
+export type ProfileV2 = z.output<typeof profileV2>
+
+// A profile that can't be read: what's stored, as it is, and why. One
+// profile's damage stays out of the others, so a version 2 setup is read
+// profile by profile, and this is a result, not an error.
+export type DamagedProfileV2 = { stored: unknown; problem: string }
+
+const storedProfileV2 = z
+  .unknown()
+  .transform((stored): ProfileV2 | DamagedProfileV2 => {
+    const result = profileV2.safeParse(stored)
+    if (result.success) return result.data
+    const issue = result.error.issues[0]
+    const where = issue?.path.join('.')
+    const problem = where ? `${where}: ${issue?.message ?? ''}` : issue?.message
+    return { stored, problem: problem ?? 'Invalid profile' }
+  })
+
+// Version 2: a project's profiles, each a named screen, and the one on
+// screen. Which of them are usable (`Default` is always there and first,
+// `current` names a readable one) is `openProfiles`'s, not the schema's.
+export const contentV2 = z.object({
+  version: z.literal(2),
+  current: z.string(),
+  profiles: z.array(storedProfileV2),
+})
+export type ContentV2 = z.output<typeof contentV2>
+
 // Every version's schema, oldest first
-export const VERSIONS = [contentV1] as const
+export const VERSIONS = [contentV1, contentV2] as const
 
 export type AnyContent = z.output<(typeof VERSIONS)[number]>
 
 // The latest version, what the rest of the web uses
-export type Content = ContentV1
+export type Content = ContentV2
 
-export const LATEST_VERSION: Content['version'] = 1
+export const LATEST_VERSION: Content['version'] = 2

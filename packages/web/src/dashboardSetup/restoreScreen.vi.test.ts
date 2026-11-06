@@ -7,7 +7,7 @@ import { INITIAL_BOARD_PANE } from '@monorepo/web/src/boardLayout'
 import type { BoardPaneState } from '@monorepo/web/src/boardLayout'
 import { SUBTITLE_ITEM_IDS } from '@monorepo/web/src/cardSubtitle'
 import { restoreScreen } from '@monorepo/web/src/dashboardSetup/restoreScreen'
-import type { Content } from '@monorepo/web/src/dashboardSetup/versions'
+import type { ScreenV1 } from '@monorepo/web/src/dashboardSetup/versions'
 import { INITIAL_GRAPH_PANE } from '@monorepo/web/src/graphPane'
 import type { GraphPaneState } from '@monorepo/web/src/graphPane'
 import { MAX_ZOOM, MIN_ZOOM } from '@monorepo/web/src/graphZoom'
@@ -39,7 +39,7 @@ function restoredBoard({ filters = [], ...change }: StoredBoard) {
         ...change,
       },
     },
-  } as Content['screen']
+  } as ScreenV1
   const restored = restoreScreen(screen)
   if (restored.kind !== 'pane' || restored.pane.view !== 'board') {
     throw new Error('Not a board')
@@ -52,7 +52,7 @@ function restoredGraph(change: Partial<GraphPaneState>) {
     kind: 'pane',
     id: '1',
     pane: { view: 'graph', state: { ...INITIAL_GRAPH_PANE, ...change } },
-  } as Content['screen']
+  } as ScreenV1
   const restored = restoreScreen(screen)
   if (restored.kind !== 'pane' || restored.pane.view !== 'graph') {
     throw new Error('Not a graph')

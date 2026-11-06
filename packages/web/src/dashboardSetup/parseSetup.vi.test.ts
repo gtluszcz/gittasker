@@ -8,7 +8,13 @@ import {
   parseVersioned,
   serializeSetup,
 } from '@monorepo/web/src/dashboardSetup/parseSetup'
-import { restoreScreen } from '@monorepo/web/src/dashboardSetup/restoreScreen'
+import { migrateV1 } from '@monorepo/web/src/dashboardSetup/migrations'
+import {
+  DEFAULT_PROFILE,
+  openProfiles,
+  startingProfiles,
+} from '@monorepo/web/src/dashboardSetup/profiles'
+import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import { LATEST_VERSION } from '@monorepo/web/src/dashboardSetup/versions'
 import { INITIAL_GRAPH_PANE } from '@monorepo/web/src/graphPane'
 import type { PaneScreen } from '@monorepo/web/src/paneScreen'
@@ -81,47 +87,76 @@ const screen: PaneScreen = {
   },
 }
 
-// A stored setup, with some of a board's settings changed
+// A board pane's stored form, with some of its settings changed
+const storedBoard = (change: Record<string, unknown>) => ({
+  kind: 'pane',
+  id: '1',
+  pane: { view: 'board', state: { ...INITIAL_BOARD_PANE, ...change } },
+})
+
+// A stored version 1 setup, with some of a board's settings changed
 const stored = (change: Record<string, unknown>) =>
-  JSON.stringify({
-    version: 1,
-    screen: {
-      kind: 'pane',
-      id: '1',
-      pane: { view: 'board', state: { ...INITIAL_BOARD_PANE, ...change } },
-    },
-  })
+  JSON.stringify({ version: 1, screen: storedBoard(change) })
+
+// A stored setup of the latest version, with `profiles` as they are
+const storedProfiles = (profiles: unknown[], current = DEFAULT_PROFILE) =>
+  JSON.stringify({ version: LATEST_VERSION, current, profiles })
+
+// A project with only Default, showing `screen`
+const onlyDefault = (screen: PaneScreen): ProjectProfiles => ({
+  current: DEFAULT_PROFILE,
+  profiles: [{ name: DEFAULT_PROFILE, screen }],
+})
+
+// What a project's profiles are after being stored and read back
+function roundTripProfiles(profiles: ProjectProfiles): ProjectProfiles {
+  const content = parseSetup(serializeSetup(profiles, undefined))
+  if (content instanceof Error) throw content
+  return openProfiles(content)
+}
 
 // What a screen is after being stored and read back
-function roundTrip(screen: PaneScreen): PaneScreen {
-  const content = parseSetup(serializeSetup(screen, undefined))
-  if (content instanceof Error) throw content
-  return restoreScreen(content.screen)
+function roundTrip(screen: PaneScreen) {
+  return roundTripProfiles(onlyDefault(screen)).profiles[0]
 }
 
 describe('storing a setup', () => {
   it('reads back what it stored: every pane, split and setting', () => {
-    expect(roundTrip(screen)).toEqual(screen)
+    expect(roundTrip(screen)).toEqual({ name: DEFAULT_PROFILE, screen })
+  })
+
+  it('reads back every profile, and which is current', () => {
+    const profiles: ProjectProfiles = {
+      current: 'Planning',
+      profiles: [
+        { name: DEFAULT_PROFILE, screen: singlePane(viewContent('board')) },
+        { name: 'Planning', screen },
+        { name: 'Workers', screen: singlePane(viewContent('graph')) },
+      ],
+    }
+    expect(roundTripProfiles(profiles)).toEqual(profiles)
   })
 
   it('stores every view, so a new view can’t go without a schema', () => {
     for (const view of PANE_VIEW_IDS) {
       const screen = singlePane(viewContent(view))
-      expect(roundTrip(screen)).toEqual(screen)
+      expect(roundTrip(screen)).toEqual({ name: DEFAULT_PROFILE, screen })
     }
   })
 
   it('writes the latest version', () => {
-    expect(JSON.parse(serializeSetup(screen, undefined))).toMatchObject({
-      version: LATEST_VERSION,
-    })
+    expect(
+      JSON.parse(serializeSetup(onlyDefault(screen), undefined))
+    ).toMatchObject({ version: LATEST_VERSION })
   })
 
   it('keeps unreadable data out of the setup, under its own key', () => {
-    const text = serializeSetup(singlePane(viewContent('board')), 'damaged{')
+    const text = serializeSetup(startingProfiles(), 'damaged{')
     expect(keptUnreadable(text)).toBe('damaged{')
     expect(parseSetup(text)).not.toBeInstanceOf(Error)
-    expect(keptUnreadable(serializeSetup(screen, undefined))).toBeUndefined()
+    expect(
+      keptUnreadable(serializeSetup(onlyDefault(screen), undefined))
+    ).toBeUndefined()
   })
 
   it('finds no unreadable data in text that isn’t JSON', () => {
@@ -158,6 +193,16 @@ describe('parseSetup', () => {
     )
   })
 
+  it('fails on a setup with no list of profiles or no current one', () => {
+    expect(failure('{"version": 2}')).toMatch(/^current: /)
+    expect(failure('{"version": 2, "current": "Default"}')).toMatch(
+      /^profiles: /
+    )
+    expect(
+      failure('{"version": 2, "current": "Default", "profiles": 5}')
+    ).toMatch(/^profiles: /)
+  })
+
   it('fails on the known version with the wrong shape, naming the place', () => {
     expect(failure('{"version": 1}')).toMatch(/^screen: /)
     expect(failure(stored({ layout: 'diagonal' }))).toMatch(
@@ -192,6 +237,84 @@ describe('parseSetup', () => {
     expect(failure(split(pane('1'), pane('1')))).toBe(
       'screen: Repeated pane id'
     )
+  })
+})
+
+describe('migrating from version 1', () => {
+  const v1 = { version: 1 as const, screen: storedBoard({}) as never }
+
+  it('makes the screen the Default profile, on screen', () => {
+    expect(migrateV1(v1)).toEqual({
+      version: 2,
+      current: 'Default',
+      profiles: [{ name: 'Default', screen: v1.screen }],
+    })
+  })
+
+  it('reads a stored version 1 setup as the latest version', () => {
+    const content = parseSetup(stored({ layout: 'vertical' }))
+    if (content instanceof Error) throw content
+    expect(content.version).toBe(LATEST_VERSION)
+    expect(openProfiles(content)).toEqual({
+      current: DEFAULT_PROFILE,
+      profiles: [
+        {
+          name: DEFAULT_PROFILE,
+          screen: storedBoard({ layout: 'vertical' }),
+        },
+      ],
+    })
+  })
+
+  it('still can’t read a version 1 setup of the wrong shape', () => {
+    expect(parseSetup(stored({ layout: 'diagonal' }))).toBeInstanceOf(Error)
+  })
+})
+
+describe('reading profiles one by one', () => {
+  const board = storedBoard({})
+  const open = (profiles: unknown[], current?: string) => {
+    const content = parseSetup(storedProfiles(profiles, current))
+    if (content instanceof Error) throw content
+    return openProfiles(content)
+  }
+
+  it('keeps a damaged profile as it was stored, and says why', () => {
+    const damaged = { name: 'Damaged', screen: storedBoard({ layout: 'x' }) }
+    const { profiles } = open([
+      { name: DEFAULT_PROFILE, screen: board },
+      damaged,
+    ])
+    expect(profiles[1]).toMatchObject({ name: 'Damaged', stored: damaged })
+    expect(JSON.stringify(profiles[1])).toContain(
+      '"problem":"screen.pane.state.layout: '
+    )
+  })
+
+  it('takes anything in the list, so nothing stops the others', () => {
+    const { profiles } = open([
+      5,
+      null,
+      { screen: board },
+      { name: 'Planning', screen: board },
+      { name: DEFAULT_PROFILE, screen: board },
+    ])
+    expect(profiles.map(({ name }) => name)).toEqual([
+      DEFAULT_PROFILE,
+      'Planning',
+      'Unnamed profile',
+      'Unnamed profile 2',
+      'Unnamed profile 3',
+    ])
+  })
+
+  it('writes a damaged profile back as it came', () => {
+    const damaged = { name: 'Damaged', extra: [1, 2], screen: null }
+    const opened = open([{ name: DEFAULT_PROFILE, screen: board }, damaged])
+    const text = serializeSetup(opened, undefined)
+    expect(JSON.parse(text)).toMatchObject({
+      profiles: [{ name: DEFAULT_PROFILE }, damaged],
+    })
   })
 })
 

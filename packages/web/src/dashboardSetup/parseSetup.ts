@@ -1,11 +1,12 @@
 import type { z } from 'zod'
 import { migrate } from '@monorepo/web/src/dashboardSetup/migrations'
+import { storedForm } from '@monorepo/web/src/dashboardSetup/profiles'
+import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import {
   LATEST_VERSION,
   VERSIONS,
 } from '@monorepo/web/src/dashboardSetup/versions'
 import type { Content } from '@monorepo/web/src/dashboardSetup/versions'
-import type { PaneScreen } from '@monorepo/web/src/paneScreen'
 
 // Reads `data` with the schema of the version it declares, then migrates it
 // to the latest. The error says why it can't be read. It knows no format,
@@ -57,10 +58,15 @@ export function parseSetup(text: string): Content | Error {
 // The text a setup is stored as, always in the latest version. `unreadable`
 // is what was stored before, if it couldn't be read (`loadSetup`).
 export function serializeSetup(
-  screen: PaneScreen,
+  { current, profiles }: ProjectProfiles,
   unreadable: string | undefined
 ): string {
-  return JSON.stringify({ version: LATEST_VERSION, screen, unreadable })
+  return JSON.stringify({
+    version: LATEST_VERSION,
+    current,
+    profiles: profiles.map(storedForm),
+    unreadable,
+  })
 }
 
 // The unreadable data `text` keeps, if any. Outside every version's schema,

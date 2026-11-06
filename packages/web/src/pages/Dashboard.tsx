@@ -1,6 +1,9 @@
 import { Link, useLoaderData } from '@tanstack/react-router'
-import { PaneScreen } from '@monorepo/web/src/components/PaneScreen'
-import { PaneScreenProvider } from '@monorepo/web/src/components/PaneScreenProvider'
+import {
+  PaneScreenProvider,
+  ProfilePaneScreen,
+} from '@monorepo/web/src/components/PaneScreenProvider'
+import { ProfileSwitcher } from '@monorepo/web/src/components/ProfileSwitcher'
 import { TopBarContent } from '@monorepo/web/src/components/TopBarContent'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
@@ -35,9 +38,10 @@ export function Dashboard() {
 
 // From here on the store's live state is shown. The way back,
 // the project's name and the connection sit on the left of the slim top
-// bar (`TopBarContent`); under it, the screen of panes (`PaneScreen`)
-// fills the rest of the window edge to edge (the user's request), each
-// pane with its own view (the board) and scrolling its own content.
+// bar (`TopBarContent`), the profile switcher next to the theme picker;
+// under it, the current profile's screen of panes fills the rest of the
+// window edge to edge (the user's request), each pane with its own view
+// (the board) and scrolling its own content.
 function ProjectPage() {
   const { project, status, error } = useProject()
 
@@ -47,7 +51,7 @@ function ProjectPage() {
 
   return (
     <main className="flex h-full flex-col">
-      <TopBarContent>
+      <TopBarContent side="start">
         <Link
           to="/"
           className="shrink-0 text-[13px] text-system-blue hover:opacity-70"
@@ -60,12 +64,15 @@ function ProjectPage() {
           {connectionLabel[status]}
         </span>
       </TopBarContent>
+      <TopBarContent side="end">
+        <ProfileSwitcher />
+      </TopBarContent>
       {error !== undefined && (
         <p className="shrink-0 border-b border-separator px-3 py-1 text-xs text-system-red">
           {error.message}
         </p>
       )}
-      <PaneScreen />
+      <ProfilePaneScreen />
     </main>
   )
 }
