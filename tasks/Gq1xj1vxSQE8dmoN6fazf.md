@@ -2,8 +2,8 @@
 title: Switch between dashboard profiles in a project
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-06T10:04:04.252Z
+status: in_progress
+updatedAt: 2026-11-06T10:10:51.093Z
 createdAt: 2026-11-06T09:39:09.201Z
 summary: >-
   A project now has named profiles of its dashboard: a switcher next to the
