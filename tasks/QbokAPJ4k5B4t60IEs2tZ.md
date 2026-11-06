@@ -1,9 +1,9 @@
 ---
-title: Show finished tasks and their links in green in the Graph
+title: Mark finished and unblocked tasks with a glow in the Graph
 version: 8
 type: feature
 status: finished
-updatedAt: 2026-11-06T16:12:57.732Z
+updatedAt: 2026-11-06T16:17:59.358Z
 createdAt: 2026-11-06T11:28:25.799Z
 summary: >-
   In the Graph, a finished task's card has a soft green glow and an unblocked
