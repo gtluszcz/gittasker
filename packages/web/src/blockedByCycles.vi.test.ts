@@ -10,7 +10,10 @@ import {
   findBlockedByCycles,
 } from '@monorepo/web/src/blockedByCycles'
 import type { BlockedByCycle } from '@monorepo/web/src/blockedByCycles'
-import { DEFAULT_LINK_SETTINGS, graphRules } from '@monorepo/web/src/graphLinks'
+import {
+  DEFAULT_BLOCKER_DEPTHS,
+  graphRules,
+} from '@monorepo/web/src/graphBlockers'
 import { selectBlockedByCycles } from '@monorepo/web/src/projectSelectors'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
@@ -211,8 +214,8 @@ describe('cyclesToWarnAbout', () => {
     unreadable: new Set<string>(),
   }
   const cycles = findBlockedByCycles(tasks)
-  const graph = (root: string, links = DEFAULT_LINK_SETTINGS) =>
-    traverseGraph(root, lookup, graphRules(links))
+  const graph = (root: string, depths = DEFAULT_BLOCKER_DEPTHS) =>
+    traverseGraph(root, lookup, graphRules(depths))
 
   it('warns about nothing with no graph', () => {
     expect(cyclesToWarnAbout(cycles, undefined)).toEqual([])
@@ -235,11 +238,8 @@ describe('cyclesToWarnAbout', () => {
     expect(cyclesToWarnAbout(cycles, graph('clear'))).toEqual([])
   })
 
-  it('lists the whole cycle when the Links settings hide part of it', () => {
-    const narrow = graph('a', {
-      ...DEFAULT_LINK_SETTINGS,
-      depth: { blockedBy: 'off', related: 'off' },
-    })
+  it('lists the whole cycle when the Blockers depths hide part of it', () => {
+    const narrow = graph('a', { down: 'off', up: 'off' })
     expect(narrow?.nodes.map((node) => node.id)).toEqual(['a'])
     expect(ids(cyclesToWarnAbout(cycles, narrow))).toEqual([['a', 'b', 'c']])
   })

@@ -1,6 +1,6 @@
 // Like SF Symbols' `link` (drawn here, not copied): two rounded chain
 // links, linked on a diagonal, open where they pass through each other;
-// the Graph's Links control. As thick as `LineHorizontal3Decrease`.
+// the Graph's Blockers control. As thick as `LineHorizontal3Decrease`.
 export function Link({ className = 'size-3.5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" className={className}>

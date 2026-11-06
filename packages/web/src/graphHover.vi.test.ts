@@ -13,14 +13,14 @@ import type { GraphEdge } from '@monorepo/web/src/taskGraph'
 // Which cards and lines stay lit while an edge or a card of the Graph is
 // hovered
 
-// c blocked by b, b by a; c and d related both ways; e on its own
+// c blocked by b, b by a; c and d block each other; e on its own
 const graph = {
   nodes: ['c', 'b', 'd', 'a', 'e'].map((id) => ({ id })),
   edges: [
-    { from: 'c', to: 'b', kind: 'blockedBy' },
-    { from: 'b', to: 'a', kind: 'blockedBy' },
-    { from: 'c', to: 'd', kind: 'related' },
-    { from: 'd', to: 'c', kind: 'related' },
+    { from: 'c', to: 'b' },
+    { from: 'b', to: 'a' },
+    { from: 'c', to: 'd' },
+    { from: 'd', to: 'c' },
   ] satisfies GraphEdge[],
 }
 
@@ -35,8 +35,8 @@ function lit(highlight: GraphHighlight | undefined) {
 
 describe('edgeKey', () => {
   it('names an edge by its pair and direction', () => {
-    expect(edgeKey({ from: 'c', to: 'd', kind: 'related' })).toBe('c>d')
-    expect(edgeKey({ from: 'd', to: 'c', kind: 'related' })).toBe('d>c')
+    expect(edgeKey({ from: 'c', to: 'd' })).toBe('c>d')
+    expect(edgeKey({ from: 'd', to: 'c' })).toBe('d>c')
   })
 
   it('gives every edge of a graph its own key', () => {
@@ -67,7 +67,7 @@ describe('graphHighlight', () => {
     it('lights one node for a task listing itself', () => {
       const loop = {
         nodes: [{ id: 'a' }],
-        edges: [{ from: 'a', to: 'a', kind: 'related' }] satisfies GraphEdge[],
+        edges: [{ from: 'a', to: 'a' }] satisfies GraphEdge[],
       }
       expect(lit(graphHighlight(loop, { kind: 'edge', key: 'a>a' }))).toEqual({
         nodes: ['a'],
@@ -100,29 +100,14 @@ describe('graphHighlight', () => {
       })
     })
 
-    it('lights both edges of a pair with a blockedBy and a related link', () => {
-      const pair = {
-        nodes: [{ id: 'x' }, { id: 'y' }, { id: 'z' }],
-        edges: [
-          { from: 'x', to: 'y', kind: 'blockedBy' },
-          { from: 'y', to: 'x', kind: 'related' },
-          { from: 'y', to: 'z', kind: 'related' },
-        ] satisfies GraphEdge[],
-      }
-      expect(lit(graphHighlight(pair, { kind: 'node', id: 'x' }))).toEqual({
-        nodes: ['x', 'y'],
-        edges: ['x>y', 'y>x'],
-      })
-    })
-
     it('follows only its own edges in a cycle', () => {
       const cycle = {
         nodes: [{ id: 'p' }, { id: 'q' }, { id: 'r' }, { id: 's' }],
         edges: [
-          { from: 'p', to: 'q', kind: 'blockedBy' },
-          { from: 'q', to: 'r', kind: 'blockedBy' },
-          { from: 'r', to: 's', kind: 'blockedBy' },
-          { from: 's', to: 'p', kind: 'blockedBy' },
+          { from: 'p', to: 'q' },
+          { from: 'q', to: 'r' },
+          { from: 'r', to: 's' },
+          { from: 's', to: 'p' },
         ] satisfies GraphEdge[],
       }
       expect(lit(graphHighlight(cycle, { kind: 'node', id: 'q' }))).toEqual({
@@ -135,8 +120,8 @@ describe('graphHighlight', () => {
       const loop = {
         nodes: [{ id: 'a' }, { id: 'b' }],
         edges: [
-          { from: 'a', to: 'a', kind: 'related' },
-          { from: 'a', to: 'b', kind: 'blockedBy' },
+          { from: 'a', to: 'a' },
+          { from: 'a', to: 'b' },
         ] satisfies GraphEdge[],
       }
       expect(lit(graphHighlight(loop, { kind: 'node', id: 'a' }))).toEqual({
@@ -188,9 +173,7 @@ describe('dimmedNodes', () => {
   it('keeps a placeholder at an end of the edge lit, like a card', () => {
     const toMissing = {
       nodes: [{ id: 'a' }, { id: 'missing' }, { id: 'b' }],
-      edges: [
-        { from: 'a', to: 'missing', kind: 'blockedBy' },
-      ] satisfies GraphEdge[],
+      edges: [{ from: 'a', to: 'missing' }] satisfies GraphEdge[],
     }
     expect(
       dimmedNodes(

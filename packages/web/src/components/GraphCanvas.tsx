@@ -18,8 +18,7 @@ import {
   graphHighlight,
 } from '@monorepo/web/src/graphHover'
 import type { HoverTarget } from '@monorepo/web/src/graphHover'
-import { layoutTaskGraph } from '@monorepo/web/src/graphDrawing'
-import { LINK_KIND_STYLES } from '@monorepo/web/src/graphLinks'
+import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import type { GraphLayout, Rect } from '@monorepo/web/src/graphLayout'
 import { GRAPH_MARGIN } from '@monorepo/web/src/graphPane'
 import type { GraphPan } from '@monorepo/web/src/graphPane'
@@ -36,7 +35,6 @@ import type { ViewPoint } from '@monorepo/web/src/graphZoom'
 import type {
   GraphEdge,
   GraphNode,
-  LinkKind,
   TaskGraph,
 } from '@monorepo/web/src/taskGraph'
 import { unblockedBorderWidth } from '@monorepo/web/src/unblockedTasks'
@@ -49,10 +47,6 @@ const NODE_WIDTH = 256
 // in the pane's state (saving re-renders the pane screen, so not on every
 // frame)
 const PAN_SAVE_DELAY = 200
-
-// Each kind's edges in its colour (`LINK_KIND_STYLES`), drawn in this
-// order, so under the later ones where they meet: gray under red
-const EDGE_ORDER: readonly LinkKind[] = ['related', 'blockedBy']
 
 // What the zoom controls ask of the canvas (`GraphView` holds it)
 export type GraphCanvasControls = {
@@ -68,7 +62,7 @@ export type GraphCanvasControls = {
 }
 
 // The Graph's canvas: the nodes where `layoutGraph` puts them, the edges
-// under them (each link once: `layoutTaskGraph`), in a scroller that pans in every direction, by scrolling
+// under them, in a scroller that pans in every direction, by scrolling
 // (trackpad or mouse wheel) or by dragging the background, freely: room
 // around the drawing (`scrollRoom`) lets it go anywhere in the pane, at
 // any zoom and whatever its size, until only a quarter of the pane (or
@@ -124,7 +118,7 @@ export function GraphCanvas({
   const sizer = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const sizes = useNodeSizes(list, graph.nodes)
-  const drawing = useMemo(() => {
+  const layout = useMemo(() => {
     const nodes = []
     for (const node of graph.nodes) {
       const size = sizes.get(node.id)
@@ -132,9 +126,8 @@ export function GraphCanvas({
       if (size === undefined) return undefined
       nodes.push({ id: node.id, layer: node.layer, ...size })
     }
-    return layoutTaskGraph(nodes, graph.edges)
+    return layoutGraph(nodes, graph.edges)
   }, [graph, sizes])
-  const layout = drawing?.layout
   const rootId = graph.nodes[0]?.id
   const rowsAbove = graph.nodes.some((node) => node.layer < 0)
   const viewSize = useViewSize(scroller)
@@ -219,11 +212,11 @@ export function GraphCanvas({
             }}
             className="absolute top-0 left-0 origin-top-left"
           >
-            {drawing !== undefined && (
+            {layout !== undefined && (
               <Edges
-                layout={drawing.layout}
+                layout={layout}
                 nodes={graph.nodes}
-                edges={drawing.edges}
+                edges={graph.edges}
                 zoom={zoom}
                 list={list}
                 dragging={dragging !== undefined}
@@ -315,13 +308,12 @@ const DIM_NODES =
 const DIM_EDGES = 'transition-opacity duration-100'
 const DIMMED_EDGES = 'opacity-40'
 
-// An edge as drawn: its key (`edgeKey`), kind and shape
-type DrawnEdge = { key: string; kind: LinkKind; shape: EdgeShape }
+// An edge as drawn: its key (`edgeKey`) and shape
+type DrawnEdge = { key: string; shape: EdgeShape }
 
-// The edges, under the nodes: each a rounded orthogonal line, red for
-// `blockedBy`, with an arrowhead pointing from the blocker to the blocked
-// task, and gray for `related`, with none (`LINK_KIND_STYLES`). Decoration
-// only (hidden from screen readers). Scaled with the drawing, but a line
+// The edges, under the nodes: each a rounded orthogonal red line, with an
+// arrowhead pointing from the blocker to the blocked task. Decoration only
+// (hidden from screen readers). Scaled with the drawing, but a line
 // is never thinner than a screen pixel, so the edges stay visible when
 // zoomed far out.
 //
@@ -351,7 +343,7 @@ function Edges({
 }: {
   layout: GraphLayout
   nodes: TaskGraph['nodes']
-  // The edges drawn (`GraphDrawing`), each with its route in `layout`
+  // Each with its route in `layout`
   edges: readonly GraphEdge[]
   zoom: number
   list: RefObject<HTMLUListElement | null>
@@ -373,21 +365,12 @@ function Edges({
     [nodes, edges, target]
   )
 
-  // In drawing order: each kind's edges in its colour, gray under red
   const drawn = useMemo(() => {
     const shapes: DrawnEdge[] = []
-    for (const kind of EDGE_ORDER) {
-      edges.forEach((edge, index) => {
-        if (edge.kind !== kind) return
-        const shape = edgeShape(
-          layout.edges[index] ?? [],
-          LINK_KIND_STYLES[kind].arrow
-        )
-        if (shape !== undefined) {
-          shapes.push({ key: edgeKey(edge), kind, shape })
-        }
-      })
-    }
+    edges.forEach((edge, index) => {
+      const shape = edgeShape(layout.edges[index] ?? [])
+      if (shape !== undefined) shapes.push({ key: edgeKey(edge), shape })
+    })
     return shapes
   }, [edges, layout])
 
@@ -498,7 +481,7 @@ function Edges({
   )
 }
 
-// One edge's line and arrowhead, in its kind's colour
+// One edge's line and arrowhead
 function EdgeLine({
   edge,
   strokeWidth,
@@ -506,7 +489,6 @@ function EdgeLine({
   edge: DrawnEdge
   strokeWidth: number
 }) {
-  const style = LINK_KIND_STYLES[edge.kind]
   return (
     <g>
       <path
@@ -514,11 +496,9 @@ function EdgeLine({
         fill="none"
         strokeWidth={strokeWidth}
         strokeLinecap="round"
-        className={style.stroke}
+        className="stroke-system-red"
       />
-      {edge.shape.arrow === undefined ? null : (
-        <path d={edge.shape.arrow} className={style.fill} />
-      )}
+      <path d={edge.shape.arrow} className="fill-system-red" />
     </g>
   )
 }

@@ -1,20 +1,19 @@
 import type { Point } from '@monorepo/web/src/graphLayout'
 
 // How the Graph view draws an edge's route (`graphLayout.ts`, horizontal
-// and vertical segments): as one SVG path with rounded corners and, at
-// one end or neither, an arrowhead. Pure, for the tests.
-
-// Where an edge's arrowhead is: at its route's first point (`start`), its
-// last (`end`), or nowhere (`none`)
-export type ArrowEnd = 'start' | 'end' | 'none'
+// and vertical segments): as one SVG path with rounded corners and an
+// arrowhead at its first point. A route runs from the task that lists a
+// blocker to the blocker (`GraphEdge`), so the arrowhead is at the blocked
+// task (the user's words: "the blocked links should have an arrow that
+// points from the blocking node to the blocked"). Pure, for the tests.
 
 export type EdgeShape = {
-  // The line, `d` of a stroked path: from end to end of the route, but
-  // only up to the arrowhead's base at the arrowhead's end
+  // The line, `d` of a stroked path: from the end of the route to the
+  // arrowhead's base
   line: string
   // The arrowhead, `d` of a filled path: a triangle whose tip is the
-  // route's point at that end; `undefined` with no arrowhead
-  arrow: string | undefined
+  // route's first point
+  arrow: string
 }
 
 // An edge's line width, at 100%
@@ -29,16 +28,11 @@ export const CORNER_RADIUS = 8
 
 export function edgeShape(
   points: readonly Point[],
-  arrowAt: ArrowEnd,
   radius: number = CORNER_RADIUS
 ): EdgeShape | undefined {
-  const route = withoutRepeats(points)
-  if (route.length < 2) return undefined
-  if (arrowAt === 'none') {
-    return { line: roundedPath(route, radius), arrow: undefined }
-  }
   // The arrowhead's end last: a route drawn backwards is the same line
-  if (arrowAt === 'start') route.reverse()
+  const route = withoutRepeats(points).reverse()
+  if (route.length < 2) return undefined
   const last = route.at(-1)
   const before = route.at(-2)
   if (last === undefined || before === undefined) return undefined

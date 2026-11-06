@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskDto } from '@monorepo/server/src/messages'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
-import { DEPTHS, DIRECTIONS, graphRules } from '@monorepo/web/src/graphLinks'
-import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
+import { DEPTHS, graphRules } from '@monorepo/web/src/graphBlockers'
+import type { BlockerDepths } from '@monorepo/web/src/graphBlockers'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   isInGraph,
@@ -17,7 +17,7 @@ import type {
 } from '@monorepo/web/src/taskGraph'
 
 // The Graph's rows once blockers are placed: a blocker below every shown
-// task it blocks, whatever the Links control says
+// task it blocks, whatever the Blockers control says
 
 type Links = { blockedBy?: string[]; related?: string[] }
 
@@ -67,28 +67,13 @@ function layerOf(graph: TaskGraph | undefined, id: string): number | undefined {
   return graph?.nodes.find((node) => node.id === id)?.layer
 }
 
-const EVERY_LINK: GraphRules = {
-  direction: 'listed',
-  depth: { blockedBy: Infinity, related: Infinity },
-  consecutive: false,
-  keepDirection: true,
-}
+const DOWN: GraphRules = { down: Infinity, up: 0 }
+const UP: GraphRules = { down: 0, up: Infinity }
+const BOTH_WAYS: GraphRules = { down: Infinity, up: Infinity }
 
-// Every combination the Links control can set
-const EVERY_SETTING: readonly GraphLinkSettings[] = [true, false].flatMap(
-  (keepDirection) =>
-    [true, false].flatMap((consecutive) =>
-      DIRECTIONS.flatMap(({ value: direction }) =>
-        DEPTHS.flatMap(({ value: blockedBy }) =>
-          DEPTHS.map(({ value: related }) => ({
-            direction,
-            depth: { blockedBy, related },
-            consecutive,
-            keepDirection,
-          }))
-        )
-      )
-    )
+// Every combination the Blockers control can set
+const EVERY_SETTING: readonly BlockerDepths[] = DEPTHS.flatMap(
+  ({ value: down }) => DEPTHS.map(({ value: up }) => ({ down, up }))
 )
 
 // The task from the report, "Set up a support email": Root is blocked by
@@ -102,7 +87,7 @@ const SHARED_BLOCKER = lookupOf({
 
 describe('blockers in the Graph’s rows', () => {
   it('puts a blocker below every task it blocks, however short its path', () => {
-    expect(rowsOf(traverseGraph('root', SHARED_BLOCKER, EVERY_LINK))).toEqual([
+    expect(rowsOf(traverseGraph('root', SHARED_BLOCKER, DOWN))).toEqual([
       'root',
       'other',
       'build',
@@ -119,11 +104,12 @@ describe('blockers in the Graph’s rows', () => {
       build: { blockedBy: ['other'] },
       support: { blockedBy: ['root', 'build'] },
     })
-    expect(
-      rowsOf(
-        traverseGraph('root', lookup, { ...EVERY_LINK, direction: 'listing' })
-      )
-    ).toEqual(['support', 'build', 'other', 'root'])
+    expect(rowsOf(traverseGraph('root', lookup, UP))).toEqual([
+      'support',
+      'build',
+      'other',
+      'root',
+    ])
   })
 
   it('keeps both sides apart when links go both ways', () => {
@@ -136,11 +122,15 @@ describe('blockers in the Graph’s rows', () => {
       up2: { blockedBy: ['up1'] },
       up3: { blockedBy: ['root', 'up2'] },
     })
-    expect(
-      rowsOf(
-        traverseGraph('root', lookup, { ...EVERY_LINK, direction: 'both' })
-      )
-    ).toEqual(['up3', 'up2', 'up1', 'root', 'other', 'build', 'support'])
+    expect(rowsOf(traverseGraph('root', lookup, BOTH_WAYS))).toEqual([
+      'up3',
+      'up2',
+      'up1',
+      'root',
+      'other',
+      'build',
+      'support',
+    ])
   })
 
   it('never draws a blocking link inside a row', () => {
@@ -149,7 +139,7 @@ describe('blockers in the Graph’s rows', () => {
       a: { blockedBy: ['b'] },
       b: {},
     })
-    expect(rowsOf(traverseGraph('root', lookup, EVERY_LINK))).toEqual([
+    expect(rowsOf(traverseGraph('root', lookup, DOWN))).toEqual([
       'root',
       'a',
       'b',
@@ -165,7 +155,7 @@ describe('blockers in the Graph’s rows', () => {
       e: { blockedBy: ['b'] },
       d: {},
     })
-    expect(rowsOf(traverseGraph('root', lookup, EVERY_LINK))).toEqual([
+    expect(rowsOf(traverseGraph('root', lookup, DOWN))).toEqual([
       'root',
       'a',
       'c',
@@ -177,27 +167,22 @@ describe('blockers in the Graph’s rows', () => {
 
   it('leaves tasks with no shared blockers in their rows', () => {
     const lookup = lookupOf({
-      root: { blockedBy: ['a', 'b'], related: ['r'] },
+      root: { blockedBy: ['a', 'b'] },
       a: { blockedBy: ['c'] },
       b: { blockedBy: ['d'] },
       c: {},
       d: {},
-      r: {},
       up: { blockedBy: ['root'] },
     })
-    const rules: GraphRules = { ...EVERY_LINK, direction: 'both' }
-    expect(traverseGraph('root', lookup, rules)?.nodes).toEqual(
-      reachGraph('root', lookup, rules)?.nodes
+    expect(traverseGraph('root', lookup, BOTH_WAYS)?.nodes).toEqual(
+      reachGraph('root', lookup, BOTH_WAYS)?.nodes
     )
   })
 
   it('only counts a blocking link that’s drawn', () => {
-    // Blocked by 2: Build's link to Support isn't followed, so nothing
-    // moves Support
-    const rules: GraphRules = {
-      ...EVERY_LINK,
-      depth: { blockedBy: 2, related: 0 },
-    }
+    // Down 2: Build's link to Support isn't followed, so nothing moves
+    // Support
+    const rules: GraphRules = { down: 2, up: 0 }
     expect(rowsOf(traverseGraph('root', SHARED_BLOCKER, rules))).toEqual([
       'root',
       'other support',
@@ -205,103 +190,16 @@ describe('blockers in the Graph’s rows', () => {
     ])
   })
 
-  it('doesn’t let a related link force a row', () => {
-    // S moves down; T, related to it, stays where its path put it
-    const lookup = lookupOf({
-      root: { blockedBy: ['s', 'o'] },
-      o: { blockedBy: ['b'] },
-      b: { blockedBy: ['s'] },
-      s: { related: ['t'] },
-      t: {},
-    })
-    const graph = traverseGraph('root', lookup, EVERY_LINK)
-    expect(layerOf(graph, 's')).toBe(3)
-    expect(layerOf(graph, 't')).toBe(2)
-  })
-
-  it('lets blockedBy win over a related link', () => {
-    // A is related to the root but blocked by it: above, though the
-    // related link is followed down
-    const lookup = lookupOf({
-      root: { related: ['a'] },
-      a: { blockedBy: ['root'] },
-    })
-    const graph = traverseGraph('root', lookup, {
-      ...EVERY_LINK,
-      direction: 'both',
-    })
-    expect(rowsOf(graph)).toEqual(['a', 'root'])
-  })
-
   it('places placeholders by the same rule', () => {
     const lookup = lookupOf({
       root: { blockedBy: ['gone', 'a'] },
       a: { blockedBy: ['gone'] },
     })
-    expect(rowsOf(traverseGraph('root', lookup, EVERY_LINK))).toEqual([
+    expect(rowsOf(traverseGraph('root', lookup, DOWN))).toEqual([
       'root',
       'a',
       'gone',
     ])
-  })
-
-  describe('with Keep each path’s direction, both ways', () => {
-    it('keeps a task only paths going up reached above the root', () => {
-      // V is related to the root; U is blocked by V and also two related
-      // steps down, a tie that puts it below. Moving V below U would put
-      // it on the side it wasn't reached from, so U goes up instead.
-      const lookup = lookupOf({
-        root: { related: ['x'] },
-        x: { related: ['u'] },
-        u: { blockedBy: ['v'] },
-        v: { related: ['root'] },
-      })
-      const rules: GraphRules = {
-        direction: 'both',
-        depth: { blockedBy: 2, related: 2 },
-        consecutive: false,
-        keepDirection: true,
-      }
-      expect(layerOf(reachGraph('root', lookup, rules), 'u')).toBe(2)
-      const graph = traverseGraph('root', lookup, rules)
-      expect(rowsOf(graph)).toEqual(['u', 'v', 'root', 'x'])
-    })
-
-    it('moves a blocker to the side of the task it blocks when paths reach it there too', () => {
-      // V is related to the root (one step up), and blocks A, which is
-      // related to the root too (one step down): V goes below A
-      const lookup = lookupOf({
-        root: { related: ['a'] },
-        a: { blockedBy: ['v'] },
-        v: { related: ['root'] },
-      })
-      const rules: GraphRules = { ...EVERY_LINK, direction: 'both' }
-      expect(layerOf(reachGraph('root', lookup, rules), 'v')).toBe(-1)
-      expect(rowsOf(traverseGraph('root', lookup, rules))).toEqual([
-        'root',
-        'a',
-        'v',
-      ])
-    })
-
-    it('lets blockedBy win when only a related link says a task is below', () => {
-      // A chain from the root up to A, cut short by the depth so paths
-      // only reach A through its related link: A blocked, directly or
-      // not, by the root is above it all the same
-      const lookup = lookupOf({
-        root: { related: ['a'] },
-        a: { blockedBy: ['b'] },
-        b: { blockedBy: ['c'] },
-        c: { blockedBy: ['root'] },
-      })
-      const graph = traverseGraph('root', lookup, {
-        direction: 'both',
-        depth: { blockedBy: 2, related: 1 },
-        consecutive: false,
-        keepDirection: true,
-      })
-      expect(rowsOf(graph)).toEqual(['a', 'b', 'c', 'root'])
-    })
   })
 
   describe('in a cycle', () => {
@@ -314,18 +212,13 @@ describe('blockers in the Graph’s rows', () => {
         c: {},
         up: { blockedBy: ['b'] },
       })
-      expect(rowsOf(traverseGraph('root', lookup, EVERY_LINK))).toEqual([
+      expect(rowsOf(traverseGraph('root', lookup, DOWN))).toEqual([
         'root',
         'a',
         'b',
         'c',
       ])
-      const free: GraphRules = {
-        ...EVERY_LINK,
-        direction: 'both',
-        keepDirection: false,
-      }
-      const graph = traverseGraph('root', lookup, free)
+      const graph = traverseGraph('up', lookup, DOWN)
       expect(layerOf(graph, 'up')).toBeLessThan(layerOf(graph, 'b') ?? 0)
       expect(layerOf(graph, 'c')).toBeGreaterThan(layerOf(graph, 'b') ?? 0)
     })
@@ -336,19 +229,38 @@ describe('blockers in the Graph’s rows', () => {
         a: { blockedBy: ['b'] },
         b: { blockedBy: ['root'] },
       })
-      expect(rowsOf(traverseGraph('root', lookup, EVERY_LINK))).toEqual([
+      expect(rowsOf(traverseGraph('root', lookup, DOWN))).toEqual([
         'root',
         'a',
         'b',
       ])
-      expect(
-        rowsOf(
-          traverseGraph('root', lookup, {
-            ...EVERY_LINK,
-            direction: 'listing',
-          })
-        )
-      ).toEqual(['a', 'b', 'root'])
+      expect(rowsOf(traverseGraph('root', lookup, UP))).toEqual([
+        'a',
+        'b',
+        'root',
+      ])
+    })
+
+    it('keeps a task only paths going up reached above the root', () => {
+      // A cycle through the root, cut short by the depths: V is one step
+      // up and U two steps either way, a tie that puts it below. U's link
+      // to V closes the cycle, so V stays on the side it was reached from.
+      const lookup = lookupOf({
+        root: { blockedBy: ['x'] },
+        x: { blockedBy: ['u'] },
+        u: { blockedBy: ['v'] },
+        v: { blockedBy: ['root'] },
+      })
+      const rules: GraphRules = { down: 2, up: 2 }
+      expect(reachGraph('root', lookup, rules)?.onlyAbove).toEqual(
+        new Set(['v'])
+      )
+      expect(rowsOf(traverseGraph('root', lookup, rules))).toEqual([
+        'v',
+        'root',
+        'x',
+        'u',
+      ])
     })
 
     it('leaves a task listing itself as it is', () => {
@@ -356,13 +268,9 @@ describe('blockers in the Graph’s rows', () => {
         root: { blockedBy: ['root', 'a'] },
         a: { blockedBy: ['a'] },
       })
-      const graph = traverseGraph('root', lookup, EVERY_LINK)
+      const graph = traverseGraph('root', lookup, DOWN)
       expect(rowsOf(graph)).toEqual(['root', 'a'])
-      expect(graph?.edges).toContainEqual({
-        from: 'a',
-        to: 'a',
-        kind: 'blockedBy',
-      })
+      expect(graph?.edges).toContainEqual({ from: 'a', to: 'a' })
     })
   })
 
@@ -379,8 +287,9 @@ describe('blockers in the Graph’s rows', () => {
     }
 
     // A graph of `size` tasks: blocking links going one way through them,
-    // so many shared blockers, related links between any two, and with
-    // `cycles`, that many blocking links going back
+    // so many shared blockers, related links between any two, which the
+    // Graph doesn't read, and with `cycles`, that many blocking links going
+    // back
     function randomGraph(seed: number, size: number, cycles: number) {
       const random = randomFrom(seed)
       const ids = Array.from(
@@ -419,7 +328,7 @@ describe('blockers in the Graph’s rows', () => {
                   content: {
                     ...task.content,
                     status: 'cancelled' as const,
-                    related: [...task.content.related, 'gone'],
+                    blockedBy: [...task.content.blockedBy, 'gone'],
                   },
                 }
               : task,
@@ -447,16 +356,12 @@ describe('blockers in the Graph’s rows', () => {
               content: {
                 ...task.content,
                 blockedBy: left(task.content.blockedBy),
-                related: left(task.content.related),
               },
             },
           ])
         ),
       }
     }
-
-    const blocking = (edges: readonly GraphEdge[]) =>
-      edges.filter((edge) => edge.kind === 'blockedBy')
 
     // `seeds` and every task reached from them along `next`
     function reachedFrom(
@@ -474,14 +379,12 @@ describe('blockers in the Graph’s rows', () => {
       return reached
     }
     const blockersOf = (seeds: string[], edges: readonly GraphEdge[]) =>
-      reachedFrom(seeds, blocking(edges), ({ from, to }) => [from, to])
-    const blockedByAny = (seeds: string[], edges: readonly GraphEdge[]) =>
-      reachedFrom(seeds, blocking(edges), ({ from, to }) => [to, from])
+      reachedFrom(seeds, edges, ({ from, to }) => [from, to])
 
     function expectRows(
       lookup: GraphLookup,
       root: string,
-      choice: GraphLinkSettings
+      choice: BlockerDepths
     ) {
       const rules = graphRules(choice)
       const message = `${root} ${JSON.stringify(choice)}`
@@ -494,7 +397,7 @@ describe('blockers in the Graph’s rows', () => {
       const row = (id: string) => rows.get(id) ?? NaN
       const wrongLinks = (nodes: TaskGraph['nodes']) => {
         const layers = new Map(nodes.map((node) => [node.id, node.layer]))
-        return blocking(graph.edges).filter(
+        return graph.edges.filter(
           ({ from, to }) =>
             from !== to &&
             !blockersOf([to], graph.edges).has(from) &&
@@ -515,44 +418,28 @@ describe('blockers in the Graph’s rows', () => {
 
       // Rows that keep the rule stay
       const reachedRows = wrongLinks(reached.nodes)
-      const cycles = blocking(graph.edges).some(
+      const cycles = graph.edges.some(
         ({ from, to }) => from !== to && blockersOf([to], graph.edges).has(from)
       )
       if (reachedRows.length === 0 && !cycles) {
         expect(graph.nodes, message).toEqual(reached.nodes)
       }
 
-      if (!rules.keepDirection) return
       // Nothing but the root in its row
       expect(
         graph.nodes.filter(({ id, layer }) => layer === 0 && id !== root),
         message
       ).toEqual([])
       if (cycles) return
-      // The sides don't mix: a task reached only one way is on that side,
-      // unless the blocking links drawn put it on the other
-      const down = reachGraph(root, lookup, { ...rules, direction: 'listed' })
-      const up = reachGraph(root, lookup, { ...rules, direction: 'listing' })
-      const downIds = new Set(down?.nodes.map(({ id }) => id))
-      const upIds = new Set(up?.nodes.map(({ id }) => id))
-      const shown = graph.nodes.map(({ id }) => id).filter((id) => id !== root)
-      const onlyDown = shown.filter((id) => downIds.has(id) && !upIds.has(id))
-      const onlyUp = shown.filter((id) => upIds.has(id) && !downIds.has(id))
-      const belowRoot = blockersOf([root], graph.edges)
-      const aboveAnyway = blockedByAny(
-        [root, ...onlyUp.filter((id) => !belowRoot.has(id))],
-        graph.edges
-      )
-      for (const id of onlyUp) {
-        if (!belowRoot.has(id)) expect(row(id), message).toBeLessThan(0)
+      // The sides don't mix: what the root waits for is below it, what
+      // waits for it above it
+      const down = reachGraph(root, lookup, { ...rules, up: 0 })
+      const up = reachGraph(root, lookup, { ...rules, down: 0 })
+      for (const { id } of down?.nodes ?? []) {
+        if (id !== root) expect(row(id), message).toBeGreaterThan(0)
       }
-      for (const id of onlyDown) {
-        if (!aboveAnyway.has(id)) expect(row(id), message).toBeGreaterThan(0)
-      }
-      // With paths of one kind only `related` links can't bend a side
-      if (rules.consecutive) {
-        for (const id of onlyUp) expect(row(id), message).toBeLessThan(0)
-        for (const id of onlyDown) expect(row(id), message).toBeGreaterThan(0)
+      for (const { id } of up?.nodes ?? []) {
+        if (id !== root) expect(row(id), message).toBeLessThan(0)
       }
     }
 
@@ -619,12 +506,9 @@ describe('blockers in the Graph’s rows', () => {
     it('lays every blocked task out above its blockers', () => {
       for (let seed = 1; seed <= 10; seed++) {
         const lookup = randomGraph(seed, 9, 0)
-        for (const direction of ['listed', 'listing', 'both'] as const) {
+        for (const rules of [DOWN, UP, BOTH_WAYS]) {
           for (const root of lookup.tasks.keys()) {
-            const graph = traverseGraph(root, lookup, {
-              ...EVERY_LINK,
-              direction,
-            })
+            const graph = traverseGraph(root, lookup, rules)
             if (graph === undefined) throw new Error(`No graph for ${root}`)
             const layout = layoutGraph(
               graph.nodes.map(({ id, layer }) => ({
@@ -635,7 +519,7 @@ describe('blockers in the Graph’s rows', () => {
               })),
               graph.edges
             )
-            for (const { from, to } of blocking(graph.edges)) {
+            for (const { from, to } of graph.edges) {
               const blocked = layout.nodes.get(from)
               const blocker = layout.nodes.get(to)
               if (blocked === undefined || blocker === undefined) {

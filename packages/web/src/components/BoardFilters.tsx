@@ -308,7 +308,7 @@ function FilterOverview<Id extends string>({
 }
 
 // Removes every filter. Also offered by the board when no task matches,
-// and by the Graph's Links panel (back to the start settings; `disabled`
+// and by the Graph's Blockers panel (back to the start depths; `disabled`
 // while they're the start)
 export function ResetButton({
   onReset,

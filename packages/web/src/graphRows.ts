@@ -8,11 +8,10 @@ import type { GraphEdge } from '@monorepo/web/src/taskGraph'
 // reached by a longer one. This moves such tasks and nothing else: rows
 // that already keep the rule stay as they are. Pure.
 //
-// Only `blockedBy` edges count: `related` links have no direction, so they
-// never force a row, and where they disagree `blockedBy` wins. Tasks that
-// block each other in a cycle can't all keep the rule: only as many of
-// their links as the cycle needs are left out of it (`acyclicBlockers`),
-// and every other link keeps it. A task listing itself is left as it is.
+// Tasks that block each other in a cycle can't all keep the rule: only as
+// many of their links as the cycle needs are left out of it
+// (`acyclicBlockers`), and every other link keeps it. A task listing itself
+// is left as it is.
 
 // Which rows the tasks go in, from `rows`, each task's row by its shortest
 // path (`GraphNode.layer`), for the edges drawn. The root stays in row 0.
@@ -20,15 +19,14 @@ import type { GraphEdge } from '@monorepo/web/src/taskGraph'
 // as the rule needs: below the root further down, above it further up, so
 // no task moves into the root's row. The sides:
 // - Above: every task blocked, directly or not, by the root, and every
-//   task in `onlyAbove` (reached only by paths going up, with Keep each
-//   path's direction) unless the root is blocked by it, directly or not;
-//   then every task those block, as a blocked task must be above them.
+//   task in `onlyAbove` (reached only by paths going up) unless the root
+//   is blocked by it, directly or not; then every task those block, as a
+//   blocked task must be above them.
 // - Below: the root's blockers, every other task in the root's row or
 //   under it, and all their blockers, which may bring a task from above
 //   the root below it.
 // - Above again: the rest, the tasks above the root that nothing moved.
-// Only `related` links can take a task off the side its paths reached it
-// on, so blocking links never mix the two sides.
+// So blocking links never mix the two sides.
 export function settleRows(
   rootId: string,
   rows: ReadonlyMap<string, number>,
@@ -91,8 +89,8 @@ function closure(seeds: Iterable<string>, links: Links): Set<string> {
   return reached
 }
 
-// The `blockedBy` edges as links both ways, leaving out each one that
-// would close a cycle, so every link on no cycle is there. Links already
+// The edges as links both ways, leaving out each one that would close a
+// cycle, so every link on no cycle is there. Links already
 // going down come first, so the ones left out are those going the wrong
 // way, and a cycle stays in the rows it has.
 function acyclicBlockers(
@@ -106,9 +104,7 @@ function acyclicBlockers(
   }
   const goesDown = ({ from, to }: GraphEdge) =>
     (rows.get(to) ?? 0) > (rows.get(from) ?? 0)
-  const blocking = edges.filter(
-    (edge) => edge.kind === 'blockedBy' && edge.from !== edge.to
-  )
+  const blocking = edges.filter((edge) => edge.from !== edge.to)
   for (const { from, to } of [
     ...blocking.filter(goesDown),
     ...blocking.filter((edge) => !goesDown(edge)),
