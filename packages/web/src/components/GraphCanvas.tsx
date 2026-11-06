@@ -38,10 +38,7 @@ import type {
   GraphNode,
   TaskGraph,
 } from '@monorepo/web/src/taskGraph'
-import {
-  cardBorderWidth,
-  graphCardMark,
-} from '@monorepo/web/src/unblockedTasks'
+import { cardGlow, graphCardMark } from '@monorepo/web/src/unblockedTasks'
 
 // A task node's width: a board column's (16rem), so a node is a board card
 // as the narrowest column draws it
@@ -132,6 +129,7 @@ export function GraphCanvas({
     }
     return layoutGraph(nodes, graph.edges)
   }, [graph, sizes])
+  const glow = cardGlow(zoom)
   const rootId = graph.nodes[0]?.id
   const rowsAbove = graph.nodes.some((node) => node.layer < 0)
   const viewSize = useViewSize(scroller)
@@ -207,14 +205,15 @@ export function GraphCanvas({
         >
           {/* Laid out at 100%, scaled to the zoom from its top left
               corner: nodes, edges and spacing together, the text drawn
-              sharp at the new size */}
+              sharp at the new size. Isolated, so the cards' glows stay
+              above the pane's background at 100% too, with no transform */}
           <div
             style={{
               width,
               height,
               transform: zoom === 1 ? undefined : `scale(${String(zoom)})`,
             }}
-            className="absolute top-0 left-0 origin-top-left"
+            className="absolute top-0 left-0 isolate origin-top-left"
           >
             {layout !== undefined && (
               <Edges
@@ -235,7 +234,8 @@ export function GraphCanvas({
               aria-label="Tasks in the graph"
               style={
                 {
-                  '--card-border': `${String(cardBorderWidth(zoom))}px`,
+                  '--card-glow-blur': `${String(glow.blur)}px`,
+                  '--card-glow-spread': `${String(glow.spread)}px`,
                 } as CSSProperties
               }
               className={`[&>li]:cursor-default ${DIM_NODES}`}

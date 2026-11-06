@@ -788,10 +788,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   click handling stay untouched), and cards are dimmed by setting
   `data-dimmed` on the list's items, both by the items' order (the
   nodes' order, like their measuring), styled by the list's classes.
-  **Unblocked tasks** (task PK60JGuYFi1TvovgozhHV, the user's words: "I do
-  want the cards that are unblocked to be highlighted with a border in
-  prominent color (white/black)" and "this is supposed to feel like a
-  tech tree in a game, that you unblock as you progress"): the border is
+  **Unblocked tasks** (task PK60JGuYFi1TvovgozhHV, the user's words: "this
+  is supposed to feel like a tech tree in a game, that you unblock as you
+  progress"; a border at first, then, in task QbokAPJ4k5B4t60IEs2tZ,
+  "change borders for shadows"): the blue glow is
   a tech tree node's "available to unlock" state, showing what to do next
   and what can be done in parallel. A task is unblocked when its status
   is `backlog` or `to_do` and every task in its `blockedBy` is `finished`
@@ -806,20 +806,26 @@ filesystem ──▶ server ──(websocket)──▶ web
   nor what a pane draws can change it. Only the Graph passes a `mark` to
   `TaskCard` (`graphCardMark`, tested): the board's cards don't change,
   and placeholders are never marked. Locked cards aren't dimmed or
-  restyled. The border is an inset `box-shadow` in the `label` colour (black in light,
-  white in dark), so it takes no room: a card keeps its size and place,
-  the layout and pan don't change, and no arrowhead is covered. The focus
-  ring is drawn over it. It's 2px at 100% and scales with the card, but
-  never gets thinner than 2 screen pixels (`cardBorderWidth`, set by
-  the canvas as `--card-border`), so it reads across a whole graph
-  at low zoom. Screen readers get "(unblocked)" in the card's name.
+  restyled. The glow is a `box-shadow` in `system-blue` outside the card,
+  so it takes no room: a card keeps its size and place, and the layout
+  and pan don't change. It's on the card's own `after:` layer with a
+  negative `z-index`, under the lines and under every card, since a shadow
+  on the card itself would be drawn over the arrowheads on its edge. The
+  drawing's `isolate` keeps that layer above the pane's background, and a
+  dimmed card's opacity takes its glow with it. Its size is `CARD_GLOW`,
+  blur 14px and spread 2px at 100%, scaling with the card down to
+  `CARD_GLOW_MIN`, blur 2 and spread 1 on screen (`cardGlow`, tested; set
+  by the canvas as `--card-glow-blur` and `--card-glow-spread`), so it
+  reads across a whole graph at low zoom, always short of the next card.
+  The focus ring, a sharp line, stands out inside the soft glow. Screen
+  readers get "(unblocked)" in the card's name.
   **Finished tasks** (task QbokAPJ4k5B4t60IEs2tZ, the user's words: "the
   finished tasks get green border, but stay in their original color",
-  reversing "finished tasks are displayed just as all the others"): a
-  finished task's card has the same border as an unblocked one, in
-  `system-green`, in both themes, its background unchanged. It's the
-  same `mark` on `TaskCard`, so the same width and zoom rule, the same
-  inset shadow and the same rules for the board and placeholders. A
+  then "change borders for shadows", reversing "finished tasks are
+  displayed just as all the others"): a finished task's card has the same
+  glow as an unblocked one, in `system-green`, in both themes, its
+  background unchanged. It's the same `mark` on `TaskCard`, so the same
+  size and zoom rule and the same rules for the board and placeholders. A
   finished task is never unblocked, so a card has at most one of the two.
   Screen readers get "(finished)" in the card's name. It's live, and a
   status change moves no card: it changes `updatedAt`, and with it the

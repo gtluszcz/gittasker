@@ -43,13 +43,13 @@ export function findUnblockedTasks(
   )
 }
 
-// The border a task's card has in the Graph, if any: `unblocked`, it can be
-// started now, or `finished`, it's done (the user's words: "the finished
-// tasks get green border, but stay in their original color")
+// The glow a task's card has in the Graph, if any: `unblocked`, it can be
+// started now, or `finished`, it's done (the user's words: "change borders
+// for shadows")
 export type CardMark = 'unblocked' | 'finished'
 
 // A card's mark, from `unblocked`, the ids of the unblocked tasks. A finished
-// task is never unblocked, so a card has at most one border. Placeholders
+// task is never unblocked, so a card has at most one glow. Placeholders
 // aren't tasks, so they never have one.
 export function graphCardMark(
   task: ParsedProjectTask,
@@ -59,13 +59,20 @@ export function graphCardMark(
   return unblocked.has(task.task.id) ? 'unblocked' : undefined
 }
 
-// How thick a marked card's border is at 100%, in pixels
-export const CARD_BORDER = 2
+// A marked card's glow, as a shadow's `blur` and `spread`, at 100%, in pixels
+export const CARD_GLOW = { blur: 14, spread: 2 }
 
-// The border's width in the graph's units (the drawing is laid out at 100%
-// and scaled by `zoom`): it scales with the card, but it's never thinner
-// than `CARD_BORDER` on screen, so the marked cards still stand out
-// when zoomed far out to see the whole graph
-export function cardBorderWidth(zoom: number): number {
-  return Math.max(CARD_BORDER, CARD_BORDER / zoom)
+// The same, on screen, at least. Small, as cards are close together when
+// zoomed far out.
+export const CARD_GLOW_MIN = { blur: 2, spread: 1 }
+
+// The glow in the graph's units (the drawing is laid out at 100% and scaled
+// by `zoom`): it scales with the card, until it reaches `CARD_GLOW_MIN` on
+// screen, so the marked cards still stand out when zoomed far out to see the
+// whole graph
+export function cardGlow(zoom: number): typeof CARD_GLOW {
+  return {
+    blur: Math.max(CARD_GLOW.blur, CARD_GLOW_MIN.blur / zoom),
+    spread: Math.max(CARD_GLOW.spread, CARD_GLOW_MIN.spread / zoom),
+  }
 }
