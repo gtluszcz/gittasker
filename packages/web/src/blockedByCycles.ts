@@ -1,4 +1,5 @@
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
+import { isInGraph } from '@monorepo/web/src/taskGraph'
 import type { TaskGraph } from '@monorepo/web/src/taskGraph'
 
 // `blockedBy` cycles: tasks that block each other, directly or through
@@ -84,14 +85,15 @@ function loopsOf(links: ReadonlyMap<string, readonly string[]>): string[][] {
 // the links a Graph shows, so its Links settings can't hide one. `tasks`
 // are the tasks whose files can be read, so an id with no task, or whose
 // file can't be read, is never in a cycle: its links aren't known. A
-// cancelled task doesn't count, so a loop through one isn't a cycle. A
-// cycle whose tasks are all finished is left out, since nothing is stuck
-// on it any more; one with any open task stays, finished tasks included.
-// The cycles, and the tasks in each, are in the order of `tasks`.
+// cancelled task doesn't count, by the Graph's own rule (`isInGraph`), so a
+// loop through one isn't a cycle. A cycle whose tasks are all finished is
+// left out, since nothing is stuck on it any more; one with any open task
+// stays, finished tasks included. The cycles, and the tasks in each, are in
+// the order of `tasks`.
 export function findBlockedByCycles(
   tasks: readonly ParsedProjectTask[]
 ): BlockedByCycle[] {
-  const counted = tasks.filter((task) => task.content.status !== 'cancelled')
+  const counted = tasks.filter(isInGraph)
   const ids = new Set(counted.map((task) => task.task.id))
   const links = new Map(
     counted.map((task) => [

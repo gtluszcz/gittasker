@@ -2,8 +2,8 @@
 title: Warn about blockedBy cycles in the Graph
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-06T10:08:29.330Z
+status: in_progress
+updatedAt: 2026-11-06T10:10:00.791Z
 createdAt: 2026-11-06T09:45:10.025Z
 summary: >-
   A Graph pane shows a red band above the canvas when a task on its graph is

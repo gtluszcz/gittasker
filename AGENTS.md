@@ -449,7 +449,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   pattern on a `Popover`: a text box with a magnifying glass listing the
   tasks whose title contains the typed text, ignoring case, in the
   board's order, each with a check on the current root, its type icon,
-  title, status dot and short id; broken files aren't listed; typing
+  title, status dot and short id; broken files and cancelled tasks
+  aren't listed; typing
   makes the first match active, Down and Up open the list and move
   through it (wrapping), Enter picks, Escape closes the list or, closed,
   clears the box, Tab or a press outside closes it; the focus stays in
@@ -510,7 +511,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   choices into the traversal's `GraphRules`.
   **Empty by default:** "No task picked" until a root is picked; a root
   that's gone or unreadable shows an empty pane saying so (its id is
-  kept, so it comes back with its file). **Cycle warning** (task
+  kept, so it comes back with its file), and a cancelled root another
+  one, "The task was cancelled" (`noGraphReason`; below, Cancelled
+  tasks). **Cycle warning** (task
   MmOobcojLFgdm86ZJwGwv, the user's request: "the graph view should warn
   about cycles in blockedBy"; `web/src/components/CycleWarning.tsx`,
   the logic in `web/src/blockedByCycles.ts`, pure and tested): a
@@ -525,13 +528,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   runs on a render or hover. A task listing itself is a cycle of one;
   tasks that can all reach each other are one cycle, however many loops
   tangle them, and separate cycles are listed apart ("Cycle 1", "Cycle
-  2"). A cancelled task doesn't count, so a loop through one isn't a
-  cycle. A cycle whose tasks are all finished gets no warning; one with
+  2"). A cancelled task doesn't count (`isInGraph`, the Graph's own
+  rule), so a loop through one isn't a cycle. A cycle whose tasks are all finished gets no warning; one with
   any open task does, its finished tasks listed too. An id with no task,
   or whose file can't be read, is never in a cycle. **Which cycles a
   pane warns about is one function, `cyclesToWarnAbout`** (the likeliest
   default to change): today those sharing a task with the graph, so none
-  with no root, or a root that's gone or unreadable; the band is drawn
+  with no root, or a root that's gone, unreadable or cancelled; the band is drawn
   whatever the pane shows, so changing that function is enough. The band
   takes its room from the canvas, never covering it: at most 3/5 of the
   pane's content and 12rem, the tasks scrolling inside that, so a pane
@@ -608,7 +611,24 @@ filesystem ──▶ server ──(websocket)──▶ web
   are two edges of the graph, but drawn as one line (below, Two-way
   related links). An id with no task, or whose file can't be
   read, is a small dashed placeholder node saying so (with the id), not
-  followed, once per id. The rules are a parameter, `GraphRules`
+  followed, once per id. **Cancelled tasks** (task
+  WpBQQdxSvl0W73sGjypOG, the user's words: "Cancelled tasks should not
+  be displayed in the graph at all"; `isInGraph` in
+  `web/src/taskGraph.ts`): links are read as if a cancelled task weren't
+  there, in every direction and every Links setting: no card, no line
+  to or from it, no placeholder, and nothing followed through it, so a
+  task reached only through one isn't shown (nor does a cycle through
+  one count). `GraphLookup.tasks` still holds cancelled tasks, or an id
+  listing one would look like an id with no task; the traversal's one
+  place that follows a link leaves them out. The Graph's task dialog
+  isn't changed: it still lists a cancelled blocker or related task. A
+  cancelled root has no graph and shows its empty state, its id kept,
+  so it comes back when the task is reopened; the combobox doesn't list
+  it (`matchTasks`), but while it's the root the box shows its title,
+  so it can be cleared, and Back and Forward name it by its title. A
+  check that a graph with cancelled tasks equals the same graph with
+  them removed covers every Links setting and root
+  (`graphRows.vi.test.ts`). The rules are a parameter, `GraphRules`
   (`direction`: `listed`, `listing` or `both`; `depth` per link kind,
   `Infinity` all the way, 0 off; a link is followed from tasks fewer
   steps from the root than its depth, so depth counts steps from the
@@ -801,7 +821,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   the controls row (icon-only `Chevron`s with the zoom buttons' look),
   go one entry that way without adding one. The view comes back where
   it was when that root was left. The zoom and Links settings stay.
-  A gone or unreadable root shows the usual empty state. Each button is
+  A gone, unreadable or cancelled root shows the usual empty state.
+  Each button is
   named after where it goes ("Back to <title>", "Back to no root", the
   id for a task that's gone), and is disabled with nothing that way. A
   button disabled by its own click hands the focus to the other one, or

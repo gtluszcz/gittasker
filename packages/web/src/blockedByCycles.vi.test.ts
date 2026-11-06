@@ -244,6 +244,16 @@ describe('cyclesToWarnAbout', () => {
     expect(ids(cyclesToWarnAbout(cycles, narrow))).toEqual([['a', 'b', 'c']])
   })
 
+  it('warns about nothing with a cancelled root, which has no graph', () => {
+    const cancelled = task('cancelled', ['a'], 'cancelled')
+    const root = traverseGraph('cancelled', {
+      ...lookup,
+      tasks: new Map([...lookup.tasks, ['cancelled', cancelled]]),
+    })
+    expect(root).toBeUndefined()
+    expect(cyclesToWarnAbout(cycles, root)).toEqual([])
+  })
+
   it('doesn’t count a placeholder as shown', () => {
     expect(
       cyclesToWarnAbout(cycles, {
