@@ -29,13 +29,23 @@ import type { GestureKeys } from '@monorepo/web/src/rootGesture'
 // card, its buttons included (caught before them, so the id isn't copied
 // and the dialog doesn't open), or Shift + Enter on the title button. The
 // browser does nothing else with it: no text selected, no focus moved.
+//
+// `unblocked` (the Graph's nodes only; the board passes none) is the mark of
+// a task that can be started now (`findUnblockedTasks`): a border in the
+// label colour, black or white with the theme. It's an inset shadow, so it
+// takes no room (the card keeps its size, so the Graph's layout doesn't
+// change) and covers no arrowhead on the card's edge; the focus ring is
+// drawn over it. Its width comes from `--unblocked-border`, set by the canvas
+// for the zoom. Screen readers get it as part of the title button's name.
 export function TaskCard({
   task,
+  unblocked = false,
   onOpen,
   onMakeRoot,
   style,
 }: {
   task: ParsedProjectTask
+  unblocked?: boolean | undefined
   onOpen: (taskId: string) => void
   onMakeRoot?: ((taskId: string) => void) | undefined
   style?: CSSProperties | undefined
@@ -64,7 +74,7 @@ export function TaskCard({
         open()
       }}
       style={style}
-      className="relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill"
+      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${unblocked ? UNBLOCKED_MARK : ''}`}
     >
       <button
         type="button"
@@ -79,11 +89,15 @@ export function TaskCard({
         className="block w-full text-left text-[15px] leading-snug text-label outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-system-blue"
       >
         {task.content.title}
+        {unblocked && <span className="sr-only"> (unblocked)</span>}
       </button>
       <TaskSubtitle task={task} />
     </li>
   )
 }
+
+const UNBLOCKED_MARK =
+  '[box-shadow:inset_0_0_0_var(--unblocked-border)_var(--color-label)]'
 
 // The card of a task in a pane (on its board, or in its graph), if it's
 // there

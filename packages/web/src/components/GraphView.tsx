@@ -18,7 +18,10 @@ import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
 import { clampZoom, zoomStep } from '@monorepo/web/src/graphZoom'
 import { useBeforeSave } from '@monorepo/web/src/paneScreen'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
-import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
+import {
+  selectBoardTasks,
+  selectUnblockedTasks,
+} from '@monorepo/web/src/projectSelectors'
 import { gestureRoot } from '@monorepo/web/src/rootGesture'
 import { noGraphReason, traverseGraph } from '@monorepo/web/src/taskGraph'
 import type { NoGraphReason } from '@monorepo/web/src/taskGraph'
@@ -40,13 +43,15 @@ const ZOOM_SAVE_DELAY = 200
 // roots, like a browser's (`graphHistory.ts`). The canvas zooms (`graphZoom.ts`), from a pinch,
 // Ctrl/Cmd + wheel or the controls row's zoom controls. Live: the graph
 // follows edits to the task files. A task of a `blockedBy` cycle on the
-// graph brings a warning above the canvas (`CycleWarning`). Every setting
-// is the pane's own (`GraphPaneState`); the board's filters don't apply
-// here, and cancelled tasks aren't shown (`isInGraph`), though the task
-// dialog still lists them.
+// graph brings a warning above the canvas (`CycleWarning`), and the cards
+// of tasks that can be started now have a border (`findUnblockedTasks`), so
+// the graph shows what to do next. Every setting is the pane's own
+// (`GraphPaneState`); the board's filters don't apply here, and cancelled
+// tasks aren't shown (`isInGraph`), though the task dialog still lists them.
 export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const { project } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
+  const unblocked = useProjectSelector(selectUnblockedTasks)
   const { root, subtitle, links } = state
   const tasksById = useMemo(
     () => new Map(tasks.map((task) => [task.task.id, task] as const)),
@@ -263,6 +268,7 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
               ref={canvas}
               controls={canvasControls}
               graph={graph}
+              unblocked={unblocked}
               pan={state.pan}
               onPanChange={setPan}
               zoom={zoom}

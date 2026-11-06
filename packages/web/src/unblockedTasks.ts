@@ -1,0 +1,55 @@
+import type { TaskStatusDto } from '@monorepo/server/src/messages'
+import type { BlockedByCycle } from '@monorepo/web/src/blockedByCycles'
+import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
+
+// Which tasks can be started now, the ones the Graph view marks, so its
+// cards show what to do next and what can be done in parallel: the
+// "available to unlock" nodes of a tech tree. Pure.
+
+// The statuses of a task that's waiting to be picked up: one in progress
+// has been, and a finished or cancelled one never will be
+const WAITING: ReadonlySet<TaskStatusDto> = new Set(['backlog', 'to_do'])
+
+// The ids of the unblocked tasks: those waiting to be picked up with
+// nothing holding them back. `tasks` are all the project's tasks whose
+// files can be read, whatever a graph shows, so a blocker a pane doesn't
+// draw still counts, and an id that isn't among them (no such task, or a
+// file that can't be read) holds its task back, since it can't be seen to
+// be finished. A cancelled blocker holds nothing back, as the Graph reads
+// links as if a cancelled task weren't there (`isInGraph`). `cycles` are the
+// project's `blockedBy` cycles (`findBlockedByCycles`): their tasks are
+// never unblocked, not even one whose blockers all happen to be finished.
+export function findUnblockedTasks(
+  tasks: readonly ParsedProjectTask[],
+  cycles: readonly BlockedByCycle[]
+): ReadonlySet<string> {
+  const statuses = new Map(
+    tasks.map((task) => [task.task.id, task.content.status] as const)
+  )
+  const inCycle = new Set(cycles.flat().map((task) => task.task.id))
+  const holdsBack = (id: string) => {
+    const status = statuses.get(id)
+    return status !== 'finished' && status !== 'cancelled'
+  }
+  return new Set(
+    tasks
+      .filter(
+        (task) =>
+          WAITING.has(task.content.status) &&
+          !inCycle.has(task.task.id) &&
+          !task.content.blockedBy.some(holdsBack)
+      )
+      .map((task) => task.task.id)
+  )
+}
+
+// How thick an unblocked card's border is at 100%, in pixels
+export const UNBLOCKED_BORDER = 2
+
+// The border's width in the graph's units (the drawing is laid out at 100%
+// and scaled by `zoom`): it scales with the card, but it's never thinner
+// than `UNBLOCKED_BORDER` on screen, so the marked cards still stand out
+// when zoomed far out to see the whole graph
+export function unblockedBorderWidth(zoom: number): number {
+  return Math.max(UNBLOCKED_BORDER, UNBLOCKED_BORDER / zoom)
+}
