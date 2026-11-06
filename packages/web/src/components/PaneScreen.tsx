@@ -241,11 +241,13 @@ function Pane({
   const setState = useCallback(
     (change: (state: unknown) => unknown) => {
       setScreen((screen) =>
-        updatePane(screen, paneId, (pane) =>
-          showsView(pane, viewId)
-            ? ({ ...pane, state: change(pane.state) } as PaneContent)
-            : pane
-        )
+        updatePane(screen, paneId, (pane) => {
+          if (!showsView(pane, viewId)) return pane
+          const state = change(pane.state)
+          return state === pane.state
+            ? pane
+            : ({ ...pane, state } as PaneContent)
+        })
       )
     },
     [setScreen, paneId, viewId]

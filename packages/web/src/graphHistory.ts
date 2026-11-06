@@ -2,8 +2,9 @@ import type { GraphPan } from '@monorepo/web/src/graphPane'
 
 // A Graph pane's history of roots, like a browser tab's history of pages:
 // the roots it showed before the current one, to go back to, and, after
-// going back, the ones it came back from, to go forward to again. In
-// memory only (`GraphPaneState`): never stored, copied by a split. Pure.
+// going back, the ones it came back from, to go forward to again. Part of
+// the pane's state (`GraphPaneState`), so a split copies it and it's saved
+// with the rest of the setup. Pure.
 
 // A root the pane showed, and where its view was when it was left (the
 // pan, relative to the root's card), so going back to it shows it as it

@@ -21,8 +21,8 @@ export type GraphPan = { x: number; y: number }
 export const GRAPH_MARGIN = 24
 
 // Everything a Graph pane sets: the Graph view's state in the pane screen
-// (`paneViews.ts`). Each pane has its own; a split copies it. Never stored,
-// like the whole screen (`Root`).
+// (`paneViews.ts`). Each pane has its own; a split copies it. Saved with
+// the project's dashboard setup (`dashboardSetup/`), like the whole screen.
 export type GraphPaneState = {
   // The id of the task the graph starts from, picked in the combobox;
   // `undefined`: none, the graph is empty. Kept while the task is gone or

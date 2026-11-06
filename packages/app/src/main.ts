@@ -10,6 +10,7 @@ import {
 } from 'electron'
 import type { OpenDialogOptions } from 'electron'
 import type { ServerOptions } from '@monorepo/server/src/server'
+import { createDashboardStore } from '@monorepo/app/src/dashboardStore'
 import { IpcChannel } from '@monorepo/app/src/ipc'
 import { checkOpenPath } from '@monorepo/app/src/openPath'
 import type {
@@ -127,6 +128,34 @@ ipcMain.handle(IpcChannel.copyToClipboard, async (_event, text: unknown) => {
     throw new Error(`Not a text to copy: ${String(text)}`)
   }
   await clipboard.writeText(text)
+})
+
+// `window.native.readDashboard` and `writeDashboard`: the page's dashboard
+// setups, a file per project in the data folder. The store checks what the
+// page sends, and a file's path is built only from a checked project id.
+const dashboards = createDashboardStore(app.getPath('userData'))
+ipcMain.handle(IpcChannel.readDashboard, (_event, projectId: unknown) =>
+  dashboards.read(projectId)
+)
+ipcMain.handle(
+  IpcChannel.writeDashboard,
+  (_event, projectId: unknown, setup: unknown) =>
+    dashboards.write(projectId, setup)
+)
+
+// The window saves as it closes, so quitting waits for that write to finish
+let dashboardsSaved = false
+app.on('will-quit', (event) => {
+  if (dashboardsSaved) return
+  event.preventDefault()
+  void dashboards.settled().then(() => {
+    dashboardsSaved = true
+    // Not straight away: with nothing to wait for this runs while Electron
+    // is still calling off this quit, and it would ignore a new one
+    setImmediate(() => {
+      app.quit()
+    })
+  })
 })
 
 void app.whenReady().then(async () => {

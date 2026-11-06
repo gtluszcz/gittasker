@@ -5,6 +5,12 @@ import { basename, dirname } from 'node:path'
 import { githubUrl } from '@monorepo/server/src/githubUrl'
 import type { ProjectDto } from '@monorepo/server/src/messages'
 
+// Whether `value` has the form of a project's id (`describeProject`), which
+// is all a page can be trusted with where an id becomes a key
+export function isProjectId(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{12}$/.test(value)
+}
+
 // Identifies the repo at `projectPath` (any worktree or subfolder of it) by
 // its git common dir, which all of its worktrees share. The id is the start
 // of a hash of that dir's real path: URL-safe, and the same across restarts.

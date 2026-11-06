@@ -219,7 +219,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   server per data folder:** the queue covers one process, and there's no
   file locking, so two servers on one folder can overwrite each other. The
   defaults keep them apart (Electron: `userData`; standalone:
-  `~/.config/gittasker`).
+  `~/.config/gittasker`). The `dashboards` folder in Electron's `userData`
+  is the app's, not the server's (below, Dashboard setup).
 - **The server's host interface:** `ServerOptions` (`server/src/server.ts`)
   is everything a host provides: `port`, `webRoot` and `dataDir` (the folder for the server's own files, above). Each host has a
   thin entry file that builds the options, starts the server and reports on
@@ -267,8 +268,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   `POST`s the path, invalidates the list on success and shows the server's
   error under the list. Each row's "Remove" button (a sibling of the row's
   link, so it never opens the project) asks with `window.confirm`, then
-  `DELETE`s it (`removeProject`); that only changes the stored list,
-  nothing on disk. A stored project has no name, so the list shows the
+  `DELETE`s it (`removeProject`); that only changes the stored list and
+  removes the project's saved dashboard setup from this host (below,
+  Dashboard setup), nothing else on disk. A stored project has no name, so
+  the list shows the
   path's last segment (`projectName`). The websockets
   live outside React in `web/src/projectStore.ts`: one store per project id,
   each with its own socket to `/ws?project=<id>`, keeping a live copy of the
@@ -352,11 +355,89 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/GraphView.tsx`, below). A pane keeps its view's
   state in
   the tree; picking another view starts that view afresh. **The screen's
-  state** (arrangement, views, every pane's settings) is a `useState` in
-  `Root`, shared through `PaneScreenContext` (`usePaneScreen()`), never
-  stored, like the theme: navigating keeps it (to another project too), a
-  reload starts with one board pane. All panes read the same project
+  state** (arrangement, views, every pane's settings) is the project's
+  dashboard setup (below), one per project, shared through
+  `PaneScreenContext` (`usePaneScreen()`). All panes read the same project
   store, so splitting opens no connection. The theme picker stays global.
+  **Dashboard setup** (task AjszYbA6DjtCCb2sHlAi0, the user's words:
+  "After opening the project I want it to look, all the panes and filters
+  set, exactly the same as the last time I was using it"; it reversed
+  "never stored"): opening a project brings back its panes, split ratios,
+  views and every pane's settings, after navigating, a reload or a
+  restart. The theme stays unsaved, and so do an open task dialog and a
+  board's scroll position (the Graph's pan is pane state, so it's saved).
+  `web/src/dashboardSetup/`:
+  - **The flow:** the project route's loader, after the first snapshot,
+    reads the setup (`readSetup`: `window.native.readDashboard`, then
+    `loadSetup`, which never fails). `Dashboard` mounts
+    `PaneScreenProvider` keyed by project id, so another project starts
+    from its own setup and nothing carries over. It holds a `SetupStore`
+    (`setupStore.ts`, tested) in `PaneScreenContext`, outside React state
+    so a change is there at once, also for a save while the page goes.
+    `usePaneScreen()` reads it with `useSyncExternalStore`; every change
+    through its `setScreen` is a save 300ms after the last change
+    (`SAVE_DELAY_MS`), written only if the text differs. Opening writes
+    nothing. Leaving the project (the provider's layout effect's cleanup,
+    which runs before the views') and `pagehide` save at once
+    (`flush`). The store lives in the provider, not in a module, so a hot
+    reload needs nothing special.
+  - **Held-back changes:** the Graph's pan and zoom stay out of the screen
+    while they change, on purpose (200ms, above and below), so a pinch or
+    scroll renders and saves nothing. A view that holds a change back
+    registers `useBeforeSave(commit)`: `flush` runs it first, so a pan just
+    before closing isn't lost. Hover is the `Edges` component's own state,
+    and never reaches the store.
+  - **Stored format** (`versions.ts`, `migrations.ts`, `parseSetup.ts`;
+    not the task files' format, but the same rules): a project's setup is
+    a JSON document of its own, `{ "version": 1, "screen": <the pane
+    tree> }` (one version per document, the user's decision; nothing else
+    has a version), one zod schema per
+    version with `version` a literal, `VERSIONS`, `Content` (the latest)
+    and `LATEST_VERSION`. `parseSetup(text)` tries every schema from the
+    oldest (`parseVersioned`, which knows no format, so its tests run a
+    made-up chain of versions) and migrates to the latest
+    (`migrate`, pure; version 1 has nothing to migrate yet). A migrated
+    setup isn't written back: the next save writes the latest version.
+    **A schema checks the shape only.** Names that come and go are
+    plain strings there: board field ids and subtitle items are checked
+    afterwards by `restoreScreen` (`restoreScreen.ts`), which drops the
+    ones that are gone (a grouping field falls back to the start's, a
+    filter on a gone field or left with no group is dropped), so **adding
+    a board field or a subtitle item needs no new version**. Task ids and
+    open-ended groups are kept as they are: a gone root shows the usual
+    empty state, a filter or closed column for a group with no tasks does
+    nothing. **Adding a view needs a new version** (its state needs a
+    schema, or an older build can't read the setup); the round trip test
+    in `parseSetup.vi.test.ts` fails for a view with no schema. **Changing
+    a pane's state** that's stored: a new version, the same steps as a
+    task file's (its schema with the shared parts reused, `VERSIONS`,
+    `Content`, `LATEST_VERSION`, a `migrateVn` and a `case` in `migrate`,
+    tests), plus `restoreScreen`.
+  - **Unreadable data** (damaged, or a version from a newer build): the
+    project opens with one board pane, the problem goes to the console,
+    and what was stored stays as it is until something changes; then every
+    save keeps it, as text, under the setup's `unreadable` key (outside
+    every schema, so no version has to carry it, and both hosts stay plain
+    key-value stores, which a backup beside the data wouldn't: each host
+    would need a way to move it aside, and the page a way to ask). It
+    stays until the project is removed. Two windows on one project: the
+    last save wins; on different projects they write different files, so
+    they can't touch each other.
+  - **Where it's kept:** one document per project, through `window.native`
+    (below). The browser: localStorage, `gittasker_dashboard_<project id>`.
+    Desktop: `<userData>/dashboards/<project id>.json`, in
+    `app/src/dashboardStore.ts` (tested; the server's `data.json` isn't
+    touched). The main process knows nothing of a setup's form: it hands
+    back a file's text as it is and keeps JSON objects. It takes project
+    ids only (`isProjectId`: 12 hex characters, and a file's path is built
+    from nothing else), and a setup must be a JSON object under 1,000,000
+    characters. Atomic writes (temp file + rename, `writeJsonAtomically`,
+    shared with the data store), one at a time and in order, reads
+    included. Removing deletes that project's file only. Quitting waits
+    for writes in progress (`will-quit`);
+    the page saves on `pagehide`, as the window closes. Checked with
+    closing and quitting right after a change; a `window.close()` from
+    the page's own script loses that write, but nothing calls it.
   **Graph view** (task h4ByUELIYc0AyrpNtAy2g, the user's request: "all
   about relations between tasks"; `web/src/components/GraphView.tsx`):
   pick a root task, and the pane shows it on a canvas with the tasks it
@@ -645,11 +726,11 @@ filesystem ──▶ server ──(websocket)──▶ web
   `web/src/graphPane.ts`): the root, the eye's choice (start: the board's
   default), the link settings (`links`, start above), the pan, the
   zoom (`zoom`, start 1, i.e. 100%) and the history of roots (below),
-  copied by a split, never stored. **History** (task
+  copied by a split, saved with the setup. **History** (task
   6FtRjJ4PpIVDvt1n2VpP7, review round 1, the user's request: "undo and
   redo buttons like in a browser"; `web/src/graphHistory.ts`, pure and
-  tested): each pane keeps its earlier roots like a browser tab, in
-  memory, starting empty. Every root change adds an entry: a
+  tested): each pane keeps its earlier roots like a browser tab, saved
+  with the setup, starting empty. Every root change adds an entry: a
   combobox pick, a Shift+click / Shift+Enter, and clearing the root (an
   entry with no root, so Back brings it back). Picking the current
   root again adds nothing, a new root after going back drops the
@@ -707,9 +788,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   "automatic" state (removed by the same task). Which columns are closed
   is the board pane's (`closedColumns` in `BoardPaneState`,
   `web/src/closedColumns.ts`, tested): per field and group
-  (`columnKey`), for the project it was set on, like the filters, so a
-  column that goes and comes back, or a layout switch, keeps it; a split
-  copies it; never stored. Each column is
+  (`columnKey`), so a column that goes and comes back, or a layout
+  switch, keeps it; a split copies it, and it's saved with the setup. Each
+  column is
   optionally split into sections, wide rounded cards with the title and,
   below it, a subtitle of the items chosen with the toolbar's eye button
   (below, Card subtitle), and
@@ -990,9 +1071,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   filter excludes are hidden (they come back, open or closed as they
   were, when the filter goes). When no task matches, the
   board is hidden (kept mounted) behind "No tasks match the filters" and
-  a Reset. Filters are the board pane's, kept with the project they were
-  set on (another project, or a reload, starts with none), never stored
-  or put in the URL. **Two layouts:** horizontal (the default;
+  a Reset. Filters are the board pane's, saved with the setup, never put
+  in the URL. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
   pane scrolls down). In vertical, a closed column is one compact
@@ -1004,8 +1084,7 @@ filesystem ──▶ server ──(websocket)──▶ web
   columns, so it jumps without animating. The layout is the board
   pane's (start: `horizontal`, `INITIAL_BOARD_PANE`), passed down through
   `BoardLayoutContext` (`web/src/boardLayout.ts`, `useBoardLayout()`),
-  never stored, like the whole pane screen: navigating keeps it, a reload
-  starts horizontal. **Icons:** one
+  saved with the setup, like the whole pane screen. **Icons:** one
   component per icon in `web/src/components/icons/`, inline SVG in JSX
   (`currentColor`, `aria-hidden`, `className` passed through), named
   after the SF Symbol they resemble (`Chevron`,
@@ -1096,12 +1175,16 @@ filesystem ──▶ server ──(websocket)──▶ web
   sandboxed preload has no `clipboard`, and the handler rejects anything
   but a string), the browser with `navigator.clipboard.writeText`, which
   only exists in a secure context (HTTPS or `localhost`), so elsewhere it
-  rejects. To add a
+  rejects. And `readDashboard(projectId)` (the text stored for a project's
+  dashboard setup, or `null`) and `writeDashboard(projectId, setup)` (text;
+  `null` removes it): the web owns the text's form, each host only keeps
+  it, by project id (above, Dashboard setup). To add a
   function, add it to `Native` and implement it in
   both preloads. Electron-only work goes over IPC: name the channel in
   `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
   the preload and answer with `ipcMain.handle(channel, …)` in `main.ts`, as
-  `pickFolder`, `openExternal`, `openPath` and `copyToClipboard` do.
+  `pickFolder`, `openExternal`, `openPath`, `copyToClipboard`,
+  `readDashboard` and `writeDashboard` do.
 - **`app`**: Electron, a thin wrapper: it starts the server and opens
   windows. The main process forks the server as a **utility process**
   (`utilityProcess.fork` of `dist/server.cjs`, in both `dev` and `start`),
@@ -1189,9 +1272,10 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
   board toolbar's steps, the Graph's traversal, layout, two-way related
   links, edge paths,
-  edge hover, root search and zoom, repo links, the project
-  store with a fake socket and fake timers); the `Task` watcher and
-  `checkOpenPath` tests use real temporary folders. New logic comes with tests. The web's config
+  edge hover, root search and zoom, repo links, the dashboard setup's
+  format and saving, the project
+  store with a fake socket and fake timers); the `Task` watcher,
+  `checkOpenPath` and dashboard store tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
   local days give the same result on every machine.
 - **Running tests:** `yarn test` runs each package's `test` script

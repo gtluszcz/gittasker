@@ -15,6 +15,7 @@ import { graphRules } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
 import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
 import { clampZoom, zoomStep } from '@monorepo/web/src/graphZoom'
+import { useBeforeSave } from '@monorepo/web/src/paneScreen'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import { gestureRoot } from '@monorepo/web/src/rootGesture'
@@ -179,6 +180,14 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     },
     [setState]
   )
+  // The pan and zoom wait a moment before they reach the pane's state
+  // (above, and in the canvas), so while they change nothing else renders
+  // or saves. Leaving the page can't wait: they go in at once.
+  useBeforeSave(() => {
+    const pan = canvasControls.current?.pan() ?? state.pan
+    if (pan === state.pan && zoom === state.zoom) return
+    setState((current) => ({ ...current, pan, zoom }))
+  })
   // The task dialog's lookups: every task, since no filter applies here
   const blockerLookup = useMemo(
     (): BlockerLookup => ({

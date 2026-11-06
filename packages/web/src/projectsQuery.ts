@@ -49,10 +49,15 @@ export function folderName(path: string): string {
   return segments[segments.length - 1] ?? path
 }
 
-// `DELETE /api/projects/:id`: removes the project from the stored list
-// only; nothing on disk changes.
+// `DELETE /api/projects/:id`: removes the project from the stored list,
+// and its saved dashboard setup from this host. Nothing else on disk
+// changes. The project is gone either way, so a setup that can't be removed
+// is only logged.
 export async function removeProject(id: string): Promise<void> {
   await send(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  await window.native.writeDashboard(id, null).catch((error: unknown) => {
+    console.error('Couldn’t remove the dashboard setup:', error)
+  })
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {

@@ -1201,6 +1201,7 @@ __metadata:
     typescript: "npm:~5.9.3"
     vite: "npm:^7.2.4"
     vite-plugin-ejs: "npm:^1.8.0"
+    zod: "npm:^4.6.7"
   languageName: unknown
   linkType: soft
 

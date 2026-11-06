@@ -11,25 +11,17 @@ import type { ClosedColumns } from '@monorepo/web/src/closedColumns'
 // right, or stacked, top to bottom
 export type BoardLayout = 'horizontal' | 'vertical'
 
-// The filters a board pane has, for the project they were set on: another
-// project starts with none
-export type ProjectFilters = {
-  projectId: string
-  filters: readonly BoardFilter<BoardFieldId>[]
-}
-
 // Everything a board pane's toolbar sets: the board view's state in the
 // pane screen (`paneViews.ts`). Each pane has its own, so two boards can
-// show the same tasks differently; a split copies it. Never stored, like
-// the whole screen (`Root`): navigating keeps it, a reload starts at
-// `INITIAL_BOARD_PANE`.
+// show the same tasks differently; a split copies it. Saved with the
+// project's dashboard setup (`dashboardSetup/`), like the whole screen.
 export type BoardPaneState = {
   grouping: BoardGrouping<BoardFieldId>
   layout: BoardLayout
   subtitle: readonly SubtitleItemId[]
-  filters: ProjectFilters | undefined
+  filters: readonly BoardFilter<BoardFieldId>[]
   // The columns closed with their chevrons (`closedColumns.ts`)
-  closedColumns: ClosedColumns | undefined
+  closedColumns: ClosedColumns
 }
 
 // A new board: status columns with day sections, side by side, the
@@ -38,8 +30,8 @@ export const INITIAL_BOARD_PANE: BoardPaneState = {
   grouping: DEFAULT_GROUPING,
   layout: 'horizontal',
   subtitle: DEFAULT_SUBTITLE,
-  filters: undefined,
-  closedColumns: undefined,
+  filters: [],
+  closedColumns: [],
 }
 
 // The contexts below hand a board pane's settings to its toolbar and
