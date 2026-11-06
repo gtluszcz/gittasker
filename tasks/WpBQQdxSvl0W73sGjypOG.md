@@ -2,8 +2,8 @@
 title: Leave cancelled tasks out of the Graph
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-06T09:47:50.370Z
+status: in_progress
+updatedAt: 2026-11-06T09:52:52.041Z
 createdAt: 2026-11-06T09:47:50.370Z
 summary: >-
   The Graph shows cancelled tasks like any other, though they're no longer
