@@ -2,8 +2,8 @@
 title: Switch between dashboard profiles in a project
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-06T09:39:36.050Z
+status: in_progress
+updatedAt: 2026-11-06T09:41:48.029Z
 createdAt: 2026-11-06T09:39:09.201Z
 summary: >-
   A profile switcher next to the Auto / Light / Dark picker: each project has
