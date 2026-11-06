@@ -17,7 +17,9 @@ export const IpcChannel = {
   // `window.native.readDashboard(projectId)`: resolves with the stored
   // text or `null`, rejects for anything but a project id
   readDashboard: 'native:readDashboard',
-  // `window.native.writeDashboard(projectId, setup)`: resolves once it's
-  // stored, rejects for anything `dashboardStore.ts` won't store
+  // `window.native.writeDashboard(projectId, setup)`: resolves `null` once
+  // it's stored, or with why it wasn't (`dashboardStore.ts`). A value, not a
+  // rejection, because Electron wraps a rejection's message in its own text,
+  // and the reason is shown to the user; the preload turns it into one.
   writeDashboard: 'native:writeDashboard',
 } as const

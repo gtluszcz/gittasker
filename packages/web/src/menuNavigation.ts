@@ -9,6 +9,45 @@ export type MenuNavItem = {
   disabled: boolean
 }
 
+// A menu's entries as they're laid out: its `items`, each followed by its
+// own action if it has one, and the menu's `actions` below them. Every one
+// is a menu item, so these are what the keyboard moves through.
+export function menuNavItems(
+  items: readonly {
+    label: string
+    disabled?: boolean
+    action?: { label: string; disabled?: boolean } | undefined
+  }[],
+  actions: readonly { label: string; disabled?: boolean }[]
+): MenuNavItem[] {
+  const entry = ({
+    label,
+    disabled,
+  }: {
+    label: string
+    disabled?: boolean
+  }) => ({ label, disabled: disabled === true })
+  return [
+    ...items.flatMap((item) => [
+      entry(item),
+      ...(item.action === undefined ? [] : [entry(item.action)]),
+    ]),
+    ...actions.map(entry),
+  ]
+}
+
+// Where each of a menu's `items` is among its entries (`menuNavItems`)
+export function itemPositions(
+  items: readonly { label: string; action?: unknown }[]
+): number[] {
+  let next = 0
+  return items.map((item) => {
+    const position = next
+    next += item.action === undefined ? 1 : 2
+    return position
+  })
+}
+
 // The next item that isn't disabled after `from`, going `step` (down: 1,
 // up: -1), wrapping around the ends. `from` may be just outside the list
 // (-1 or `items.length`), so the first or the last item is next.

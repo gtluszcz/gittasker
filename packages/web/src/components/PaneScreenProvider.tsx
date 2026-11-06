@@ -1,8 +1,13 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { PaneScreen } from '@monorepo/web/src/components/PaneScreen'
 import { createSetupStore } from '@monorepo/web/src/dashboardSetup/setupStore'
 import type { LoadedSetup } from '@monorepo/web/src/dashboardSetup/setupStore'
-import { PaneScreenContext } from '@monorepo/web/src/paneScreen'
+import {
+  PaneScreenContext,
+  SetupStoreContext,
+  useSetupStore,
+} from '@monorepo/web/src/paneScreen'
 
 // Holds a project's dashboard setup for its page: every change made through
 // `usePaneScreen` saves it (`createSetupStore`), a moment later or, leaving
@@ -35,5 +40,19 @@ export function PaneScreenProvider({
       flush()
     }
   }, [store])
-  return <PaneScreenContext value={store}>{children}</PaneScreenContext>
+  return <SetupStoreContext value={store}>{children}</SetupStoreContext>
+}
+
+// The current profile's screen of panes. Another profile is a whole new
+// screen, unlike a split: keyed by its `ScreenStore`, so nothing of the
+// last one's panes survives (open menus, a task dialog, a view's own state
+// and timers), the same as opening the project.
+export function ProfilePaneScreen() {
+  const store = useSetupStore()
+  const screen = useSyncExternalStore(store.subscribe, store.getScreenStore)
+  return (
+    <PaneScreenContext key={screen.id} value={screen}>
+      <PaneScreen />
+    </PaneScreenContext>
+  )
 }

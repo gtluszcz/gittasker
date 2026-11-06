@@ -140,7 +140,11 @@ ipcMain.handle(IpcChannel.readDashboard, (_event, projectId: unknown) =>
 ipcMain.handle(
   IpcChannel.writeDashboard,
   (_event, projectId: unknown, setup: unknown) =>
-    dashboards.write(projectId, setup)
+    dashboards.write(projectId, setup).then(
+      () => null,
+      (error: unknown) =>
+        error instanceof Error ? error.message : String(error)
+    )
 )
 
 // The window saves as it closes, so quitting waits for that write to finish

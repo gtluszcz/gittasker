@@ -32,8 +32,11 @@ export type Native = {
   readDashboard: (projectId: string) => Promise<string | null>
   // Stores a project's dashboard setup in place of the one it has, or
   // removes it (`null`). Resolves once it's stored; a call made while the
-  // page is being left is still carried out. Electron's main process
-  // rejects anything but a JSON object of a sensible size
+  // page is being left is still carried out. Each host first checks what
+  // it would overwrite, in one step with the write (`storedProblem`): if
+  // that's damaged or from a newer version it rejects with the reason, for
+  // the user, leaving it as it is. Removing always removes. Electron's main
+  // process also rejects anything but a JSON object of a sensible size
   writeDashboard: (projectId: string, setup: string | null) => Promise<void>
 }
 

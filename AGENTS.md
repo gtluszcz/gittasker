@@ -355,8 +355,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/GraphView.tsx`, below). A pane keeps its view's
   state in
   the tree; picking another view starts that view afresh. **The screen's
-  state** (arrangement, views, every pane's settings) is the project's
-  dashboard setup (below), one per project, shared through
+  state** (arrangement, views, every pane's settings) is the current
+  profile's, in the project's dashboard setup (below), shared through
   `PaneScreenContext` (`usePaneScreen()`). All panes read the same project
   store, so splitting opens no connection. The theme picker stays global.
   **Dashboard setup** (task AjszYbA6DjtCCb2sHlAi0, the user's words:
@@ -372,32 +372,84 @@ filesystem ──▶ server ──(websocket)──▶ web
     `loadSetup`, which never fails). `Dashboard` mounts
     `PaneScreenProvider` keyed by project id, so another project starts
     from its own setup and nothing carries over. It holds a `SetupStore`
-    (`setupStore.ts`, tested) in `PaneScreenContext`, outside React state
-    so a change is there at once, also for a save while the page goes.
-    `usePaneScreen()` reads it with `useSyncExternalStore`; every change
-    through its `setScreen` is a save 300ms after the last change
-    (`SAVE_DELAY_MS`), written only if the text differs. Opening writes
-    nothing. Leaving the project (the provider's layout effect's cleanup,
-    which runs before the views') and `pagehide` save at once
-    (`flush`). The store lives in the provider, not in a module, so a hot
-    reload needs nothing special.
+    (`setupStore.ts`, tested) in `SetupStoreContext` (`useSetupStore()`),
+    outside React state so a change is there at once, also for a save
+    while the page goes. The profile on screen is a `ScreenStore` of its
+    own, in `PaneScreenContext` (below, Profiles). `usePaneScreen()` reads
+    it with `useSyncExternalStore`; every change through its `setScreen`
+    is a save 300ms after the last change (`SAVE_DELAY_MS`), written only
+    if the text differs. A save writes the whole setup, every profile
+    with it, which stays cheap: one project's file, a few kilobytes per
+    profile. Opening writes nothing. Leaving the project (the provider's
+    layout effect's cleanup, which runs before the views') and `pagehide`
+    save at once (`flush`). The store lives in the provider, not in a
+    module, so a hot reload needs nothing special.
   - **Held-back changes:** the Graph's pan and zoom stay out of the screen
     while they change, on purpose (200ms, above and below), so a pinch or
     scroll renders and saves nothing. A view that holds a change back
-    registers `useBeforeSave(commit)`: `flush` runs it first, so a pan just
-    before closing isn't lost. Hover is the `Edges` component's own state,
-    and never reaches the store.
+    registers `useBeforeSave(commit)`: `flush` and a change of profile
+    run it first, so a pan just before closing or switching isn't lost.
+    Hover is the `Edges` component's own state, and never reaches the
+    store.
+  - **Profiles** (task Gq1xj1vxSQE8dmoN6fazf, the user's words: "Profiles
+    are per project saves of the dashboard state"): a project has named
+    saves of its dashboard, one on screen. A profile holds one whole
+    screen (the pane tree, so its panes, views and every pane's settings)
+    and nothing else; the theme isn't in it. There's always `Default`,
+    first (`DEFAULT_PROFILE`; it can't be removed), and the others follow
+    in the order they were added. A name is unique in its project,
+    ignoring case, and is what a profile is known by (the stored `current`
+    is a name). Renaming doesn't exist. The rules are pure, in
+    `profiles.ts` (tested): `profileNameProblem` (trimmed, not empty, not
+    taken; the text says why, for the user), `switchedTo`, `withProfile`,
+    `withoutProfile`, `withScreen`. **Switching** (`SetupStore.switchProfile`; the user's
+    words: "any changes before switch should be saved to the old profile
+    then the switch"), in this order, synchronously: the old `ScreenStore`'s
+    `beforeSave` commits run, so what views hold back is in the old
+    profile; `current` changes; a new `ScreenStore` opens; one save at
+    once, which holds both, since all the profiles are one document.
+    `addProfile` is the same, the new profile a copy of the screen as it
+    is then, committed changes included, like a split pane is a copy of
+    its pane; removing the current profile shows Default, and what it held
+    back goes with it. **Nothing of a profile can reach the next one:**
+    each screen on show has its own `ScreenStore`, and a retired one
+    ignores every `setScreen` (pane ids repeat between profiles, so a late
+    write from a timer would otherwise land in the wrong one) and its
+    commits are never run again. `ProfilePaneScreen`
+    (`PaneScreenProvider.tsx`) keys the whole `PaneScreen` by the
+    `ScreenStore`'s `id`, so switching is a new screen, like opening the
+    project: unlike a split, nothing of the old panes survives (open
+    menus, a task dialog, a view's `useState`, its timers). The switcher
+    and the top bar sit outside that key. The switcher
+    (`web/src/components/ProfileSwitcher.tsx`) is a `DropdownMenu` in the
+    top bar's `end` slot, next to the theme picker, only on a project's
+    page: a button with the current name (at most 12rem wide, cut short,
+    the whole name on hover), then the profiles (`menuitemradio`, the
+    current one checked), each but Default with a remove button, and
+    "Add profile…". Removing asks with `window.confirm`. Electron has no
+    `window.prompt`, so the name is asked for in a small native `<dialog>`
+    (`ProfileNameDialog`): a name that's refused is explained under the
+    box and the dialog stays; Escape, Cancel or a click on the backdrop
+    leaves it. The focus goes back to the switcher.
   - **Stored format** (`versions.ts`, `migrations.ts`, `parseSetup.ts`;
     not the task files' format, but the same rules): a project's setup is
-    a JSON document of its own, `{ "version": 1, "screen": <the pane
-    tree> }` (one version per document, the user's decision; nothing else
-    has a version), one zod schema per
+    a JSON document of its own, `{ "version": 2, "current": "Planning",
+    "profiles": [{ "name": "Default", "screen": <the pane tree> }, …] }`
+    (one version per document, the user's decision; nothing else has a
+    version, a profile included), one zod schema per
     version with `version` a literal, `VERSIONS`, `Content` (the latest)
     and `LATEST_VERSION`. `parseSetup(text)` tries every schema from the
     oldest (`parseVersioned`, which knows no format, so its tests run a
     made-up chain of versions) and migrates to the latest
-    (`migrate`, pure; version 1 has nothing to migrate yet). A migrated
+    (`migrate`, pure). Version 1 was `{ "version": 1, "screen": <the pane
+    tree> }`; `migrateV1` makes that screen the Default profile, on
+    screen. A migrated
     setup isn't written back: the next save writes the latest version.
+    Version 2's schema also holds the profiles' rules: Default first,
+    names unique ignoring case, `current` one of them. `parseSetup.ts` and
+    what it imports stay free of the page's code, since Electron's main
+    process bundles them (below, Unreadable data); `serializeSetup` is in
+    `profiles.ts` for that reason.
     **A schema checks the shape only.** Names that come and go are
     plain strings there: board field ids and subtitle items are checked
     afterwards by `restoreScreen` (`restoreScreen.ts`), which drops the
@@ -413,23 +465,48 @@ filesystem ──▶ server ──(websocket)──▶ web
     task file's (its schema with the shared parts reused, `VERSIONS`,
     `Content`, `LATEST_VERSION`, a `migrateVn` and a `case` in `migrate`,
     tests), plus `restoreScreen`.
-  - **Unreadable data** (damaged, or a version from a newer build): the
-    project opens with one board pane, the problem goes to the console,
-    and what was stored stays as it is until something changes; then every
-    save keeps it, as text, under the setup's `unreadable` key (outside
-    every schema, so no version has to carry it, and both hosts stay plain
-    key-value stores, which a backup beside the data wouldn't: each host
-    would need a way to move it aside, and the page a way to ask). It
-    stays until the project is removed. Two windows on one project: the
-    last save wins; on different projects they write different files, so
-    they can't touch each other.
+  - **Data that can't be read** (the user's words: "if the file is damaged
+    then you open with default and leave the file alone, saves fail, we
+    see errors. If the file is in newer version you do exactly the same.
+    Each save first checks what it overwrites."; it replaced keeping such
+    data under an `unreadable` key, and listing a damaged profile on its
+    own). Damaged data (bad JSON, a wrong shape, a missing or non-numeric
+    version, one bad profile) and a valid higher version get the same
+    treatment: the project opens with Default alone, with one board pane;
+    what's stored stays byte for byte as it was; every save fails; and a
+    line under the top bar (`SaveProblem` in `Dashboard.tsx`, like the
+    connection's error) says "Changes aren't being saved:" and why, which
+    is also logged. **Each save checks what it would overwrite first:**
+    `storedProblem(text)` (`parseSetup.ts`, a real parse, not a look at
+    `version`) allows nothing stored and anything that reads fine at a
+    version this build knows, older ones included, since they migrate.
+    So data damaged or upgraded while the app is open is caught at the
+    next save, and the error appears then. The check is in the hosts, in
+    one step with the write (`writeDashboard` rejects with the reason, and
+    the page shows it): the page can't read and then write, because a save
+    during `pagehide` or quit can't finish a second async step. Electron's
+    main process does both inside its queue (`dashboardStore.ts`), the
+    browser synchronously (`preload/browserDashboards.ts`, tested with a
+    fake storage). A failed save loses nothing: the user goes on in memory
+    (`problem` in `SetupStore`), the next change or `flush` tries again,
+    and once the data has been fixed or removed by hand the save goes
+    through and the line goes away. Any failed save (a full disk too) shows
+    the same way. Meanwhile picking, adding and removing profiles are
+    disabled, saying why (`PROFILES_LOCKED`), since they couldn't be
+    saved. Opening still writes nothing, so a project opened and left
+    alone never touches a file fixed in the meantime. Removing the project
+    from the welcome page deletes its data whatever state it's in, as the
+    user's own action. Two windows on one project: the last save wins,
+    for the whole document, so a window that was open before a profile was
+    added drops it when it saves; on different projects they write
+    different files, so they can't touch each other.
   - **Where it's kept:** one document per project, through `window.native`
     (below). The browser: localStorage, `gittasker_dashboard_<project id>`.
     Desktop: `<userData>/dashboards/<project id>.json`, in
     `app/src/dashboardStore.ts` (tested; the server's `data.json` isn't
-    touched). The main process knows nothing of a setup's form: it hands
-    back a file's text as it is and keeps JSON objects. It takes project
-    ids only (`isProjectId`: 12 hex characters, and a file's path is built
+    touched). The main process knows nothing of a setup's form but what
+    `storedProblem` tells it: it hands back a file's text as it is and
+    keeps JSON objects. It takes project ids only (`isProjectId`: 12 hex characters, and a file's path is built
     from nothing else), and a setup must be a JSON object under 1,000,000
     characters. Atomic writes (temp file + rename, `writeJsonAtomically`,
     shared with the data store), one at a time and in order, reads
@@ -1095,16 +1172,27 @@ filesystem ──▶ server ──(websocket)──▶ web
   the dialog role; `DropdownMenu`
   (`web/src/components/DropdownMenu.tsx`) builds the ARIA menu button
   pattern on one: `items` (`value`, `label`, an optional `mark`, a
-  `GroupMark` drawn by `Mark`, and `disabled` with a `disabledTitle`
-  tooltip) and a `selection`, either `mode: 'one'` (`menuitemradio`, a
+  `GroupMark` drawn by `Mark`, a `title` tooltip, and `disabled` with a
+  `disabledTitle` tooltip) and a `selection`, either `mode: 'one'`
+  (`menuitemradio`, a
   check mark on the current item; a pick applies it and closes) or
   `mode: 'many'` (`menuitemcheckbox`, check marks; a pick toggles the
   item and the menu stays open; `onChange` gets the values in the
   items' order). `triggerLabel` names a trigger that shows only an
-  icon. Keyboard: Enter, Space or an arrow on the button opens it with
+  icon. A menu that also does things has `actions` (`DropdownAction`:
+  `label`, `icon`, `onSelect`), `menuitem`s under its items after a
+  separator, never checked, and an item can have an `action` of its own,
+  an icon button at the row's end (the profile switcher's remove). A menu
+  item can't hold a button, so that one is a `menuitem` of its own, a
+  sibling in a `role="none"` row: the row's two buttons sit side by side,
+  and the keyboard reaches it right after the item. Picking an action
+  closes the menu, then runs `onSelect`; an action can be `disabled` too,
+  with a `disabledTitle`.
+  Keyboard: Enter, Space or an arrow on the button opens it with
   the focus on the checked item (otherwise the first, or the last with
   the up arrow); the arrows (wrapping), Home, End and a typed letter
-  move, skipping disabled items (`web/src/menuNavigation.ts`, tested);
+  move through the items and actions in order, skipping disabled items
+  (`web/src/menuNavigation.ts`, tested);
   Enter or Space picks; Escape closes it back to the button; Tab closes
   it and moves on. Build new dropdowns on these, not another popover.
   **Control size** (`web/src/controls.ts`, the user's decision: compact
@@ -1196,18 +1284,21 @@ filesystem ──▶ server ──(websocket)──▶ web
   `separator` line under it; the user's request, so little room goes to
   it), with the theme's segmented picker at its right
   end. The page fills the rest of the window and scrolls inside it. A
-  page puts its own part on the bar's left with `TopBarContent` (a portal
-  into the bar, `web/src/topBar.ts`): the project page puts "‹ Projects",
-  the project's name and the connection status there, and the welcome
-  page puts nothing (its own title stays on the page). The choice is never stored (user's decision): navigating
+  page puts its own parts in the bar with `TopBarContent` (a portal into
+  one of the bar's two slots, `web/src/topBar.ts`): `side="start"`, on
+  the left, and `side="end"`, right before the picker (hidden while
+  empty; in a narrow window it gives way first). The project page puts "‹ Projects", the project's name and the
+  connection status at the start and its profile switcher at the end; the
+  welcome page puts nothing in either (its own title stays on the page).
+  The choice is never stored (user's decision): navigating
   keeps it, a reload or a new window starts at Auto. An effect sets
   `data-theme="light|dark"` on `<html>` (none for Auto). `index.css`
   redefines Tailwind's `dark` variant as "`data-theme="dark"`, or a dark
   system unless `data-theme="light"`", so the dark tokens and any `dark:`
   utility follow the choice, and Auto still follows the system live;
   `color-scheme` is `light`, `dark` or `light dark` to match. The bar's
-  right end is the picker's: page content in the bar goes on its left,
-  and nothing floats over the page. If a page needs the theme, share it through a React context
+  very end is the picker's: page content in the bar goes in those two
+  slots, and nothing floats over the page. If a page needs the theme, share it through a React context
   from `Root`, not a store outside React. The page is always served by the
   server (in dev, Vite proxies `/ws` and `/api` to it), so it connects to `/ws`
   on its own host (`location.host`). Server + web are a complete app; never
@@ -1258,8 +1349,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   only exists in a secure context (HTTPS or `localhost`), so elsewhere it
   rejects. And `readDashboard(projectId)` (the text stored for a project's
   dashboard setup, or `null`) and `writeDashboard(projectId, setup)` (text;
-  `null` removes it): the web owns the text's form, each host only keeps
-  it, by project id (above, Dashboard setup). To add a
+  `null` removes it, whatever's there; anything else first checks what it
+  would overwrite, and rejects with the reason): the web owns the text's
+  form, each host only keeps it, by project id (above, Dashboard setup).
+  Over IPC the reason comes back as a value, and the preload turns it into
+  a rejection, since Electron wraps a rejection's message in its own
+  text. To add a
   function, add it to `Native` and implement it in
   both preloads. Electron-only work goes over IPC: name the channel in
   `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
@@ -1355,7 +1450,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   links, edge paths,
   edge hover, `blockedBy` cycles, root search and zoom, repo links, the
   dashboard setup's
-  format and saving, the project
+  format, profiles and saving, the project
   store with a fake socket and fake timers); the `Task` watcher,
   `checkOpenPath` and dashboard store tests use real temporary folders. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of

@@ -109,25 +109,68 @@ function nodeIds(screen: ScreenV1): string[] {
     : [screen.id, ...nodeIds(screen.first), ...nodeIds(screen.second)]
 }
 
+// A screen as stored, in every version so far
+const storedScreen = screenV1.refine(
+  (screen) => {
+    const ids = nodeIds(screen)
+    return new Set(ids).size === ids.length
+  },
+  { error: 'Repeated pane id' }
+)
+
 // Version 1: the arrangement of panes, each with its view and settings.
 export const contentV1 = z.object({
   version: z.literal(1),
-  screen: screenV1.refine(
-    (screen) => {
-      const ids = nodeIds(screen)
-      return new Set(ids).size === ids.length
-    },
-    { error: 'Repeated pane id' }
-  ),
+  screen: storedScreen,
 })
 export type ContentV1 = z.output<typeof contentV1>
 
+// The profile every project has (`profiles.ts`). Its name is part of the
+// format: a version 1 setup becomes this profile.
+export const DEFAULT_PROFILE = 'Default'
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+const profileV2 = z.object({
+  name: z.string().trim().min(1),
+  screen: storedScreen,
+})
+
+// Version 2: a project's profiles, each a named screen, and the one on
+// screen. Default is first, a name is unique ignoring case, and `current` is
+// one of them: anything else is a damaged setup, like any other wrong shape.
+export const contentV2 = z
+  .object({
+    version: z.literal(2),
+    current: z.string(),
+    profiles: z
+      .array(profileV2)
+      .refine((profiles) => profiles[0]?.name === DEFAULT_PROFILE, {
+        error: `${DEFAULT_PROFILE} must be the first profile`,
+      })
+      .refine(
+        (profiles) =>
+          profiles.every(
+            ({ name }, index) =>
+              !profiles
+                .slice(0, index)
+                .some((earlier) => sameName(earlier.name, name))
+          ),
+        { error: 'Repeated profile name' }
+      ),
+  })
+  .refine(
+    ({ current, profiles }) => profiles.some(({ name }) => name === current),
+    { error: 'Not one of the profiles', path: ['current'] }
+  )
+export type ContentV2 = z.output<typeof contentV2>
+
 // Every version's schema, oldest first
-export const VERSIONS = [contentV1] as const
+export const VERSIONS = [contentV1, contentV2] as const
 
 export type AnyContent = z.output<(typeof VERSIONS)[number]>
 
 // The latest version, what the rest of the web uses
-export type Content = ContentV1
+export type Content = ContentV2
 
-export const LATEST_VERSION: Content['version'] = 1
+export const LATEST_VERSION: Content['version'] = 2

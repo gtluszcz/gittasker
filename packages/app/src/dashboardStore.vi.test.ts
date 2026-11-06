@@ -11,10 +11,36 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDashboardStore } from '@monorepo/app/src/dashboardStore'
 import type { DashboardStore } from '@monorepo/app/src/dashboardStore'
+import { DAMAGED, NEWER } from '@monorepo/web/src/dashboardSetup/parseSetup'
 
 const one = 'a1b2c3d4e5f6'
 const two = '0123456789ab'
-const setup = (version: number) => JSON.stringify({ version, screen: {} })
+
+// A setup of a known version that reads fine
+const screen = {
+  kind: 'pane',
+  id: '1',
+  pane: {
+    view: 'board',
+    state: {
+      grouping: { columns: 'status', sections: null },
+      layout: 'horizontal',
+      subtitle: [],
+      filters: [],
+      closedColumns: [],
+    },
+  },
+}
+const setup = (version: 1 | 2) =>
+  JSON.stringify(
+    version === 1
+      ? { version, screen }
+      : {
+          version,
+          current: 'Default',
+          profiles: [{ name: 'Default', screen }],
+        }
+  )
 
 let root: string
 let dataDir: string
@@ -62,7 +88,7 @@ describe('dashboard store', () => {
       `${two}.json`,
       `${one}.json`,
     ])
-    expect(await stored(one)).toEqual({ version: 1, screen: {} })
+    expect(await stored(one)).toEqual({ version: 1, screen })
   })
 
   it('replaces a project’s setup, without touching another’s file', async () => {
@@ -130,6 +156,88 @@ describe('dashboard store', () => {
   })
 })
 
+describe('what a save would overwrite', () => {
+  const newer = '{ "version": 99,   "kept": "byte for byte" }\n'
+  const onDisk = () => readFile(fileOf(one), 'utf8')
+  const putOnDisk = async (text: string) => {
+    await mkdir(folder, { recursive: true })
+    await writeFile(fileOf(one), text)
+  }
+
+  it('saves over a known version, an older one included', async () => {
+    await putOnDisk(setup(1))
+    await store.write(one, setup(2))
+    await store.write(one, setup(2))
+    expect(await stored(one)).toMatchObject({ version: 2 })
+  })
+
+  it('refuses a save over a newer version, leaving it byte for byte', async () => {
+    await putOnDisk(newer)
+    await expect(store.write(one, setup(2))).rejects.toThrow(NEWER)
+    expect(await onDisk()).toBe(newer)
+    await expect(readdir(folder)).resolves.toEqual([`${one}.json`])
+  })
+
+  it('refuses a save over damaged data, leaving it byte for byte', async () => {
+    for (const damaged of [
+      '{"version": 2, "curr',
+      '{"version": "2"}',
+      '{"profiles": []}',
+      '[]',
+      '',
+      '{"version": 2, "current": "Default", "profiles": [{"name": "Default"}]}',
+    ]) {
+      await putOnDisk(damaged)
+      await expect(store.write(one, setup(2))).rejects.toThrow(DAMAGED)
+      expect(await onDisk()).toBe(damaged)
+    }
+  })
+
+  it('checks what’s there at each save, not what was there at the last', async () => {
+    await store.write(one, setup(2))
+    await putOnDisk(newer)
+    await expect(store.write(one, setup(2))).rejects.toThrow(NEWER)
+    expect(await onDisk()).toBe(newer)
+  })
+
+  it('checks in the queue, after the writes before it', async () => {
+    await putOnDisk('{')
+    const remove = store.write(one, null)
+    const write = store.write(one, setup(2))
+    await Promise.all([remove, write])
+    expect(await stored(one)).toMatchObject({ version: 2 })
+  })
+
+  it('saves again once the file is fixed or gone', async () => {
+    await putOnDisk(newer)
+    await expect(store.write(one, setup(2))).rejects.toThrow()
+    await putOnDisk(setup(1))
+    await store.write(one, setup(2))
+    expect(await stored(one)).toMatchObject({ version: 2 })
+    await putOnDisk('{')
+    await expect(store.write(one, setup(2))).rejects.toThrow()
+    await rm(fileOf(one))
+    await store.write(one, setup(2))
+    expect(await stored(one)).toMatchObject({ version: 2 })
+  })
+
+  it('goes on with other projects after a refused save', async () => {
+    await putOnDisk(newer)
+    await expect(store.write(one, setup(2))).rejects.toThrow()
+    await store.write(two, setup(2))
+    expect(await store.read(one)).toBe(newer)
+    await store.settled()
+  })
+
+  it('removes the file, whatever state it’s in', async () => {
+    for (const text of [newer, '{"version": 2, "curr', setup(2)]) {
+      await putOnDisk(text)
+      await store.write(one, null)
+      expect(await store.read(one)).toBeNull()
+    }
+  })
+})
+
 describe('what the page sends', () => {
   const badIds: unknown[] = [
     '../../evil',
@@ -181,7 +289,7 @@ describe('what the page sends', () => {
   })
 
   it('rejects a setup too long to be real', async () => {
-    const huge = JSON.stringify({ version: 1, padding: 'x'.repeat(1_000_000) })
+    const huge = JSON.stringify({ version: 2, padding: 'x'.repeat(1_000_000) })
     await expect(store.write(one, huge)).rejects.toThrow('Setup too long')
   })
 })
