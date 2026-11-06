@@ -21,6 +21,7 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   DEFAULT_GRAPH_RULES,
   LINK_KINDS,
+  reachGraph,
   traverseGraph,
 } from '@monorepo/web/src/taskGraph'
 import type {
@@ -227,7 +228,7 @@ describe('graphRules', () => {
       for (const choice of EVERY_SETTING) {
         const rules = graphRules(choice)
         for (const root of ['a', 'b', 'c', 'e']) {
-          const graph = traverseGraph(root, lookup, rules)
+          const graph = reachGraph(root, lookup, rules)
           const expected = expectedGraph(root, rules)
           const message = `${root} ${JSON.stringify(choice)}`
           expect(
@@ -240,6 +241,13 @@ describe('graphRules', () => {
               .sort(),
             message
           ).toEqual(expected.edges)
+          // Placing the blockers only moves rows
+          const shown = traverseGraph(root, lookup, rules)
+          expect(
+            shown?.nodes.map((node) => node.id),
+            message
+          ).toEqual(graph?.nodes.map((node) => node.id))
+          expect(shown?.edges, message).toEqual(graph?.edges)
         }
       }
     })

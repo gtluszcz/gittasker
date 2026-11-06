@@ -1,3 +1,4 @@
+import { settleRows } from '@monorepo/web/src/graphRows'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // Which tasks the Graph view shows, and the links between them: from a
@@ -91,6 +92,11 @@ export type TaskGraph = {
   edges: readonly GraphEdge[]
 }
 
+// What the rules reach, each node in the row of its shortest path
+// (`reachGraph`), and the nodes that, keeping each path's direction, only
+// paths going up reached
+export type ReachedGraph = TaskGraph & { onlyAbove: ReadonlySet<string> }
+
 // Where the traversal looks ids up: the project's parsed tasks, and the
 // ids of the task files that can't be read
 export type GraphLookup = {
@@ -99,7 +105,7 @@ export type GraphLookup = {
 }
 
 // Which of two rows a task reached in as few steps either way goes in
-// (`traverseGraph`): a row below the root before the root's own, the
+// (`reachGraph`): a row below the root before the root's own, the
 // root's before one above it ("ties go below", the orchestrator's
 // default), then the one nearer the root. True when `row` is the better.
 export function betterRow(row: number, than: number): boolean {
@@ -110,10 +116,38 @@ export function betterRow(row: number, than: number): boolean {
   )
 }
 
-// The graph from `rootId`, by `rules`: the root in row 0, a task a path
-// reaches by a step `down` (a task the previous one lists) a row below
-// the previous one, by a step `up` (a task that lists the previous one) a
-// row above it. Breadth first, by steps from the root, until nothing new
+// The graph from `rootId`, by `rules`: the tasks and links `reachGraph`
+// finds, in its rows except where a blocker has to move below a task it
+// blocks (`settleRows`), so outside a cycle every `blockedBy` link runs
+// down to a lower row. Which tasks and links are shown doesn't depend on
+// that. `undefined` when the root isn't a parsed task (gone, or its file
+// can't be read).
+export function traverseGraph(
+  rootId: string,
+  lookup: GraphLookup,
+  rules: GraphRules = DEFAULT_GRAPH_RULES
+): TaskGraph | undefined {
+  const reached = reachGraph(rootId, lookup, rules)
+  if (reached === undefined) return undefined
+  const rows = settleRows(
+    rootId,
+    new Map(reached.nodes.map((node) => [node.id, node.layer])),
+    reached.edges,
+    reached.onlyAbove
+  )
+  return {
+    nodes: reached.nodes.map((node) => ({
+      ...node,
+      layer: rows.get(node.id) ?? node.layer,
+    })),
+    edges: reached.edges,
+  }
+}
+
+// What the rules reach from `rootId`, each node in the row of its shortest
+// path: the root in row 0, a task a path reaches by a step `down` (a task
+// the previous one lists) a row below the previous one, by a step `up` (a
+// task that lists the previous one) a row above it. Breadth first, by steps from the root, until nothing new
 // is reached. A path follows a link of a kind only from fewer steps than
 // that kind's depth, with `consecutive` only links of its first link's
 // kind, and with `keepDirection` only steps the way its first one went.
@@ -121,13 +155,12 @@ export function betterRow(row: number, than: number): boolean {
 // when such paths put it in different rows, `betterRow` decides. The root
 // stays in row 0. A link followed to a node already shown (a shared
 // dependency, or a cycle) is still an edge, to where that node is.
-// `undefined` when the root isn't a parsed task (gone, or its file can't
-// be read).
-export function traverseGraph(
+// `undefined` when the root isn't a parsed task.
+export function reachGraph(
   rootId: string,
   lookup: GraphLookup,
-  rules: GraphRules = DEFAULT_GRAPH_RULES
-): TaskGraph | undefined {
+  rules: GraphRules
+): ReachedGraph | undefined {
   const root = lookup.tasks.get(rootId)
   if (root === undefined) return undefined
 
@@ -159,6 +192,8 @@ export function traverseGraph(
       nodes.set(id, { ...current, layer: row })
     }
   }
+  // What a path reached other than by keeping to going up
+  const reachedNotUp = new Set<string>([rootId])
   const edges = new Map<string, GraphEdge>()
   const addEdge = (edge: GraphEdge) => {
     const key = `${edge.from}\n${edge.to}`
@@ -206,10 +241,11 @@ export function traverseGraph(
       const steps = visit.steps + 1
       const row = visit.row + (step === 'down' ? 1 : -1)
       place(id, steps, row)
+      const heads = rules.keepDirection ? step : 'any'
+      if (heads !== 'up') reachedNotUp.add(id)
       const task = lookup.tasks.get(id)
       if (task === undefined) return
       const follows = rules.consecutive ? kind : 'any'
-      const heads = rules.keepDirection ? step : 'any'
       const key = stateKey(id, follows, heads)
       const at = visitedAt.get(key)
       if (at !== undefined && at < steps) return
@@ -240,10 +276,14 @@ export function traverseGraph(
     visits = next
   }
 
-  return { nodes: [...nodes.values()], edges: [...edges.values()] }
+  return {
+    nodes: [...nodes.values()],
+    edges: [...edges.values()],
+    onlyAbove: new Set([...nodes.keys()].filter((id) => !reachedNotUp.has(id))),
+  }
 }
 
-// A task a path from the root has reached (`traverseGraph`)
+// A task a path from the root has reached (`reachGraph`)
 type Visit = {
   id: string
   task: ParsedProjectTask
