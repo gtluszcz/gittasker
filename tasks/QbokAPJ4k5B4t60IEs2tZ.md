@@ -2,8 +2,8 @@
 title: Tint finished tasks green in the Graph
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-06T15:55:45.612Z
+status: in_progress
+updatedAt: 2026-11-06T16:01:03.057Z
 createdAt: 2026-11-06T11:28:25.799Z
 summary: >-
   The Graph's finished tasks get a subtle green tint on their cards, in both
