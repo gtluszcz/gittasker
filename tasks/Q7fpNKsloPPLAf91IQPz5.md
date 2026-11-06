@@ -2,18 +2,21 @@
 title: Fix Graph blockers placed above the tasks they block
 version: 8
 type: fix
-status: in_progress
-updatedAt: 2026-11-06T09:36:46.664Z
+status: finished
+updatedAt: 2026-11-06T09:38:07.236Z
 createdAt: 2026-11-06T09:23:30.284Z
 summary: >-
-  A blocker reached by a short path can sit above a task it blocks that was
-  reached by a longer one, so its blockedBy line runs down the canvas and
-  around the rows. Every blocker must be in a row below every shown task it
-  blocks, so blockedBy arrows always go upward, from blocker to blocked.
+  Outside a cycle, a blocker in the Graph is now always in a row below every
+  shown task it blocks, for every Links setting: after the shortest-path
+  traversal, which still decides what's shown, a new step moves only the
+  tasks that break the rule, away from the root. related links force no row
+  and lose to blockedBy; a cycle keeps its rows, leaving out only the links
+  that close it.
 areas: [web]
 tags: [graph]
 related: [Qp1uxuDd7eIfVjAQmbcHJ, JFPPxuf4jwyVcbk8hF0Mt, h4ByUELIYc0AyrpNtAy2g]
 blockedBy: []
+pr: 56
 ---
 
 ## Definition
