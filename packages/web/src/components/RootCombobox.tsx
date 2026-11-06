@@ -15,7 +15,8 @@ const SHORT_ID_LENGTH = 8
 
 // The Graph's root picker, at the start of its controls row: a text box
 // that lists the project's tasks whose title contains what's typed
-// (`matchTasks`), to pick the task the graph starts from. The ARIA
+// (`matchTasks`; never a cancelled one), to pick the task the graph starts
+// from. The ARIA
 // combobox pattern, with a listbox in a `Popover` (list autocomplete,
 // the first match active as you type): Down and Up open the list and move
 // through it (wrapping), Enter picks the active task, Escape closes the
@@ -34,7 +35,8 @@ export function RootCombobox({
   // The project's parsed tasks, in the board's order (broken files are
   // never listed)
   tasks: readonly ParsedProjectTask[]
-  // The root's task, if one is picked and it's there
+  // The root's task, if one is picked and it's there. A cancelled root
+  // isn't listed, but the box still shows its title, so it can be cleared.
   root: ParsedProjectTask | undefined
   onPick: (taskId: string) => void
   onClear: () => void
@@ -197,7 +199,8 @@ export function RootCombobox({
         </div>
         {options.length === 0 && (
           <p className="px-2.5 py-1.5 text-label-secondary">
-            No task’s title contains “{query?.trim()}”
+            No task’s title contains “{query?.trim()}” (cancelled tasks aren’t
+            listed)
           </p>
         )}
       </div>

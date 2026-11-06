@@ -4,7 +4,11 @@ import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import { DEPTHS, DIRECTIONS, graphRules } from '@monorepo/web/src/graphLinks'
 import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
-import { reachGraph, traverseGraph } from '@monorepo/web/src/taskGraph'
+import {
+  isInGraph,
+  reachGraph,
+  traverseGraph,
+} from '@monorepo/web/src/taskGraph'
 import type {
   GraphEdge,
   GraphLookup,
@@ -400,6 +404,57 @@ describe('blockers in the Graph’s rows', () => {
       return lookupOf(links)
     }
 
+    // `lookup` with about a third of its tasks cancelled, each also
+    // listing an id with no task, so a placeholder would give it away
+    function withCancelled(lookup: GraphLookup, seed: number): GraphLookup {
+      const random = randomFrom(seed)
+      return {
+        ...lookup,
+        tasks: new Map(
+          [...lookup.tasks].map(([id, task]) => [
+            id,
+            random() < 0.35
+              ? {
+                  ...task,
+                  content: {
+                    ...task.content,
+                    status: 'cancelled' as const,
+                    related: [...task.content.related, 'gone'],
+                  },
+                }
+              : task,
+          ])
+        ),
+      }
+    }
+
+    // `lookup` as if its cancelled tasks had never been there: no such
+    // files, and no list naming them
+    function withoutCancelled(lookup: GraphLookup): GraphLookup {
+      const kept = [...lookup.tasks].filter(([, task]) => isInGraph(task))
+      const left = (ids: readonly string[]) =>
+        ids.filter((id) => {
+          const task = lookup.tasks.get(id)
+          return task === undefined || isInGraph(task)
+        })
+      return {
+        ...lookup,
+        tasks: new Map(
+          kept.map(([id, task]) => [
+            id,
+            {
+              ...task,
+              content: {
+                ...task.content,
+                blockedBy: left(task.content.blockedBy),
+                related: left(task.content.related),
+              },
+            },
+          ])
+        ),
+      }
+    }
+
     const blocking = (edges: readonly GraphEdge[]) =>
       edges.filter((edge) => edge.kind === 'blockedBy')
 
@@ -502,7 +557,8 @@ describe('blockers in the Graph’s rows', () => {
     }
 
     function expectEveryRoot(lookup: GraphLookup) {
-      for (const root of lookup.tasks.keys()) {
+      for (const [root, task] of lookup.tasks) {
+        if (!isInGraph(task)) continue
         for (const choice of EVERY_SETTING) expectRows(lookup, root, choice)
       }
     }
@@ -520,6 +576,43 @@ describe('blockers in the Graph’s rows', () => {
     it('keeps the rule outside cycles', () => {
       for (let seed = 11; seed <= 16; seed++) {
         expectEveryRoot(randomGraph(seed, 7, 2))
+      }
+    })
+
+    it('keeps the rule with cancelled tasks among them', () => {
+      for (let seed = 1; seed <= 10; seed++) {
+        expectEveryRoot(withCancelled(randomGraph(seed, 7, 0), seed))
+      }
+      for (let seed = 11; seed <= 16; seed++) {
+        expectEveryRoot(withCancelled(randomGraph(seed, 7, 2), seed))
+      }
+    })
+
+    it('reads links as if cancelled tasks weren’t there', () => {
+      const shape = (graph: TaskGraph | undefined) => ({
+        nodes: graph?.nodes.map(({ id, kind, layer }) => [id, kind, layer]),
+        edges: graph?.edges,
+      })
+      for (let seed = 1; seed <= 16; seed++) {
+        const lookup = withCancelled(
+          randomGraph(seed, 7, seed > 10 ? 2 : 0),
+          seed
+        )
+        const without = withoutCancelled(lookup)
+        for (const choice of EVERY_SETTING) {
+          const rules = graphRules(choice)
+          for (const [root, task] of lookup.tasks) {
+            const graph = traverseGraph(root, lookup, rules)
+            if (!isInGraph(task)) {
+              expect(graph).toBeUndefined()
+              continue
+            }
+            expect(
+              shape(graph),
+              `${String(seed)} ${root} ${JSON.stringify(choice)}`
+            ).toEqual(shape(traverseGraph(root, without, rules)))
+          }
+        }
       }
     })
 
