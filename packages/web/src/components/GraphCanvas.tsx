@@ -32,7 +32,7 @@ import {
   zoomAround,
 } from '@monorepo/web/src/graphZoom'
 import type { ViewPoint } from '@monorepo/web/src/graphZoom'
-import { clearedOnTop, isEdgeCleared } from '@monorepo/web/src/taskGraph'
+import { isTintedInGraph } from '@monorepo/web/src/taskGraph'
 import type {
   GraphEdge,
   GraphNode,
@@ -245,6 +245,7 @@ export function GraphCanvas({
                     key={node.id}
                     task={node.task}
                     unblocked={unblocked.has(node.id)}
+                    tinted={isTintedInGraph(node.task)}
                     onOpen={onOpenTask}
                     onMakeRoot={onMakeRoot}
                     style={style}
@@ -309,16 +310,14 @@ const DIM_NODES =
 const DIM_EDGES = 'transition-opacity duration-100'
 const DIMMED_EDGES = 'opacity-40'
 
-// An edge as drawn: its key (`edgeKey`), shape and whether its blocker is
-// finished (`isEdgeCleared`)
-type DrawnEdge = { key: string; shape: EdgeShape; cleared: boolean }
+// An edge as drawn: its key (`edgeKey`) and shape
+type DrawnEdge = { key: string; shape: EdgeShape }
 
-// The edges, under the nodes: each a rounded orthogonal line, with an
-// arrowhead pointing from the blocker to the blocked task, gray while its
-// blocker isn't finished and prominent once it is, those drawn on top
-// (`clearedOnTop`). Decoration only (hidden from screen readers). Scaled
-// with the drawing, but a line is never thinner than a screen pixel, so
-// the edges stay visible when zoomed far out.
+// The edges, under the nodes: each a rounded orthogonal gray line, with an
+// arrowhead pointing from the blocker to the blocked task. Decoration only
+// (hidden from screen readers). Scaled with the drawing, but a line
+// is never thinner than a screen pixel, so the edges stay visible when
+// zoomed far out.
 //
 // Hovering lights what's hovered and dims everything else
 // (`graphHover.ts`): over a line (within `EDGE_HIT_WIDTH` screen pixels of
@@ -372,12 +371,10 @@ function Edges({
     const shapes: DrawnEdge[] = []
     edges.forEach((edge, index) => {
       const shape = edgeShape(layout.edges[index] ?? [])
-      if (shape === undefined) return
-      const cleared = isEdgeCleared(edge, nodes)
-      shapes.push({ key: edgeKey(edge), shape, cleared })
+      if (shape !== undefined) shapes.push({ key: edgeKey(edge), shape })
     })
-    return clearedOnTop(shapes)
-  }, [edges, layout, nodes])
+    return shapes
+  }, [edges, layout])
 
   const strokeWidth = Math.max(EDGE_WIDTH, 1 / zoom)
   const lines = useMemo(
@@ -486,9 +483,7 @@ function Edges({
   )
 }
 
-// One edge's line and arrowhead: `label` (black in the light theme, white in
-// the dark one, like an unblocked card's border) once its blocker is
-// finished, otherwise gray
+// One edge's line and arrowhead
 function EdgeLine({
   edge,
   strokeWidth,
@@ -503,12 +498,9 @@ function EdgeLine({
         fill="none"
         strokeWidth={strokeWidth}
         strokeLinecap="round"
-        className={edge.cleared ? 'stroke-label' : 'stroke-system-gray'}
+        className="stroke-system-gray"
       />
-      <path
-        d={edge.shape.arrow}
-        className={edge.cleared ? 'fill-label' : 'fill-system-gray'}
-      />
+      <path d={edge.shape.arrow} className="fill-system-gray" />
     </g>
   )
 }

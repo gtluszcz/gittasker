@@ -3,10 +3,9 @@ import type { TaskDto } from '@monorepo/server/src/messages'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
-  clearedOnTop,
   DEFAULT_GRAPH_RULES,
-  isEdgeCleared,
   isInGraph,
+  isTintedInGraph,
   noGraphReason,
   reachGraph,
   traverseGraph,
@@ -592,114 +591,6 @@ describe('a task’s status changing', () => {
   })
 })
 
-describe('isEdgeCleared', () => {
-  // The edge's blocker with a status, the task it blocks with the opposite
-  // of what's asked, so reading the wrong end gives the wrong answer
-  function clearedWith(status: ParsedProjectTask['content']['status']) {
-    const blocked = status === 'finished' ? 'to_do' : 'finished'
-    const graph = traverseGraph(
-      'root',
-      lookupOf([
-        task('root', { blockedBy: ['blocker'], status: blocked }),
-        task('blocker', { status }),
-      ])
-    )
-    const edge = graph?.edges[0]
-    if (graph === undefined || edge === undefined) throw new Error('No edge')
-    return isEdgeCleared(edge, graph.nodes)
-  }
-
-  it('is cleared when the blocker is finished', () => {
-    expect(clearedWith('finished')).toBe(true)
-  })
-
-  it('isn’t cleared by any other status of the blocker', () => {
-    expect(clearedWith('backlog')).toBe(false)
-    expect(clearedWith('to_do')).toBe(false)
-    expect(clearedWith('in_progress')).toBe(false)
-  })
-
-  it('reads the blocker’s status when the link was followed up', () => {
-    // Root is the blocker here, reached from the other side: the edge
-    // still runs from the task that lists it
-    const graph = traverseGraph(
-      'root',
-      lookupOf([
-        task('root', { status: 'finished' }),
-        task('waiting', { blockedBy: ['root'] }),
-      ]),
-      { down: 0, up: Infinity }
-    )
-    expect(edgesOf(graph)).toEqual(['waiting>root'])
-    const edge = graph?.edges[0]
-    if (graph === undefined || edge === undefined) throw new Error('No edge')
-    expect(isEdgeCleared(edge, graph.nodes)).toBe(true)
-  })
-
-  it('tells each edge of a chain apart', () => {
-    const graph = traverseGraph(
-      'a',
-      lookupOf([
-        task('a', { blockedBy: ['b'] }),
-        task('b', { blockedBy: ['c'], status: 'finished' }),
-        task('c'),
-      ])
-    )
-    expect(
-      graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
-    ).toEqual([true, false])
-  })
-
-  it('isn’t cleared by a placeholder, which can’t be seen to be finished', () => {
-    const graph = traverseGraph(
-      'root',
-      lookupOf([task('root', { blockedBy: ['gone', 'broken'] })], ['broken'])
-    )
-    expect(nodesOf(graph)).toEqual([
-      'root@0',
-      'gone@1 unknown',
-      'broken@1 unreadable',
-    ])
-    expect(
-      graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
-    ).toEqual([false, false])
-  })
-
-  it('goes by the task itself when it lists itself', () => {
-    const graphOf = (status: ParsedProjectTask['content']['status']) =>
-      traverseGraph('a', lookupOf([task('a', { blockedBy: ['a'], status })]))
-    for (const [status, cleared] of [
-      ['finished', true],
-      ['to_do', false],
-    ] as const) {
-      const graph = graphOf(status)
-      expect(
-        graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
-      ).toEqual([cleared])
-    }
-  })
-})
-
-describe('clearedOnTop', () => {
-  const edge = (key: string, cleared: boolean) => ({ key, cleared })
-
-  it('draws the cleared edges last, each kind in its own order', () => {
-    const order = clearedOnTop([
-      edge('a', true),
-      edge('b', false),
-      edge('c', true),
-      edge('d', false),
-    ])
-    expect(order.map(({ key }) => key)).toEqual(['b', 'd', 'a', 'c'])
-  })
-
-  it('leaves the edges it’s given as they are', () => {
-    const edges = [edge('a', true), edge('b', false)]
-    clearedOnTop(edges)
-    expect(edges.map(({ key }) => key)).toEqual(['a', 'b'])
-  })
-})
-
 describe('isInGraph', () => {
   it('leaves out only cancelled tasks', () => {
     const shown = (['backlog', 'to_do', 'in_progress', 'finished'] as const)
@@ -707,6 +598,20 @@ describe('isInGraph', () => {
       .every(isInGraph)
     expect(shown).toBe(true)
     expect(isInGraph(task('a', { status: 'cancelled' }))).toBe(false)
+  })
+})
+
+describe('isTintedInGraph', () => {
+  it('tints only finished tasks', () => {
+    expect(isTintedInGraph(task('a', { status: 'finished' }))).toBe(true)
+    for (const status of [
+      'backlog',
+      'to_do',
+      'in_progress',
+      'cancelled',
+    ] as const) {
+      expect(isTintedInGraph(task('a', { status })), status).toBe(false)
+    }
   })
 })
 

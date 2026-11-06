@@ -37,15 +37,24 @@ import type { GestureKeys } from '@monorepo/web/src/rootGesture'
 // change) and covers no arrowhead on the card's edge; the focus ring is
 // drawn over it. Its width comes from `--unblocked-border`, set by the canvas
 // for the zoom. Screen readers get it as part of the title button's name.
+//
+// `tinted` (the Graph's nodes only; the board passes none) is the mark of a
+// finished task (`isTintedInGraph`): a green wash over the card. It replaces
+// the card's background with an opaque colour, so the arrows stay hidden
+// behind the card, and the hover and pressed tints still go over it. It takes
+// no room either. Screen readers get it in the title button's name, like the
+// border.
 export function TaskCard({
   task,
   unblocked = false,
+  tinted = false,
   onOpen,
   onMakeRoot,
   style,
 }: {
   task: ParsedProjectTask
   unblocked?: boolean | undefined
+  tinted?: boolean | undefined
   onOpen: (taskId: string) => void
   onMakeRoot?: ((taskId: string) => void) | undefined
   style?: CSSProperties | undefined
@@ -74,7 +83,7 @@ export function TaskCard({
         open()
       }}
       style={style}
-      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${unblocked ? UNBLOCKED_MARK : ''}`}
+      className={`relative rounded-xl ${tinted ? FINISHED_TINT : 'bg-grouped-secondary'} px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${unblocked ? UNBLOCKED_MARK : ''}`}
     >
       <button
         type="button"
@@ -90,6 +99,7 @@ export function TaskCard({
       >
         {task.content.title}
         {unblocked && <span className="sr-only"> (unblocked)</span>}
+        {tinted && <span className="sr-only"> (finished)</span>}
       </button>
       <TaskSubtitle task={task} />
     </li>
@@ -98,6 +108,11 @@ export function TaskCard({
 
 const UNBLOCKED_MARK =
   '[box-shadow:inset_0_0_0_var(--unblocked-border)_var(--color-label)]'
+
+// How much green is in the tint is the one percentage here. Tailwind reads
+// the class from this text, so it has to stay written out in full.
+const FINISHED_TINT =
+  'bg-[color-mix(in_srgb,var(--color-system-green)_10%,var(--color-grouped-secondary))]'
 
 // The card of a task in a pane (on its board, or in its graph), if it's
 // there

@@ -16,6 +16,13 @@ export function isInGraph(task: ParsedProjectTask): boolean {
   return task.content.status !== 'cancelled'
 }
 
+// Whether a task's card in the Graph gets the green tint, so what's done
+// shows at a glance (the user's words: "done cards could get a green tint").
+// Only finished tasks do. Placeholders aren't tasks, so they never do.
+export function isTintedInGraph(task: ParsedProjectTask): boolean {
+  return task.content.status === 'finished'
+}
+
 // A step along a path from the root: `down` to a blocker of the current
 // task, a row below it; `up` to a task the current one blocks, a row above
 // it (the user's words: "if a node lists other nodes, the other ones go
@@ -44,31 +51,8 @@ export type GraphNode = { id: string; layer: number } & (
   | { kind: 'unreadable' }
 )
 
-// A link between two shown nodes: `from` lists `to` in its `blockedBy`, so
-// `to` is the blocker and `from` the task it blocks
+// A link between two shown nodes: `from` lists `to` in its `blockedBy`
 export type GraphEdge = { from: string; to: string }
-
-// Whether a link no longer holds work back: its blocker (the edge's `to`) is
-// finished. The canvas draws such an edge prominent and the others gray, so
-// cleared links light up like a tech tree's (the user's words: "grey lines
-// instead of dark and prominent instead of solid"). A placeholder
-// (`GraphNode`) can't be seen to be finished, so its links never are. A
-// cancelled blocker has no edge at all (`isInGraph`).
-export function isEdgeCleared(
-  edge: GraphEdge,
-  nodes: readonly GraphNode[]
-): boolean {
-  const blocker = nodes.find((node) => node.id === edge.to)
-  return blocker?.kind === 'task' && blocker.task.content.status === 'finished'
-}
-
-// The edges in the order to draw them: the cleared ones last, so where lines
-// overlap the prominent one is on top. Otherwise in the order given.
-export function clearedOnTop<Edge extends { cleared: boolean }>(
-  edges: readonly Edge[]
-): Edge[] {
-  return [...edges].sort((a, b) => Number(a.cleared) - Number(b.cleared))
-}
 
 export type TaskGraph = {
   // Every node once, in the order the traversal reached them (step by
