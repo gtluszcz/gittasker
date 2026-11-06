@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockerLookup } from '@monorepo/web/src/blockers'
 import { CardSubtitleContext } from '@monorepo/web/src/boardLayout'
 import type { CardSubtitleState } from '@monorepo/web/src/boardLayout'
+import { CycleWarning } from '@monorepo/web/src/components/CycleWarning'
 import { GraphCanvas } from '@monorepo/web/src/components/GraphCanvas'
 import type { GraphCanvasControls } from '@monorepo/web/src/components/GraphCanvas'
 import { PaneToolbar } from '@monorepo/web/src/components/PaneToolbar'
@@ -37,7 +38,9 @@ const ZOOM_SAVE_DELAY = 200
 // (`rootGesture.ts`). Back and Forward go through the pane's earlier
 // roots, like a browser's (`graphHistory.ts`). The canvas zooms (`graphZoom.ts`), from a pinch,
 // Ctrl/Cmd + wheel or the controls row's zoom controls. Live: the graph
-// follows edits to the task files. Every setting is the pane's own
+// follows edits to the task files. A task of a `blockedBy` cycle on the
+// graph brings a warning above the canvas (`CycleWarning`). Every setting
+// is the pane's own
 // (`GraphPaneState`); the board's filters don't apply here.
 export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const { project } = useProject()
@@ -245,24 +248,30 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
         />
       </PaneToolbar>
 
-      {graph === undefined ? (
-        <EmptyGraph missing={root !== undefined} />
-      ) : (
-        // Keyed by root: another root starts with it in view
-        <GraphCanvas
-          key={root}
-          ref={canvas}
-          controls={canvasControls}
-          graph={graph}
-          pan={state.pan}
-          onPanChange={setPan}
-          zoom={zoom}
-          onZoomChange={setZoom}
-          onOpenTask={onOpenTask}
-          onMakeRoot={makeRoot}
-          focusRoot={focusRoot}
-        />
-      )}
+      {/* The warning takes its room from the canvas, never covering it */}
+      <div className="flex h-full flex-col">
+        <CycleWarning graph={graph} />
+        <div className="min-h-0 flex-1">
+          {graph === undefined ? (
+            <EmptyGraph missing={root !== undefined} />
+          ) : (
+            // Keyed by root: another root starts with it in view
+            <GraphCanvas
+              key={root}
+              ref={canvas}
+              controls={canvasControls}
+              graph={graph}
+              pan={state.pan}
+              onPanChange={setPan}
+              zoom={zoom}
+              onZoomChange={setZoom}
+              onOpenTask={onOpenTask}
+              onMakeRoot={makeRoot}
+              focusRoot={focusRoot}
+            />
+          )}
+        </div>
+      </div>
 
       <TaskDialog
         task={openTask && tasksById.get(openTask.id)}

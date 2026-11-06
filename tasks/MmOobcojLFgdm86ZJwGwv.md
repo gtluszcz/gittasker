@@ -2,8 +2,8 @@
 title: Warn about blockedBy cycles in the Graph
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-06T09:48:13.429Z
+status: in_progress
+updatedAt: 2026-11-06T09:54:21.603Z
 createdAt: 2026-11-06T09:45:10.025Z
 summary: >-
   Tasks that block each other in a cycle can never be finished, and only a
