@@ -2,8 +2,8 @@
 title: Switch between dashboard profiles in a project
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-06T10:23:19.593Z
+status: finished
+updatedAt: 2026-11-06T10:24:29.665Z
 createdAt: 2026-11-06T09:39:09.201Z
 summary: >-
   A project now has named profiles of its dashboard: a switcher next to the
@@ -213,7 +213,7 @@ damaged or newer file is now left alone and every save fails with an error
     through a change made right before quitting; the error shows no Electron
     wrapper text; and the same checks with the file changed while the app was
     open.
-- The window narrow check was rerun too: the bar stays inside the window at 1000,
+- The narrow-window check was rerun too: the bar stays inside the window at 1000,
   600, 460 and 360px.
 
 ### Decisions
