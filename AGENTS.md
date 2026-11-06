@@ -721,10 +721,15 @@ filesystem ──▶ server ──(websocket)──▶ web
   rule, which runs around the rows to the blocker above or beside it).
   The same every way, for cycles and a task listing itself (tested
   through the traversal and the layout in `graphBlockers.vi.test.ts`).
-  Lines and arrowheads are gray (`system-gray`), whatever a task's status
-  (the user's words, after trying dashed and then prominent lines: "the
-  arrows should stay gray always"; what's done shows on the cards, below,
-  Finished tasks).
+  **Green links** (task QbokAPJ4k5B4t60IEs2tZ; the user tried dashed,
+  black or white, and only gray lines first): like a tech tree's links,
+  an arrow shows whether it's cleared. Every line is solid. An arrow
+  comes out of the blocker, the edge's `to`, so that's the status that
+  counts (`isEdgeCleared` in `web/src/taskGraph.ts`, tested): line and
+  head are green (`system-green`) when it's `finished` and gray
+  (`system-gray`) otherwise, also from a placeholder, which can't be seen
+  to be finished (a cancelled blocker has no arrow). Where lines overlap,
+  green is on top (`clearedOnTop`, tested).
   **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
   by scrolling (trackpad or wheel) or by dragging the background (a
   grab cursor; nodes keep their clicks), **freely** (review round 1 of
@@ -798,28 +803,24 @@ filesystem ──▶ server ──(websocket)──▶ web
   `findUnblockedTasks` (`web/src/unblockedTasks.ts`, pure and tested),
   read through `selectUnblockedTasks` from all the project's tasks, so
   it's live, once per change to the tasks, and neither the Blockers depths
-  nor what a pane draws can change it. Only the Graph passes `unblocked`
-  to `TaskCard`: the board's cards don't change, and placeholders are
-  never marked. Locked cards aren't dimmed or restyled. The
-  border is an inset `box-shadow` in the `label` colour (black in light,
+  nor what a pane draws can change it. Only the Graph passes a `mark` to
+  `TaskCard` (`graphCardMark`, tested): the board's cards don't change,
+  and placeholders are never marked. Locked cards aren't dimmed or
+  restyled. The border is an inset `box-shadow` in the `label` colour (black in light,
   white in dark), so it takes no room: a card keeps its size and place,
   the layout and pan don't change, and no arrowhead is covered. The focus
   ring is drawn over it. It's 2px at 100% and scales with the card, but
-  never gets thinner than 2 screen pixels (`unblockedBorderWidth`, set by
-  the canvas as `--unblocked-border`), so it reads across a whole graph
+  never gets thinner than 2 screen pixels (`cardBorderWidth`, set by
+  the canvas as `--card-border`), so it reads across a whole graph
   at low zoom. Screen readers get "(unblocked)" in the card's name.
-  **Finished tasks** (task QbokAPJ4k5B4t60IEs2tZ, the user's words: "done
-  cards could get a green tint", reversing "finished tasks are displayed
-  just as all the others"): a finished task's card has a green wash, in
-  both themes. The rule is `isTintedInGraph` (`web/src/taskGraph.ts`,
-  tested), and only the Graph passes `tinted` to `TaskCard`: the board's
-  cards don't change, and placeholders are never tinted. A finished task
-  is never unblocked, so the tint and the border never meet. The tint
-  replaces the card's background with an opaque mix of 10% `system-green`
-  and `grouped-secondary` (a translucent one would show the lines behind
-  the card; the user on 22%: "the green needs to be subtle, more subtle
-  than this"), so the hover and pressed tints go over it, and it takes no
-  room.
+  **Finished tasks** (task QbokAPJ4k5B4t60IEs2tZ, the user's words: "the
+  finished tasks get green border, but stay in their original color",
+  reversing "finished tasks are displayed just as all the others"): a
+  finished task's card has the same border as an unblocked one, in
+  `system-green`, in both themes, its background unchanged. It's the
+  same `mark` on `TaskCard`, so the same width and zoom rule, the same
+  inset shadow and the same rules for the board and placeholders. A
+  finished task is never unblocked, so a card has at most one of the two.
   Screen readers get "(finished)" in the card's name. It's live, and a
   status change moves no card: it changes `updatedAt`, and with it the
   project's task order, so the traversal never uses that order.

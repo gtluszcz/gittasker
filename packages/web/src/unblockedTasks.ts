@@ -43,13 +43,29 @@ export function findUnblockedTasks(
   )
 }
 
-// How thick an unblocked card's border is at 100%, in pixels
-export const UNBLOCKED_BORDER = 2
+// The border a task's card has in the Graph, if any: `unblocked`, it can be
+// started now, or `finished`, it's done (the user's words: "the finished
+// tasks get green border, but stay in their original color")
+export type CardMark = 'unblocked' | 'finished'
+
+// A card's mark, from `unblocked`, the ids of the unblocked tasks. A finished
+// task is never unblocked, so a card has at most one border. Placeholders
+// aren't tasks, so they never have one.
+export function graphCardMark(
+  task: ParsedProjectTask,
+  unblocked: ReadonlySet<string>
+): CardMark | undefined {
+  if (task.content.status === 'finished') return 'finished'
+  return unblocked.has(task.task.id) ? 'unblocked' : undefined
+}
+
+// How thick a marked card's border is at 100%, in pixels
+export const CARD_BORDER = 2
 
 // The border's width in the graph's units (the drawing is laid out at 100%
 // and scaled by `zoom`): it scales with the card, but it's never thinner
-// than `UNBLOCKED_BORDER` on screen, so the marked cards still stand out
+// than `CARD_BORDER` on screen, so the marked cards still stand out
 // when zoomed far out to see the whole graph
-export function unblockedBorderWidth(zoom: number): number {
-  return Math.max(UNBLOCKED_BORDER, UNBLOCKED_BORDER / zoom)
+export function cardBorderWidth(zoom: number): number {
+  return Math.max(CARD_BORDER, CARD_BORDER / zoom)
 }

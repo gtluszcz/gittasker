@@ -9,9 +9,10 @@ import { selectUnblockedTasks } from '@monorepo/web/src/projectSelectors'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
 import {
+  CARD_BORDER,
+  cardBorderWidth,
   findUnblockedTasks,
-  UNBLOCKED_BORDER,
-  unblockedBorderWidth,
+  graphCardMark,
 } from '@monorepo/web/src/unblockedTasks'
 
 // Which tasks the Graph marks as ready to start, from all the project's
@@ -204,15 +205,49 @@ describe('selectUnblockedTasks', () => {
   })
 })
 
-describe('unblockedBorderWidth', () => {
+describe('graphCardMark', () => {
+  it('marks a finished task as finished', () => {
+    expect(graphCardMark(task('a', [], 'finished'), new Set())).toBe('finished')
+  })
+
+  it('marks an unblocked task as unblocked', () => {
+    expect(graphCardMark(task('a', [], 'to_do'), new Set(['a']))).toBe(
+      'unblocked'
+    )
+    expect(graphCardMark(task('a', [], 'backlog'), new Set(['a']))).toBe(
+      'unblocked'
+    )
+  })
+
+  it('leaves any other task unmarked', () => {
+    for (const status of [
+      'backlog',
+      'to_do',
+      'in_progress',
+      'cancelled',
+    ] as const) {
+      expect(graphCardMark(task('a', [], status), new Set()), status).toBe(
+        undefined
+      )
+    }
+  })
+
+  it('gives a card one mark at most', () => {
+    expect(graphCardMark(task('a', [], 'finished'), new Set(['a']))).toBe(
+      'finished'
+    )
+  })
+})
+
+describe('cardBorderWidth', () => {
   it('is the border at 100%, and scales with the card above it', () => {
-    expect(unblockedBorderWidth(1)).toBe(UNBLOCKED_BORDER)
-    expect(unblockedBorderWidth(2)).toBe(UNBLOCKED_BORDER)
+    expect(cardBorderWidth(1)).toBe(CARD_BORDER)
+    expect(cardBorderWidth(2)).toBe(CARD_BORDER)
   })
 
   it('is never thinner than the border on screen when zoomed out', () => {
     for (const zoom of [0.1, 0.25, 0.5, 0.9]) {
-      expect(unblockedBorderWidth(zoom) * zoom).toBeCloseTo(UNBLOCKED_BORDER)
+      expect(cardBorderWidth(zoom) * zoom).toBeCloseTo(CARD_BORDER)
     }
   })
 })

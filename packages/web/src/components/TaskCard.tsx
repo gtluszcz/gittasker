@@ -4,6 +4,7 @@ import { cardSubtitle, SUBTITLE_ITEMS } from '@monorepo/web/src/cardSubtitle'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import { isRootGesture } from '@monorepo/web/src/rootGesture'
 import type { GestureKeys } from '@monorepo/web/src/rootGesture'
+import type { CardMark } from '@monorepo/web/src/unblockedTasks'
 
 // A task's card, as the board shows it in its columns and the Graph view
 // as a node: the title and, under it, the subtitle items chosen with the
@@ -30,31 +31,23 @@ import type { GestureKeys } from '@monorepo/web/src/rootGesture'
 // and the dialog doesn't open), or Shift + Enter on the title button. The
 // browser does nothing else with it: no text selected, no focus moved.
 //
-// `unblocked` (the Graph's nodes only; the board passes none) is the mark of
-// a task that can be started now (`findUnblockedTasks`): a border in the
-// label colour, black or white with the theme. It's an inset shadow, so it
-// takes no room (the card keeps its size, so the Graph's layout doesn't
-// change) and covers no arrowhead on the card's edge; the focus ring is
-// drawn over it. Its width comes from `--unblocked-border`, set by the canvas
-// for the zoom. Screen readers get it as part of the title button's name.
-//
-// `tinted` (the Graph's nodes only; the board passes none) is the mark of a
-// finished task (`isTintedInGraph`): a green wash over the card. It replaces
-// the card's background with an opaque colour, so the arrows stay hidden
-// behind the card, and the hover and pressed tints still go over it. It takes
-// no room either. Screen readers get it in the title button's name, like the
-// border.
+// `mark` (the Graph's nodes only; the board passes none) is a border
+// (`graphCardMark`): `unblocked`, a task that can be started now, in the
+// label colour, black or white with the theme, or `finished`, in green. It's
+// an inset shadow, so it takes no room (the card keeps its size, so the
+// Graph's layout doesn't change) and covers no arrowhead on the card's edge;
+// the focus ring is drawn over it. Its width comes from `--card-border`, set
+// by the canvas for the zoom. Screen readers get it as part of the title
+// button's name.
 export function TaskCard({
   task,
-  unblocked = false,
-  tinted = false,
+  mark,
   onOpen,
   onMakeRoot,
   style,
 }: {
   task: ParsedProjectTask
-  unblocked?: boolean | undefined
-  tinted?: boolean | undefined
+  mark?: CardMark | undefined
   onOpen: (taskId: string) => void
   onMakeRoot?: ((taskId: string) => void) | undefined
   style?: CSSProperties | undefined
@@ -83,7 +76,7 @@ export function TaskCard({
         open()
       }}
       style={style}
-      className={`relative rounded-xl ${tinted ? FINISHED_TINT : 'bg-grouped-secondary'} px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${unblocked ? UNBLOCKED_MARK : ''}`}
+      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${mark === undefined ? '' : MARK_BORDERS[mark]}`}
     >
       <button
         type="button"
@@ -98,21 +91,20 @@ export function TaskCard({
         className="block w-full text-left text-[15px] leading-snug text-label outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-system-blue"
       >
         {task.content.title}
-        {unblocked && <span className="sr-only"> (unblocked)</span>}
-        {tinted && <span className="sr-only"> (finished)</span>}
+        {mark !== undefined && <span className="sr-only"> ({mark})</span>}
       </button>
       <TaskSubtitle task={task} />
     </li>
   )
 }
 
-const UNBLOCKED_MARK =
-  '[box-shadow:inset_0_0_0_var(--unblocked-border)_var(--color-label)]'
-
-// How much green is in the tint is the one percentage here. Tailwind reads
-// the class from this text, so it has to stay written out in full.
-const FINISHED_TINT =
-  'bg-[color-mix(in_srgb,var(--color-system-green)_10%,var(--color-grouped-secondary))]'
+// Each mark's border, one shadow in two colours. Tailwind reads the classes
+// from this text, so they stay written out in full.
+const MARK_BORDERS: Readonly<Record<CardMark, string>> = {
+  unblocked: '[box-shadow:inset_0_0_0_var(--card-border)_var(--color-label)]',
+  finished:
+    '[box-shadow:inset_0_0_0_var(--card-border)_var(--color-system-green)]',
+}
 
 // The card of a task in a pane (on its board, or in its graph), if it's
 // there

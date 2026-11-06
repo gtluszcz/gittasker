@@ -1,16 +1,17 @@
 ---
-title: Tint finished tasks green in the Graph
+title: Show finished tasks and their links in green in the Graph
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-06T16:01:03.057Z
+status: finished
+updatedAt: 2026-11-06T16:04:28.168Z
 createdAt: 2026-11-06T11:28:25.799Z
 summary: >-
-  The Graph's finished tasks get a subtle green tint on their cards, in both
-  themes, and every arrow is gray whatever its blocker's status. Dashed and then
-  prominent arrows were tried and dropped after the user's reviews. It's live
-  and moves no card: the tasks a blocker blocks are now followed by id, since
-  the project's task order follows updatedAt and finishing a task used to
+  In the Graph, a finished task's card has a green border, built like the
+  unblocked border, and arrows out of a finished blocker are solid green, all
+  others solid gray, with green drawn on top. Dashed lines, black or white lines
+  and a green card tint were tried and dropped after the user's reviews. It's
+  live and moves no card: the tasks a blocker blocks are now followed by id,
+  since the project's task order follows updatedAt and finishing a task used to
   reorder them. The board's cards don't change.
 areas: [web]
 tags: [graph]
@@ -81,28 +82,34 @@ are still holding work back, without following each one to read a card.
 
 ### Summary
 
-Done, PR open. After two rounds of review, every arrow on the Graph is gray
-whatever its blocker's status, and finished tasks' cards have a subtle green
-tint. This replaces the definition's rule for the arrows (below, Decisions),
-and the definition is left as written. It updates live without moving a card.
-`yarn lint` and `yarn test` pass. The status change was checked through
-websocket messages, not a real task file (below, How it was checked).
+Done, PR open. After several rounds of review, arrows on the Graph are solid
+green out of a finished blocker and solid gray out of any other, and a finished
+task's card has a green border. This replaces the definition's rule (below,
+Decisions), and the definition is left as written. It updates live without
+moving a card. `yarn lint` and `yarn test` pass. The status change was checked
+through websocket messages, not a real task file (below, How it was checked).
 
 ### What was done
 
-- Every line and arrowhead is `system-gray` instead of red.
-- A finished task's card in the Graph has a green tint, by a pure rule,
-  `isTintedInGraph`. Only the Graph asks for it, so the board's cards don't
-  change, and placeholders aren't tasks, so they're never tinted.
-- Screen readers get "(finished)" in the card's name, like "(unblocked)",
-  since the tint alone wouldn't reach them.
+- A pure rule, `isEdgeCleared`, reads the status of the edge's `to`, the
+  blocker: an edge runs from the task that lists a blocker to the blocker,
+  whichever way the traversal followed it. A placeholder is never cleared.
+- Line and head are `system-green` when the edge is cleared and `system-gray`
+  otherwise, instead of red. `clearedOnTop` draws the green edges last, and the
+  invisible hit areas follow the same order.
+- A finished task's card has the unblocked border's mechanism in
+  `system-green`: `TaskCard` now takes one `mark`, `unblocked` or `finished`,
+  chosen by a pure rule, `graphCardMark`. Only the Graph passes one, so the
+  board's cards don't change. The border's width names became neutral
+  (`cardBorderWidth`, `--card-border`), since they now serve both.
+- Screen readers get "(finished)" in the card's name, like "(unblocked)".
 - Fixed a card order bug that would have broken "no card moves" (below, Key
   findings).
-- `AGENTS.md` describes the gray arrows, the tint and the traversal's order.
-- Earlier versions, all gone: arrows dashed or solid by their blocker's status
-  (`edgeDashes`, butt caps, the line's path reversed), then gray or prominent
-  (`isEdgeCleared`, `clearedOnTop`). The edge drawing is as it was before this
-  task, but for the colour.
+- `AGENTS.md` describes the green links, the finished border and the
+  traversal's order.
+- Earlier versions, all gone: dashed lines (`edgeDashes`, butt caps, the
+  line's path reversed), black or white lines, gray lines only and a green
+  card tint. The edge path code is as it is on `main`.
 
 ### Key findings
 
@@ -112,10 +119,9 @@ websocket messages, not a real task file (below, How it was checked).
   jumped to the front of its siblings and the cards swapped places. A test
   failed on this before the fix. They now go by id. Blockers followed down
   were never affected: they use the `blockedBy` list's order.
-- The tint has to be an opaque colour. A translucent green over the card
-  would let the arrows behind it show through, since cards are drawn over the
-  lines. So it's a mix of green and the card's own background, which replaces
-  that background, and the hover and pressed tints still go over it.
+- Outdated, from the tint, in case it ever comes back: it has to be an opaque
+  colour, since a translucent green would let the arrows behind the card show
+  through.
 - Outdated, from the dashed version, in case dashes ever come back: round
   line caps close the gaps when zoomed out, since each cap adds half the
   line's width to both ends of a dash, and at 10% the line is 10 graph units
@@ -127,40 +133,46 @@ websocket messages, not a real task file (below, How it was checked).
 
 ### Decisions
 
-- **The user's latest review of PR 62:** "you know what the arrows should stay
-  gray always, but done cards could get a green tint". This overrides the
-  definition and the review before it, and the definition is left as written.
-  It also reverses the user's earlier "finished tasks are displayed just as
-  all the others".
-- **How strong the tint is:** 10% `system-green` mixed into the card's
-  background, the one percentage in the tint's class. The user, watching 22%
-  in dev: "the green needs to be subtle, more subtle than this".
-- The tint is only in the Graph (the orchestrator's default), like the
-  unblocked border.
-- The review before it, now replaced: "I was wrong, the dashed lines don't
-  look good, I suggest grey lines instead of dark and prominent instead of
-  solid".
+- **The user's latest review of PR 62:** "okay the dashed lines stay gray the
+  solid lines become green, the finished tasks get green border, but stay in
+  their original color". Then a correction, as that first read as bringing
+  dashes back: "no no, out of the blocker arrow is gray solid". So dashes stay
+  dropped: an arrow out of a blocker that isn't finished, or a placeholder, is
+  solid gray, and one out of a finished blocker is solid green. This overrides
+  the definition and the reviews before it, and the definition is left as
+  written. It also reverses the user's earlier "finished tasks are displayed
+  just as all the others".
+- Where lines overlap, green is drawn over gray (the orchestrator's default).
+- The green border is only in the Graph, like the unblocked border.
+- The reviews before it, now replaced, newest first: the tint at 22% ("the
+  green needs to be subtle, more subtle than this"), then at any strength; "you
+  know what the arrows should stay gray always, but done cards could get a
+  green tint"; "I was wrong, the dashed lines don't look good, I suggest grey
+  lines instead of dark and prominent instead of solid".
 - Ordered the blocked tasks by id rather than `createdAt`: ids are always
   unique, so there are no ties to settle. The order above a blocker can
   differ once from what it was.
 
 ### How it was checked
 
-- Logic tests: the tint's rule for every status (a finished task never being
-  unblocked was already tested); a graph and its layout staying the same with
-  any one task finished.
+- Logic tests: `isEdgeCleared` for every status, both traversal directions,
+  chains, placeholders and a task listing itself; green edges drawn last;
+  `graphCardMark` for every status, a card having one mark at most; a graph and
+  its layout staying the same with any one task finished.
 - One-off, not committed: the built web page in headless Chrome, against a
   throwaway fake server sending the websocket's messages. Confirmed in both
-  themes: only finished tasks' cards are tinted, not a placeholder or a task
-  with the unblocked border, and every arrow is the same gray. On a tinted
-  card: the hover and pressed tints, the other cards dimming, a click opening
-  the dialog, the focus coming back when it closes, and Shift+click making it
-  the root. Live finish and reopen messages changed the tint and the border
-  with every card's position and size unchanged. Looked at screenshots at
-  100% in both themes and at 25%.
+  themes, for each arrow by the cards at its ends: green or gray by its
+  blocker, line and head, nothing dashed, green drawn after gray. Only finished
+  cards have the green border, with their background unchanged, and neither a
+  placeholder nor the unblocked card has it. On a finished card: the hover and
+  pressed tints, the other cards dimming, a click opening the dialog, the focus
+  coming back with the ring drawn over the border, and Shift+click making it
+  the root. Live finish and reopen messages changed the card's border and the
+  arrow out of it, with every card's position and size unchanged. The border
+  is 2 screen pixels at 25%. Looked at screenshots at 100% in both themes and
+  at 25%.
 - **Not checked:** the path from a real task file through the real server
-  and watcher, the Electron app, drags on the canvas, and a tinted card's focus
-  ring (the focus came back to it, but no screenshot shows the ring). A
+  and watcher, the Electron app, and drags on the canvas. A
   throwaway git repo for the real server was refused by the worktree guard,
   so the fake server stood in for it. That path isn't changed here, and the
   page got the same `task.changed` messages.
