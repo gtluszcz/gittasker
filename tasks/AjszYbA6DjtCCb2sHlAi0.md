@@ -2,8 +2,8 @@
 title: Remember each project's dashboard setup
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-06T09:17:37.190Z
+status: in_progress
+updatedAt: 2026-11-06T09:29:35.345Z
 createdAt: 2026-11-06T08:47:26.629Z
 summary: >-
   Each project now opens with the dashboard it was left with: panes, split
@@ -123,7 +123,11 @@ all of it is lost on a reload or a restart.
 
 ### Summary
 
-Finished. A project's dashboard comes back as it was left after navigating, a
+Reopened for review: the user decided the format version goes on the file,
+not on each project ("should be version per file, no version per project
+needed"). The sections below describe the first design until this is done.
+
+A project's dashboard comes back as it was left after navigating, a
 reload and a restart, in the browser and in Electron, and each project keeps
 its own. Checked in the real app in both hosts, and with the checks below.
 
