@@ -844,6 +844,31 @@ filesystem ──▶ server ──(websocket)──▶ web
   click handling stay untouched), and cards are dimmed by setting
   `data-dimmed` on the list's items, both by the items' order (the
   nodes' order, like their measuring), styled by the list's classes.
+  **Unblocked tasks** (task PK60JGuYFi1TvovgozhHV, the user's words: "I do
+  want the cards that are unblocked to be highlighted with a border in
+  prominent color (white/black)" and "this is supposed to feel like a
+  tech tree in a game, that you unblock as you progress"): the border is
+  a tech tree node's "available to unlock" state, showing what to do next
+  and what can be done in parallel. A task is unblocked when its status
+  is `backlog` or `to_do` and every task in its `blockedBy` is `finished`
+  (none counts); `in_progress`, `finished` and `cancelled` tasks never
+  are. A cancelled blocker doesn't block (the Graph's own rule,
+  `isInGraph`), an id with no task or an unreadable file does, since it
+  can't be seen to be finished, and a task in a `blockedBy` cycle is
+  never unblocked, even with its blockers finished. The rule is
+  `findUnblockedTasks` (`web/src/unblockedTasks.ts`, pure and tested),
+  read through `selectUnblockedTasks` from all the project's tasks, so
+  it's live, once per change to the tasks, and neither the Links settings
+  nor what a pane draws can change it. Only the Graph passes `unblocked`
+  to `TaskCard`: the board's cards don't change, and placeholders are
+  never marked. Locked and finished cards aren't dimmed or restyled. The
+  border is an inset `box-shadow` in the `label` colour (black in light,
+  white in dark), so it takes no room: a card keeps its size and place,
+  the layout and pan don't change, and no arrowhead is covered. The focus
+  ring is drawn over it. It's 2px at 100% and scales with the card, but
+  never gets thinner than 2 screen pixels (`unblockedBorderWidth`, set by
+  the canvas as `--unblocked-border`), so it reads across a whole graph
+  at low zoom. Screen readers get "(unblocked)" in the card's name.
   **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside
@@ -1465,7 +1490,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
   board toolbar's steps, the Graph's traversal, rows, layout, two-way related
   links, edge paths,
-  edge hover, `blockedBy` cycles, root search and zoom, repo links, the
+  edge hover, `blockedBy` cycles, unblocked tasks, root search and zoom,
+  repo links, the
   dashboard setup's
   format, profiles and saving, the project
   store with a fake socket and fake timers); the `Task` watcher,

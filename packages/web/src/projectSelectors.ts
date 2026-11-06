@@ -7,6 +7,7 @@ import type {
 import { findBlockedByCycles } from '@monorepo/web/src/blockedByCycles'
 import type { BlockedByCycle } from '@monorepo/web/src/blockedByCycles'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
+import { findUnblockedTasks } from '@monorepo/web/src/unblockedTasks'
 
 // Derived views of a project's live state (`ProjectState`), for the
 // dashboard. Each selector is memoized on `state.worktrees`, which keeps its
@@ -126,4 +127,12 @@ export const selectBoardTasks = createSelector(
 export const selectBlockedByCycles = createSelector(
   [selectBoardTasks],
   ({ tasks }): readonly BlockedByCycle[] => findBlockedByCycles(tasks)
+)
+
+// The ids of the tasks that can be started now (`findUnblockedTasks`), from
+// all the project's tasks, whatever a pane shows: worked out once per change
+// to the tasks, like the cycles
+export const selectUnblockedTasks = createSelector(
+  [selectBoardTasks, selectBlockedByCycles],
+  ({ tasks }, cycles): ReadonlySet<string> => findUnblockedTasks(tasks, cycles)
 )

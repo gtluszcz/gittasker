@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
 import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
@@ -39,6 +39,7 @@ import type {
   LinkKind,
   TaskGraph,
 } from '@monorepo/web/src/taskGraph'
+import { unblockedBorderWidth } from '@monorepo/web/src/unblockedTasks'
 
 // A task node's width: a board column's (16rem), so a node is a board card
 // as the narrowest column draws it
@@ -89,6 +90,7 @@ export function GraphCanvas({
   ref,
   controls,
   graph,
+  unblocked,
   pan,
   onPanChange,
   zoom,
@@ -101,6 +103,9 @@ export function GraphCanvas({
   ref: RefObject<HTMLDivElement | null>
   controls: RefObject<GraphCanvasControls | null>
   graph: TaskGraph
+  // The ids of the tasks whose cards are marked (`findUnblockedTasks`). The
+  // mark changes how a card looks, never its size, so nothing here moves.
+  unblocked: ReadonlySet<string>
   // The pan the canvas opens with; `undefined`: a new root's start
   // (`startView`), once the graph is laid out
   pan: GraphPan | undefined
@@ -231,6 +236,11 @@ export function GraphCanvas({
             <ul
               ref={list}
               aria-label="Tasks in the graph"
+              style={
+                {
+                  '--unblocked-border': `${String(unblockedBorderWidth(zoom))}px`,
+                } as CSSProperties
+              }
               className={`[&>li]:cursor-default ${DIM_NODES}`}
             >
               {graph.nodes.map((node) => {
@@ -240,6 +250,7 @@ export function GraphCanvas({
                   <TaskCard
                     key={node.id}
                     task={node.task}
+                    unblocked={unblocked.has(node.id)}
                     onOpen={onOpenTask}
                     onMakeRoot={onMakeRoot}
                     style={style}
