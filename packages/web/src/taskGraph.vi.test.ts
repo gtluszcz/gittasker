@@ -3,6 +3,7 @@ import type { TaskDto } from '@monorepo/server/src/messages'
 import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
+  clearedOnTop,
   DEFAULT_GRAPH_RULES,
   isEdgeCleared,
   isInGraph,
@@ -676,6 +677,26 @@ describe('isEdgeCleared', () => {
         graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
       ).toEqual([cleared])
     }
+  })
+})
+
+describe('clearedOnTop', () => {
+  const edge = (key: string, cleared: boolean) => ({ key, cleared })
+
+  it('draws the cleared edges last, each kind in its own order', () => {
+    const order = clearedOnTop([
+      edge('a', true),
+      edge('b', false),
+      edge('c', true),
+      edge('d', false),
+    ])
+    expect(order.map(({ key }) => key)).toEqual(['b', 'd', 'a', 'c'])
+  })
+
+  it('leaves the edges it’s given as they are', () => {
+    const edges = [edge('a', true), edge('b', false)]
+    clearedOnTop(edges)
+    expect(edges.map(({ key }) => key)).toEqual(['a', 'b'])
   })
 })
 

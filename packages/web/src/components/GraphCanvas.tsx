@@ -9,7 +9,7 @@ import {
 import type { CSSProperties, RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
-import { EDGE_WIDTH, edgeDashes, edgeShape } from '@monorepo/web/src/edgePath'
+import { EDGE_WIDTH, edgeShape } from '@monorepo/web/src/edgePath'
 import type { EdgeShape } from '@monorepo/web/src/edgePath'
 import {
   dimmedNodes,
@@ -32,7 +32,7 @@ import {
   zoomAround,
 } from '@monorepo/web/src/graphZoom'
 import type { ViewPoint } from '@monorepo/web/src/graphZoom'
-import { isEdgeCleared } from '@monorepo/web/src/taskGraph'
+import { clearedOnTop, isEdgeCleared } from '@monorepo/web/src/taskGraph'
 import type {
   GraphEdge,
   GraphNode,
@@ -313,22 +313,20 @@ const DIMMED_EDGES = 'opacity-40'
 // finished (`isEdgeCleared`)
 type DrawnEdge = { key: string; shape: EdgeShape; cleared: boolean }
 
-// The edges, under the nodes: each a rounded orthogonal gray line, with an
-// arrowhead pointing from the blocker to the blocked task, the line solid
-// when its blocker is finished and dashed when it isn't, the arrowhead
-// solid either way. Decoration only (hidden from screen readers). Scaled
-// with the drawing, but a line is never thinner than a screen pixel and its
-// dashes never shorter than a few (`edgeDashes`), so the edges stay visible,
-// and dashed, when zoomed far out.
+// The edges, under the nodes: each a rounded orthogonal line, with an
+// arrowhead pointing from the blocker to the blocked task, gray while its
+// blocker isn't finished and prominent once it is, those drawn on top
+// (`clearedOnTop`). Decoration only (hidden from screen readers). Scaled
+// with the drawing, but a line is never thinner than a screen pixel, so
+// the edges stay visible when zoomed far out.
 //
 // Hovering lights what's hovered and dims everything else
 // (`graphHover.ts`): over a line (within `EDGE_HIT_WIDTH` screen pixels of
 // it: an invisible wider stroke over each line, drawn in the same order,
-// so where two overlap the one drawn on top wins, and never dashed, so a
-// dashed line's gaps react too), the line and the two cards at its ends;
-// over a card (placeholders too), the card, its lines and the cards at
-// their other ends. Cards are drawn over the lines, so on both, it's the
-// card. The lit lines are drawn again on top of the
+// so where two overlap the one drawn on top wins), the line and the two
+// cards at its ends; over a card (placeholders too), the card, its lines
+// and the cards at their other ends. Cards are drawn over the lines, so
+// on both, it's the card. The lit lines are drawn again on top of the
 // others, so they can be followed along their whole route. The hover is
 // this component's own state: hovering re-renders only the edges (the
 // lines themselves are memoized, so only the dimming changes), never the
@@ -378,22 +376,16 @@ function Edges({
       const cleared = isEdgeCleared(edge, nodes)
       shapes.push({ key: edgeKey(edge), shape, cleared })
     })
-    return shapes
+    return clearedOnTop(shapes)
   }, [edges, layout, nodes])
 
   const strokeWidth = Math.max(EDGE_WIDTH, 1 / zoom)
-  const dashes = edgeDashes(zoom)
   const lines = useMemo(
     () =>
       drawn.map((edge) => (
-        <EdgeLine
-          key={edge.key}
-          edge={edge}
-          strokeWidth={strokeWidth}
-          dashes={dashes}
-        />
+        <EdgeLine key={edge.key} edge={edge} strokeWidth={strokeWidth} />
       )),
-    [drawn, strokeWidth, dashes]
+    [drawn, strokeWidth]
   )
   const hitWidth = edgeHitWidth(zoom)
   const hitAreas = useMemo(
@@ -487,30 +479,22 @@ function Edges({
         : drawn
             .filter((edge) => highlight.edges.has(edge.key))
             .map((edge) => (
-              <EdgeLine
-                key={edge.key}
-                edge={edge}
-                strokeWidth={strokeWidth}
-                dashes={dashes}
-              />
+              <EdgeLine key={edge.key} edge={edge} strokeWidth={strokeWidth} />
             ))}
       <g>{hitAreas}</g>
     </svg>
   )
 }
 
-// One edge's line and arrowhead. No round line caps: on a dashed line they
-// would grow every dash by the line's width, closing the gaps when zoomed
-// far out.
+// One edge's line and arrowhead: `label` (black in the light theme, white in
+// the dark one, like an unblocked card's border) once its blocker is
+// finished, otherwise gray
 function EdgeLine({
   edge,
   strokeWidth,
-  dashes,
 }: {
   edge: DrawnEdge
   strokeWidth: number
-  // `stroke-dasharray` for a line whose blocker isn't finished
-  dashes: string
 }) {
   return (
     <g>
@@ -518,10 +502,13 @@ function EdgeLine({
         d={edge.shape.line}
         fill="none"
         strokeWidth={strokeWidth}
-        strokeDasharray={edge.cleared ? undefined : dashes}
-        className="stroke-system-gray"
+        strokeLinecap="round"
+        className={edge.cleared ? 'stroke-label' : 'stroke-system-gray'}
       />
-      <path d={edge.shape.arrow} className="fill-system-gray" />
+      <path
+        d={edge.shape.arrow}
+        className={edge.cleared ? 'fill-label' : 'fill-system-gray'}
+      />
     </g>
   )
 }

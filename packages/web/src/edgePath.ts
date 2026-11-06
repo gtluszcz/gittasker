@@ -8,8 +8,8 @@ import type { Point } from '@monorepo/web/src/graphLayout'
 // points from the blocking node to the blocked"). Pure, for the tests.
 
 export type EdgeShape = {
-  // The line, `d` of a stroked path: from the arrowhead's base to the end
-  // of the route, so a dashed line's first dash touches the arrowhead
+  // The line, `d` of a stroked path: from the end of the route to the
+  // arrowhead's base
   line: string
   // The arrowhead, `d` of a filled path: a triangle whose tip is the
   // route's first point
@@ -26,46 +26,32 @@ export const ARROW_WIDTH = 7
 // A corner's radius, at most: less where a segment is too short for it
 export const CORNER_RADIUS = 8
 
-// A dashed line's dashes and the gaps between them, at 100%
-export const EDGE_DASH = { dash: 6, gap: 4 }
-
-// The same, on screen, at least: zoomed far out a line has to stay dashed
-// rather than blur into a solid one, also where it's only a few pixels long
-export const EDGE_DASH_MIN = { dash: 3, gap: 2 }
-
-// A dashed line's `stroke-dasharray`, in the graph's units (the drawing is
-// laid out at 100% and scaled by `zoom`): it scales with the drawing, until
-// it reaches `EDGE_DASH_MIN` on screen
-export function edgeDashes(zoom: number): string {
-  const { dash, gap } = EDGE_DASH
-  const least = EDGE_DASH_MIN
-  return `${String(Math.max(dash, least.dash / zoom))} ${String(Math.max(gap, least.gap / zoom))}`
-}
-
 export function edgeShape(
   points: readonly Point[],
   radius: number = CORNER_RADIUS
 ): EdgeShape | undefined {
-  const route = withoutRepeats(points)
-  const tip = route[0]
-  const next = route[1]
-  if (tip === undefined || next === undefined) return undefined
-  // The direction of the first segment, toward the tip
-  const length = distance(next, tip)
-  const dx = (tip.x - next.x) / length
-  const dy = (tip.y - next.y) / length
-  // The line starts at the arrowhead's base (or where the first segment
-  // ends, when it's shorter than the arrowhead)
+  // The arrowhead's end last: a route drawn backwards is the same line
+  const route = withoutRepeats(points).reverse()
+  if (route.length < 2) return undefined
+  const last = route.at(-1)
+  const before = route.at(-2)
+  if (last === undefined || before === undefined) return undefined
+  // The direction of the last segment, toward the tip
+  const length = distance(before, last)
+  const dx = (last.x - before.x) / length
+  const dy = (last.y - before.y) / length
+  // The line stops at the arrowhead's base (or where the last segment
+  // starts, when it's shorter than the arrowhead)
   const back = Math.min(ARROW_LENGTH, length)
-  const base = { x: tip.x - dx * back, y: tip.y - dy * back }
+  const base = { x: last.x - dx * back, y: last.y - dy * back }
   const half = ARROW_WIDTH / 2
   const arrow = [
-    `M${format(tip.x)} ${format(tip.y)}`,
+    `M${format(last.x)} ${format(last.y)}`,
     `L${format(base.x - dy * half)} ${format(base.y + dx * half)}`,
     `L${format(base.x + dy * half)} ${format(base.y - dx * half)}`,
     'Z',
   ].join('')
-  return { line: roundedPath([base, ...route.slice(1)], radius), arrow }
+  return { line: roundedPath([...route.slice(0, -1), base], radius), arrow }
 }
 
 // A path through `points` with each corner rounded (a quadratic curve,
