@@ -12,7 +12,8 @@ import { INITIAL_GRAPH_PANE } from '@monorepo/web/src/graphPane'
 // What a view's component gets: its pane's state for the view, and a way
 // to change it (from the state it has then). The state is the view's own
 // settings, kept by the pane screen: a split copies it to the new pane,
-// and it lasts as long as the screen (never stored).
+// and it's saved with the project's dashboard setup (`dashboardSetup/`,
+// which has the stored form of each view's state).
 export type PaneViewProps<State> = {
   state: State
   setState: (change: (state: State) => State) => void

@@ -17,6 +17,16 @@ const native: Native = {
   // main process writes it
   copyToClipboard: (text) =>
     ipcRenderer.invoke(IpcChannel.copyToClipboard, text) as Promise<void>,
+  readDashboard: (projectId) =>
+    ipcRenderer.invoke(IpcChannel.readDashboard, projectId) as Promise<
+      string | null
+    >,
+  writeDashboard: (projectId, setup) =>
+    ipcRenderer.invoke(
+      IpcChannel.writeDashboard,
+      projectId,
+      setup
+    ) as Promise<void>,
 }
 
 contextBridge.exposeInMainWorld('native', native)

@@ -4,6 +4,7 @@ import {
   createRouter,
   notFound,
 } from '@tanstack/react-router'
+import { readSetup } from '@monorepo/web/src/dashboardSetup/setupStore'
 import { Dashboard } from '@monorepo/web/src/pages/Dashboard'
 import { PageNotFound, ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import { Pending } from '@monorepo/web/src/pages/Pending'
@@ -57,7 +58,8 @@ const projectRoute = createRoute({
   path: '/projects/$projectId',
   // Connects (once per project) and waits for the first snapshot, so the
   // dashboard never renders empty. It returns the store, and the page reads
-  // live state from it.
+  // live state from it, with the project's dashboard setup, read after the
+  // server has said the project exists.
   loader: async ({ context, params }) => {
     const store = context.projectStores.get(params.projectId)
     try {
@@ -70,7 +72,8 @@ const projectRoute = createRoute({
       }
       throw error
     }
-    return { store }
+    const setup = await readSetup(params.projectId)
+    return { store, projectId: params.projectId, setup }
   },
   // Leaving a project closes its socket, so the server stops watching it.
   // The router runs these hooks per route, not per match: going from one

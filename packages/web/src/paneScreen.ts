@@ -1,5 +1,11 @@
-import { createContext, useContext } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
+import type { SetupStore } from '@monorepo/web/src/dashboardSetup/setupStore'
 import type { PaneNode, PaneSizes } from '@monorepo/web/src/paneTree'
 import type { PaneContent } from '@monorepo/web/src/paneViews'
 
@@ -9,24 +15,47 @@ export type PaneScreen = PaneNode<PaneContent>
 
 export type PaneScreenState = {
   screen: PaneScreen
-  setScreen: Dispatch<SetStateAction<PaneScreen>>
+  setScreen: SetupStore['setScreen']
 }
 
-// The screen's state lives in `Root` (`pages/Root.tsx`), never stored
-// anywhere (like the theme): navigating, to another project too, keeps
-// the arrangement and every pane's settings, and a reload starts with one
-// board pane. In its own module so React hot reload keeps working for the
-// pages.
-export const PaneScreenContext = createContext<PaneScreenState | undefined>(
+// The current project's dashboard setup, for everything on its page:
+// `PaneScreenProvider` provides it, and every change made through
+// `usePaneScreen` is saved (`dashboardSetup/setupStore.ts`). In its own
+// module so React hot reload keeps working for the pages.
+export const PaneScreenContext = createContext<SetupStore | undefined>(
   undefined
 )
 
-export function usePaneScreen(): PaneScreenState {
-  const state = useContext(PaneScreenContext)
-  if (state === undefined) {
-    throw new Error('usePaneScreen needs the PaneScreenContext of Root')
+function useSetupStore(): SetupStore {
+  const store = useContext(PaneScreenContext)
+  if (store === undefined) {
+    throw new Error('The pane screen needs a PaneScreenProvider')
   }
-  return state
+  return store
+}
+
+export function usePaneScreen(): PaneScreenState {
+  const store = useSetupStore()
+  const screen = useSyncExternalStore(store.subscribe, store.getScreen)
+  return { screen, setScreen: store.setScreen }
+}
+
+// Runs `commit` before every immediate save, for a view that holds a change
+// back from the screen for a moment: it puts that change on the screen, so
+// leaving the page right after it loses nothing.
+export function useBeforeSave(commit: () => void) {
+  const store = useSetupStore()
+  const latest = useRef(commit)
+  useLayoutEffect(() => {
+    latest.current = commit
+  })
+  useLayoutEffect(
+    () =>
+      store.beforeSave(() => {
+        latest.current()
+      }),
+    [store]
+  )
 }
 
 // Where a pane's view puts its controls (`PaneToolbar`): their own row,

@@ -34,11 +34,7 @@ import type {
   BoardPaneState,
   CardSubtitleState,
 } from '@monorepo/web/src/boardLayout'
-import {
-  closedIn,
-  columnKey,
-  toggleColumn,
-} from '@monorepo/web/src/closedColumns'
+import { columnKey, toggleColumn } from '@monorepo/web/src/closedColumns'
 import { ResetButton } from '@monorepo/web/src/components/BoardFilters'
 import { BoardToolbar } from '@monorepo/web/src/components/BoardToolbar'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
@@ -56,8 +52,6 @@ import type {
 import { folderName } from '@monorepo/web/src/projectsQuery'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
-const NO_FILTERS: readonly BoardFilter<BoardFieldId>[] = []
-
 // The Board view of a pane (`paneViews.ts`): one kanban board for the
 // whole project, each task once (its newest copy, `selectBoardTasks`),
 // only those matching the toolbar's filters, grouped into columns and
@@ -71,20 +65,12 @@ const NO_FILTERS: readonly BoardFilter<BoardFieldId>[] = []
 export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
   const { project } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
-  const { grouping, layout, subtitle } = state
-  // The filters, for the project they were set on: another project starts
-  // with none
-  const projectId = project?.id
-  const filters =
-    projectId !== undefined && state.filters?.projectId === projectId
-      ? state.filters.filters
-      : NO_FILTERS
+  const { grouping, layout, subtitle, filters } = state
   const setFilters = useCallback(
     (filters: readonly BoardFilter<BoardFieldId>[]) => {
-      if (projectId === undefined) return
-      setState((current) => ({ ...current, filters: { projectId, filters } }))
+      setState((current) => ({ ...current, filters }))
     },
-    [projectId, setState]
+    [setState]
   )
   const boardLayout = useMemo<BoardLayoutState>(
     () => ({
@@ -159,20 +145,19 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
   const noMatches = filters.length > 0 && shownTasks.length === 0
   // No task at all, and no filter to blame: the board would have no columns
   const noTasks = filters.length === 0 && shownTasks.length === 0
-  // The columns closed with their chevrons, for this project
+  // The columns closed with their chevrons
   const closedColumns = useMemo(
-    () => closedIn(state.closedColumns, projectId ?? ''),
-    [state.closedColumns, projectId]
+    () => new Set(state.closedColumns),
+    [state.closedColumns]
   )
   const onToggleColumn = useCallback(
     (key: string) => {
-      if (projectId === undefined) return
       setState((current) => ({
         ...current,
-        closedColumns: toggleColumn(current.closedColumns, projectId, key),
+        closedColumns: toggleColumn(current.closedColumns, key),
       }))
     },
-    [projectId, setState]
+    [setState]
   )
   // The task shown in the dialog, and the card that opened it (where the
   // focus goes back to). Only the id: the task itself is read live, so the
@@ -215,15 +200,13 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
             {noMatches && (
               <NoMatches
                 onReset={() => {
-                  setFilters(NO_FILTERS)
+                  setFilters([])
                 }}
               />
             )}
             {noTasks && <NoTasks />}
-            {/* Keyed by project: another project's board starts afresh.
-                Hidden, not removed, when it has no columns */}
+            {/* Hidden, not removed, when it has no columns */}
             <Board
-              key={project.id}
               hidden={noMatches || noTasks}
               columns={columns}
               columnFieldId={grouping.columns}

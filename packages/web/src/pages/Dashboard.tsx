@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useLoaderData } from '@tanstack/react-router'
 import { PaneScreen } from '@monorepo/web/src/components/PaneScreen'
+import { PaneScreenProvider } from '@monorepo/web/src/components/PaneScreenProvider'
 import { TopBarContent } from '@monorepo/web/src/components/TopBarContent'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
@@ -20,12 +21,24 @@ const connectionDot: Record<ConnectionStatus, string> = {
 }
 
 // `/projects/$projectId`. The route's loader has waited for the first
-// snapshot; from here on the store's live state is shown. The way back,
+// snapshot and read the project's dashboard setup, which this page holds
+// (keyed by project: each has its own, and another project starts from its
+// own).
+export function Dashboard() {
+  const { projectId, setup } = useLoaderData({ from: '/projects/$projectId' })
+  return (
+    <PaneScreenProvider key={projectId} projectId={projectId} setup={setup}>
+      <ProjectPage />
+    </PaneScreenProvider>
+  )
+}
+
+// From here on the store's live state is shown. The way back,
 // the project's name and the connection sit on the left of the slim top
 // bar (`TopBarContent`); under it, the screen of panes (`PaneScreen`)
 // fills the rest of the window edge to edge (the user's request), each
 // pane with its own view (the board) and scrolling its own content.
-export function Dashboard() {
+function ProjectPage() {
   const { project, status, error } = useProject()
 
   // After a reconnect, the server may no longer know the project

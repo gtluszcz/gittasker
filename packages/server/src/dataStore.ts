@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 // What `<dataDir>/data.json` holds. Top-level keys other than `projects`
 // are kept as they are when the file is rewritten.
@@ -27,6 +27,21 @@ export type DataStore = {
   update: <T>(change: (data: StoredData) => T) => Promise<T>
 }
 
+// Writes `data` to `file` as JSON, making its folder if needed. Atomic: a
+// crash leaves either the old file or the new one, never half of one, and
+// two processes writing at once each leave a whole file.
+export async function writeJsonAtomically(file: string, data: unknown) {
+  await mkdir(dirname(file), { recursive: true })
+  const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`
+  try {
+    await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`)
+    await rename(temp, file)
+  } catch (error) {
+    await rm(temp, { force: true })
+    throw error
+  }
+}
+
 // The server's own files in `dataDir`. There's no cache: every read and
 // update reads the file, so hand edits aren't lost. The queue covers only
 // this process, so only one server may use a data folder at a time.
@@ -46,19 +61,8 @@ export function createDataStore(dataDir: string): DataStore {
     return parse(text, file)
   }
 
-  // Atomic: a crash leaves either the old file or the new one, never half
-  // of one. Reads therefore don't need the queue.
-  const write = async (data: StoredData) => {
-    await mkdir(dataDir, { recursive: true })
-    const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`
-    try {
-      await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`)
-      await rename(temp, file)
-    } catch (error) {
-      await rm(temp, { force: true })
-      throw error
-    }
-  }
+  // Atomic, so reads don't need the queue
+  const write = (data: StoredData) => writeJsonAtomically(file, data)
 
   // The tail of the queue; it never rejects, so one failed update doesn't
   // block the ones after it.

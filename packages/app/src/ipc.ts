@@ -14,4 +14,10 @@ export const IpcChannel = {
   // `window.native.copyToClipboard(text)`: resolves once the text is on
   // the clipboard, rejects for anything but a string
   copyToClipboard: 'native:copyToClipboard',
+  // `window.native.readDashboard(projectId)`: resolves with the stored
+  // text or `null`, rejects for anything but a project id
+  readDashboard: 'native:readDashboard',
+  // `window.native.writeDashboard(projectId, setup)`: resolves once it's
+  // stored, rejects for anything `dashboardStore.ts` won't store
+  writeDashboard: 'native:writeDashboard',
 } as const
