@@ -617,9 +617,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   following paths that each go one way: `down` from a task to the ids in
   its `blockedBy`, in their order, and `up` to the tasks that list it,
   by id (never in the project's task order, which is newest `updatedAt`
-  first, or finishing a task would move its card),
-  each as many steps as the Blockers control says, so with C blocked by
-  B and B by A, root C shows B, then A, below it (with "What waits for
+  first, or finishing a task would move its card), each as many steps as
+  the Blockers control says, so with C blocked by B and B by A, root C
+  shows B, then A, below it (with "What waits for
   it", root A shows B, then C, above it). An edge always runs from the
   task that lists the blocker to the blocker (`GraphEdge`), whichever way
   it was followed (below, Arrowheads). **Placement** (task
@@ -711,7 +711,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   `web/src/edgePath.ts` (`edgeShape`, tested) draws a route
   with rounded corners (8px, smaller where a segment is short) and an
   arrowhead at its first point, its tip on the card's edge, the line
-  starting at the arrowhead's base (so a dashed line's first dash touches it).
+  starting at the arrowhead's base (so a dashed line's first dash
+  touches it).
   **Arrowheads** (task JFPPxuf4jwyVcbk8hF0Mt, the user's words: "the
   blocked links should have an arrow that points from the blocking node
   to the blocked"): an edge's is at the blocked task (the listing task,
