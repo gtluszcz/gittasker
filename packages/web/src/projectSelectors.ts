@@ -4,6 +4,8 @@ import type {
   TaskDto,
   TaskStatusDto,
 } from '@monorepo/server/src/messages'
+import { findBlockedByCycles } from '@monorepo/web/src/blockedByCycles'
+import type { BlockedByCycle } from '@monorepo/web/src/blockedByCycles'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
 
 // Derived views of a project's live state (`ProjectState`), for the
@@ -116,4 +118,12 @@ export const selectBoardTasks = createSelector(
     }
     return { tasks, broken }
   }
+)
+
+// The project's `blockedBy` cycles (`findBlockedByCycles`), from all its
+// tasks: worked out once per change to the tasks, for every Graph pane,
+// never on a render or a hover
+export const selectBlockedByCycles = createSelector(
+  [selectBoardTasks],
+  ({ tasks }): readonly BlockedByCycle[] => findBlockedByCycles(tasks)
 )

@@ -2,17 +2,20 @@
 title: Warn about blockedBy cycles in the Graph
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-06T09:48:13.429Z
+status: finished
+updatedAt: 2026-11-06T10:11:09.997Z
 createdAt: 2026-11-06T09:45:10.025Z
 summary: >-
-  Tasks that block each other in a cycle can never be finished, and only a
-  mistake in the task files makes one. The Graph view should warn when a
-  shown task is in such a cycle and list the ids of the tasks in it.
+  A Graph pane shows a red band above the canvas when a task on its graph is
+  in a blockedBy cycle, saying the tasks can never be finished and listing
+  each one's full id, which copies, and title. Cycles come from all the
+  project's tasks, live, so Links settings can't hide one; tangled loops are
+  one group, cancelled tasks don't count, and all-finished cycles get none.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, a1YddpI18kVoJnIweIRyO, Q7fpNKsloPPLAf91IQPz5, WpBQQdxSvl0W73sGjypOG]
 blockedBy: []
+pr: 59
 ---
 
 ## Definition
@@ -92,3 +95,78 @@ points this out today. The Graph view should, with the ids needed to fix it.
 - A graph with no cycle shows no warning.
 - Finding cycles has tests, including separate cycles, tangled ones and
   statuses; `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+A Graph pane now shows a red band above the canvas when a task on its graph
+is in a `blockedBy` cycle, saying the tasks can never be finished and listing
+each one's full id (click to copy) and title. Cycles are found from all the
+project's tasks, so the Links settings can't hide one, and the band is live.
+
+### What was done
+
+- Finding cycles is a pure, tested module: strongly connected components over
+  the non-cancelled tasks' `blockedBy`, so tangled loops are one group and a
+  task listing itself is a cycle of one. A cycle with only finished tasks is
+  dropped; one with any open task stays, its finished tasks listed.
+- A memoized project selector runs it once per change to the tasks, shared by
+  every pane, so it never runs on a render, zoom or hover.
+- Which cycles a pane warns about is one function, `cyclesToWarnAbout`. The
+  band is drawn outside the graph's empty state, so changing the default (no
+  warning for a cycle sharing no task with the graph, or with no root) takes
+  only a change to that function.
+- The band sits in a column with the canvas and takes its room from it, at
+  most 3/5 of the pane's content and 12rem. The list scrolls inside that, and
+  a chevron folds it away.
+- AGENTS.md's Graph section covers the warning.
+
+### Key findings
+
+- The search uses its own stack rather than recursion, so a very long chain
+  can't overflow the call stack; a test runs 200,000 tasks, in a loop and not.
+- The canvas needed no change: it already re-applies the pan when its size
+  changes. Folding the list keeps the root 24px from the view's top.
+
+### Decisions
+
+- **Red, not orange:** the app has no token named for warnings. Unreadable
+  files, connection failures and other alarms are all `system-red`, and orange
+  text is hard to read on the light background; `blockedBy` edges are red too.
+- **No icon:** none exists for a warning, the band's colour and text are
+  enough, and the width matters at the minimum pane size.
+- **Short message** ("Cycle: these tasks can never be finished"): a longer one
+  wrapped at 288px and left room for one row of tasks; this one leaves two. A
+  task listing itself has a longer message, which wraps, since it has one row.
+- **Fold state** is the component's own, never in the pane's state, so a split
+  or a reload starts with the list open.
+- **Cancelled tasks use the Graph's own rule:** WpBQQdxSvl0W73sGjypOG landed
+  while this was in review with `isInGraph`, so finding cycles calls it rather
+  than keeping a copy, and the two can't drift apart. A cancelled root has no
+  graph, so it gets no warning.
+- **Tasks in board order** (newest first), like the combobox, not in loop
+  order, so a cycle's rows can move when one of its tasks is edited.
+
+### Testing
+
+- `yarn lint` and `yarn test` pass.
+- 34 assertions passed, on the code merged with main, in a real browser build (Playwright's headless
+  Chromium) against made-up tasks in a scratch git repo, with its own server,
+  data folder and browser profile: no root, no cycle, a three-task loop, a
+  graph that only reaches a loop, a self-listing task, two loops, a 20-task
+  loop that scrolls, Links off, an unreadable, a deleted and a cancelled root,
+  folding, a
+  split and a pane measured at 288x160. Dark mode was checked by eye.
+- Live, with no reload: the warning went when a task was cancelled, all were
+  finished, the cycle was fixed or a file became unreadable, and came back
+  when each was undone, each within about 60ms of polling.
+- **Not verified:** the copy itself. Headless Chromium refused the clipboard,
+  so the click showed "Couldn't copy" (without opening the dialog). It's the
+  same `CopyId` as on cards. The Electron app wasn't run.
+
+### Follow-ups
+
+- Workers share one scratchpad folder, so one worker's `repo` or `data` can be
+  taken for another's, which happened here (the final message to the
+  orchestrator has the details). A subfolder per task avoids it.

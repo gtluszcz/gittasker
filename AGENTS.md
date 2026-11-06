@@ -513,7 +513,35 @@ filesystem ──▶ server ──(websocket)──▶ web
   that's gone or unreadable shows an empty pane saying so (its id is
   kept, so it comes back with its file), and a cancelled root another
   one, "The task was cancelled" (`noGraphReason`; below, Cancelled
-  tasks). **Traversal**
+  tasks). **Cycle warning** (task
+  MmOobcojLFgdm86ZJwGwv, the user's request: "the graph view should warn
+  about cycles in blockedBy"; `web/src/components/CycleWarning.tsx`,
+  the logic in `web/src/blockedByCycles.ts`, pure and tested): a
+  `blockedBy` cycle is a mistake by a task's author, since none of its
+  tasks can ever be finished. A pane with a cycle's task on its graph
+  shows a band above the canvas, in `system-red` like the app's other
+  alarms, saying so and listing every task of the cycle, shown or not:
+  its full id (`CopyId`) and its title. `findBlockedByCycles` works
+  from all the project's parsed tasks, never the drawn links, so the
+  Links settings can't hide a cycle; `selectBlockedByCycles` runs it
+  once per change to the tasks, for every pane, so it's live and never
+  runs on a render or hover. A task listing itself is a cycle of one;
+  tasks that can all reach each other are one cycle, however many loops
+  tangle them, and separate cycles are listed apart ("Cycle 1", "Cycle
+  2"). A cancelled task doesn't count (`isInGraph`, the Graph's own
+  rule), so a loop through one isn't a cycle. A cycle whose tasks are all finished gets no warning; one with
+  any open task does, its finished tasks listed too. An id with no task,
+  or whose file can't be read, is never in a cycle. **Which cycles a
+  pane warns about is one function, `cyclesToWarnAbout`** (the likeliest
+  default to change): today those sharing a task with the graph, so none
+  with no root, or a root that's gone, unreadable or cancelled; the band is drawn
+  whatever the pane shows, so changing that function is enough. The band
+  takes its room from the canvas, never covering it: at most 3/5 of the
+  pane's content and 12rem, the tasks scrolling inside that, so a pane
+  at its minimum size keeps its one-line message and two rows of tasks
+  (keep the message that short). The chevron folds the list away, which
+  is the component's own state, never in the pane's. The canvas just
+  sees a smaller pane. **Traversal**
   (`web/src/taskGraph.ts`, `traverseGraph(root, lookup, rules)`, pure and
   tested): breadth first from the root (row 0), by steps from it,
   following from each shown task the ids it lists itself (`blockedBy`,
@@ -1325,7 +1353,8 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
   board toolbar's steps, the Graph's traversal, rows, layout, two-way related
   links, edge paths,
-  edge hover, root search and zoom, repo links, the dashboard setup's
+  edge hover, `blockedBy` cycles, root search and zoom, repo links, the
+  dashboard setup's
   format and saving, the project
   store with a fake socket and fake timers); the `Task` watcher,
   `checkOpenPath` and dashboard store tests use real temporary folders. New logic comes with tests. The web's config
