@@ -58,6 +58,30 @@ describe('matchTasks', () => {
   it('lists nothing when nothing matches', () => {
     expect(matchTasks(tasks, 'zebra')).toEqual([])
   })
+
+  it('never lists a cancelled task, typed or not', () => {
+    const cancelled = task('d', 'Add a Graph legend')
+    const list = [
+      ...tasks,
+      {
+        ...cancelled,
+        content: { ...cancelled.content, status: 'cancelled' as const },
+      },
+    ]
+    expect(ids(matchTasks(list, ''))).toEqual(['a', 'b', 'c'])
+    expect(ids(matchTasks(list, 'graph'))).toEqual(['a'])
+    expect(matchTasks(list, 'legend')).toEqual([])
+  })
+
+  it('lists tasks of every other status', () => {
+    const list = (['backlog', 'to_do', 'in_progress', 'finished'] as const).map(
+      (status) => {
+        const item = task(status, 'Add a Graph view')
+        return { ...item, content: { ...item.content, status } }
+      }
+    )
+    expect(ids(matchTasks(list, 'graph'))).toEqual(ids(list))
+  })
 })
 
 describe('moveActive', () => {

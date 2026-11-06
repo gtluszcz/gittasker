@@ -19,7 +19,8 @@ import { useBeforeSave } from '@monorepo/web/src/paneScreen'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import { gestureRoot } from '@monorepo/web/src/rootGesture'
-import { traverseGraph } from '@monorepo/web/src/taskGraph'
+import { noGraphReason, traverseGraph } from '@monorepo/web/src/taskGraph'
+import type { NoGraphReason } from '@monorepo/web/src/taskGraph'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 // How long the zoom waits after its last change before it's saved in the
@@ -38,7 +39,9 @@ const ZOOM_SAVE_DELAY = 200
 // roots, like a browser's (`graphHistory.ts`). The canvas zooms (`graphZoom.ts`), from a pinch,
 // Ctrl/Cmd + wheel or the controls row's zoom controls. Live: the graph
 // follows edits to the task files. Every setting is the pane's own
-// (`GraphPaneState`); the board's filters don't apply here.
+// (`GraphPaneState`); the board's filters don't apply here, and cancelled
+// tasks aren't shown (`isInGraph`), though the task dialog still lists
+// them.
 export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const { project } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
@@ -51,8 +54,8 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     () => new Set(broken.map(({ task }) => task.id)),
     [broken]
   )
-  // `undefined` with no root, or a root that's gone or unreadable: the
-  // graph is empty then
+  // `undefined` with no root, or a root that's gone, unreadable or
+  // cancelled: the graph is empty then
   const graph = useMemo(
     () =>
       root === undefined
@@ -246,7 +249,7 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
       </PaneToolbar>
 
       {graph === undefined ? (
-        <EmptyGraph missing={root !== undefined} />
+        <EmptyGraph reason={noGraphReason(root, tasksById)} />
       ) : (
         // Keyed by root: another root starts with it in view
         <GraphCanvas
@@ -285,19 +288,29 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   )
 }
 
-// The pane with no graph: no root picked yet, or the root is gone (its
-// file deleted, or unreadable for now)
-function EmptyGraph({ missing }: { missing: boolean }) {
+// What the pane with no graph says: no root picked yet, the root is gone
+// (its file deleted, or unreadable for now) or it's cancelled
+const EMPTY_GRAPH: Record<NoGraphReason, { title: string; hint: string }> = {
+  'no-root': {
+    title: 'No task picked',
+    hint: 'Find a task by its title above to see what it’s blocked by and related to.',
+  },
+  gone: {
+    title: 'The task isn’t there any more',
+    hint: 'Its file was removed or can’t be read. Pick another task above.',
+  },
+  cancelled: {
+    title: 'The task was cancelled',
+    hint: 'The graph doesn’t show cancelled tasks. Pick another task above.',
+  },
+}
+
+function EmptyGraph({ reason }: { reason: NoGraphReason }) {
+  const { title, hint } = EMPTY_GRAPH[reason]
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1 px-4 pb-16 text-center">
-      <p className="text-[17px] text-label-secondary">
-        {missing ? 'The task isn’t there any more' : 'No task picked'}
-      </p>
-      <p className="max-w-80 text-[13px] text-label-tertiary">
-        {missing
-          ? 'Its file was removed or can’t be read. Pick another task above.'
-          : 'Find a task by its title above to see what it’s blocked by and related to.'}
-      </p>
+      <p className="text-[17px] text-label-secondary">{title}</p>
+      <p className="max-w-80 text-[13px] text-label-tertiary">{hint}</p>
     </div>
   )
 }
