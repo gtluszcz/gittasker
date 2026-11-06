@@ -616,8 +616,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   tested): breadth first from the root (row 0), by steps from it,
   following paths that each go one way: `down` from a task to the ids in
   its `blockedBy`, in their order, and `up` to the tasks that list it,
-  each as many steps as the Blockers control says, so with C blocked by
-  B and B by A, root C shows B, then A, below it (with "What waits for
+  by id (never in the project's task order, which is newest `updatedAt`
+  first, or finishing a task would move its card), each as many steps as
+  the Blockers control says, so with C blocked by B and B by A, root C
+  shows B, then A, below it (with "What waits for
   it", root A shows B, then C, above it). An edge always runs from the
   task that lists the blocker to the blocker (`GraphEdge`), whichever way
   it was followed (below, Arrowheads). **Placement** (task
@@ -719,7 +721,15 @@ filesystem ──▶ server ──(websocket)──▶ web
   rule, which runs around the rows to the blocker above or beside it).
   The same every way, for cycles and a task listing itself (tested
   through the traversal and the layout in `graphBlockers.vi.test.ts`).
-  Lines and arrowheads are red (`system-red`).
+  **Green links** (task QbokAPJ4k5B4t60IEs2tZ; the user tried dashed,
+  black or white, and only gray lines first): like a tech tree's links,
+  an arrow shows whether it's cleared. Every line is solid. An arrow
+  comes out of the blocker, the edge's `to`, so that's the status that
+  counts (`isEdgeCleared` in `web/src/taskGraph.ts`, tested): line and
+  head are green (`system-green`) when it's `finished` and gray
+  (`system-gray`) otherwise, also from a placeholder, which can't be seen
+  to be finished (a cancelled blocker has no arrow). Where lines overlap,
+  green is on top (`clearedOnTop`, tested).
   **Canvas** (`web/src/components/GraphCanvas.tsx`): a scroller that pans
   by scrolling (trackpad or wheel) or by dragging the background (a
   grab cursor; nodes keep their clicks), **freely** (review round 1 of
@@ -778,10 +788,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   click handling stay untouched), and cards are dimmed by setting
   `data-dimmed` on the list's items, both by the items' order (the
   nodes' order, like their measuring), styled by the list's classes.
-  **Unblocked tasks** (task PK60JGuYFi1TvovgozhHV, the user's words: "I do
-  want the cards that are unblocked to be highlighted with a border in
-  prominent color (white/black)" and "this is supposed to feel like a
-  tech tree in a game, that you unblock as you progress"): the border is
+  **Unblocked tasks** (task PK60JGuYFi1TvovgozhHV, the user's words: "this
+  is supposed to feel like a tech tree in a game, that you unblock as you
+  progress"; a border at first, then, in task QbokAPJ4k5B4t60IEs2tZ,
+  "change borders for shadows"): the blue glow is
   a tech tree node's "available to unlock" state, showing what to do next
   and what can be done in parallel. A task is unblocked when its status
   is `backlog` or `to_do` and every task in its `blockedBy` is `finished`
@@ -793,16 +803,33 @@ filesystem ──▶ server ──(websocket)──▶ web
   `findUnblockedTasks` (`web/src/unblockedTasks.ts`, pure and tested),
   read through `selectUnblockedTasks` from all the project's tasks, so
   it's live, once per change to the tasks, and neither the Blockers depths
-  nor what a pane draws can change it. Only the Graph passes `unblocked`
-  to `TaskCard`: the board's cards don't change, and placeholders are
-  never marked. Locked and finished cards aren't dimmed or restyled. The
-  border is an inset `box-shadow` in the `label` colour (black in light,
-  white in dark), so it takes no room: a card keeps its size and place,
-  the layout and pan don't change, and no arrowhead is covered. The focus
-  ring is drawn over it. It's 2px at 100% and scales with the card, but
-  never gets thinner than 2 screen pixels (`unblockedBorderWidth`, set by
-  the canvas as `--unblocked-border`), so it reads across a whole graph
-  at low zoom. Screen readers get "(unblocked)" in the card's name.
+  nor what a pane draws can change it. Only the Graph passes a `mark` to
+  `TaskCard` (`graphCardMark`, tested): the board's cards don't change,
+  and placeholders are never marked. Locked cards aren't dimmed or
+  restyled. The glow is a `box-shadow` in `system-blue` outside the card,
+  so it takes no room: a card keeps its size and place, and the layout
+  and pan don't change. It's on the card's own `after:` layer with a
+  negative `z-index`, under the lines and under every card, since a shadow
+  on the card itself would be drawn over the arrowheads on its edge. The
+  drawing's `isolate` keeps that layer above the pane's background, and a
+  dimmed card's opacity takes its glow with it. Its size is `CARD_GLOW`,
+  blur 14px and spread 2px at 100%, scaling with the card down to
+  `CARD_GLOW_MIN`, blur 2 and spread 1 on screen (`cardGlow`, tested; set
+  by the canvas as `--card-glow-blur` and `--card-glow-spread`), so it
+  reads across a whole graph at low zoom, always short of the next card.
+  The focus ring, a sharp line, stands out inside the soft glow. Screen
+  readers get "(unblocked)" in the card's name.
+  **Finished tasks** (task QbokAPJ4k5B4t60IEs2tZ, the user's words: "the
+  finished tasks get green border, but stay in their original color",
+  then "change borders for shadows", reversing "finished tasks are
+  displayed just as all the others"): a finished task's card has the same
+  glow as an unblocked one, in `system-green`, in both themes, its
+  background unchanged. It's the same `mark` on `TaskCard`, so the same
+  size and zoom rule and the same rules for the board and placeholders. A
+  finished task is never unblocked, so a card has at most one of the two.
+  Screen readers get "(finished)" in the card's name. It's live, and a
+  status change moves no card: it changes `updatedAt`, and with it the
+  project's task order, so the traversal never uses that order.
   **Zoom** (task WCado3gcz3YJL1IsvCyKs; the pure logic in
   `web/src/graphZoom.ts`, tested): the drawing is laid out at 100% and
   scaled as a whole with a CSS `scale()` from its top left corner, inside

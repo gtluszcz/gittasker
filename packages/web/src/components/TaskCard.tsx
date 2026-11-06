@@ -4,6 +4,7 @@ import { cardSubtitle, SUBTITLE_ITEMS } from '@monorepo/web/src/cardSubtitle'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import { isRootGesture } from '@monorepo/web/src/rootGesture'
 import type { GestureKeys } from '@monorepo/web/src/rootGesture'
+import type { CardMark } from '@monorepo/web/src/unblockedTasks'
 
 // A task's card, as the board shows it in its columns and the Graph view
 // as a node: the title and, under it, the subtitle items chosen with the
@@ -30,22 +31,24 @@ import type { GestureKeys } from '@monorepo/web/src/rootGesture'
 // and the dialog doesn't open), or Shift + Enter on the title button. The
 // browser does nothing else with it: no text selected, no focus moved.
 //
-// `unblocked` (the Graph's nodes only; the board passes none) is the mark of
-// a task that can be started now (`findUnblockedTasks`): a border in the
-// label colour, black or white with the theme. It's an inset shadow, so it
-// takes no room (the card keeps its size, so the Graph's layout doesn't
-// change) and covers no arrowhead on the card's edge; the focus ring is
-// drawn over it. Its width comes from `--unblocked-border`, set by the canvas
-// for the zoom. Screen readers get it as part of the title button's name.
+// `mark` (the Graph's nodes only; the board passes none) is a glow around the
+// card (`graphCardMark`): `unblocked`, a task that can be started now, in
+// blue, or `finished`, in green. It's a shadow, so it takes no room (the card
+// keeps its size, so the Graph's layout doesn't change). It's on an `after:`
+// layer of its own, under the Graph's lines (a shadow on the card would be
+// over them, hiding the arrowheads on the card's edge) and under every card,
+// and it fades with its card when dimmed. Its size comes from
+// `--card-glow-blur` and `--card-glow-spread`, set by the canvas for the zoom.
+// Screen readers get it as part of the title button's name.
 export function TaskCard({
   task,
-  unblocked = false,
+  mark,
   onOpen,
   onMakeRoot,
   style,
 }: {
   task: ParsedProjectTask
-  unblocked?: boolean | undefined
+  mark?: CardMark | undefined
   onOpen: (taskId: string) => void
   onMakeRoot?: ((taskId: string) => void) | undefined
   style?: CSSProperties | undefined
@@ -74,7 +77,7 @@ export function TaskCard({
         open()
       }}
       style={style}
-      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${unblocked ? UNBLOCKED_MARK : ''}`}
+      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${mark === undefined ? '' : `${GLOW_LAYER} ${MARK_GLOWS[mark]}`}`}
     >
       <button
         type="button"
@@ -89,15 +92,24 @@ export function TaskCard({
         className="block w-full text-left text-[15px] leading-snug text-label outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-system-blue"
       >
         {task.content.title}
-        {unblocked && <span className="sr-only"> (unblocked)</span>}
+        {mark !== undefined && <span className="sr-only"> ({mark})</span>}
       </button>
       <TaskSubtitle task={task} />
     </li>
   )
 }
 
-const UNBLOCKED_MARK =
-  '[box-shadow:inset_0_0_0_var(--unblocked-border)_var(--color-label)]'
+const GLOW_LAYER =
+  'after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:rounded-xl'
+
+// Each mark's glow, one shadow in two colours. Tailwind reads the classes
+// from this text, so they stay written out in full.
+const MARK_GLOWS: Readonly<Record<CardMark, string>> = {
+  unblocked:
+    'after:[box-shadow:0_0_var(--card-glow-blur)_var(--card-glow-spread)_var(--color-system-blue)]',
+  finished:
+    'after:[box-shadow:0_0_var(--card-glow-blur)_var(--card-glow-spread)_var(--color-system-green)]',
+}
 
 // The card of a task in a pane (on its board, or in its graph), if it's
 // there

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskDto } from '@monorepo/server/src/messages'
+import { layoutGraph } from '@monorepo/web/src/graphLayout'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
+  clearedOnTop,
   DEFAULT_GRAPH_RULES,
+  isEdgeCleared,
   isInGraph,
   noGraphReason,
   reachGraph,
@@ -525,6 +528,175 @@ describe('traverseGraph', () => {
         expect(graph?.nodes[0]).toMatchObject({ id: 'root', layer: 0 })
       }
     })
+  })
+})
+
+describe('a task’s status changing', () => {
+  const both: GraphRules = { down: Infinity, up: Infinity }
+
+  // What the canvas draws from a graph, with every card the same size
+  function drawing(graph: TaskGraph | undefined) {
+    const nodes = (graph?.nodes ?? []).map(({ id, layer }) => ({
+      id,
+      layer,
+      width: 256,
+      height: 80,
+    }))
+    const {
+      width,
+      height,
+      nodes: cards,
+      edges,
+    } = layoutGraph(nodes, graph?.edges ?? [])
+    return { width, height, cards: [...cards.entries()], edges }
+  }
+
+  // Root blocks b, c and d, and waits for e and f. The project's tasks come
+  // newest `updatedAt` first, so finishing a task (which sets its
+  // `updatedAt`) moves it to the front.
+  const links = {
+    b: { blockedBy: ['root'] },
+    c: { blockedBy: ['root'] },
+    d: { blockedBy: ['root'] },
+    e: {},
+    f: {},
+    g: { blockedBy: ['c', 'd'] },
+    root: { blockedBy: ['e', 'f'] },
+  }
+  const ids = Object.keys(links) as (keyof typeof links)[]
+
+  it('leaves the graph as it was, wherever the task moves among the tasks', () => {
+    const before = traverseGraph(
+      'root',
+      lookupOf(ids.map((id) => task(id, links[id]))),
+      both
+    )
+    for (const id of ids) {
+      const finished = task(id, { ...links[id], status: 'finished' })
+      const others = ids
+        .filter((other) => other !== id)
+        .map((other) => task(other, links[other]))
+      const after = traverseGraph('root', lookupOf([finished, ...others]), both)
+      expect(nodesOf(after), id).toEqual(nodesOf(before))
+      expect(edgesOf(after), id).toEqual(edgesOf(before))
+      expect(drawing(after), id).toEqual(drawing(before))
+    }
+  })
+
+  it('leaves the graph as it was with the tasks in any order', () => {
+    const tasks = ids.map((id) => task(id, links[id]))
+    const graph = traverseGraph('root', lookupOf(tasks), both)
+    const reversed = traverseGraph('root', lookupOf([...tasks].reverse()), both)
+    expect(nodesOf(reversed)).toEqual(nodesOf(graph))
+    expect(edgesOf(reversed)).toEqual(edgesOf(graph))
+  })
+})
+
+describe('isEdgeCleared', () => {
+  // The edge's blocker with a status, the task it blocks with the opposite
+  // of what's asked, so reading the wrong end gives the wrong answer
+  function clearedWith(status: ParsedProjectTask['content']['status']) {
+    const blocked = status === 'finished' ? 'to_do' : 'finished'
+    const graph = traverseGraph(
+      'root',
+      lookupOf([
+        task('root', { blockedBy: ['blocker'], status: blocked }),
+        task('blocker', { status }),
+      ])
+    )
+    const edge = graph?.edges[0]
+    if (graph === undefined || edge === undefined) throw new Error('No edge')
+    return isEdgeCleared(edge, graph.nodes)
+  }
+
+  it('is cleared when the blocker is finished', () => {
+    expect(clearedWith('finished')).toBe(true)
+  })
+
+  it('isn’t cleared by any other status of the blocker', () => {
+    expect(clearedWith('backlog')).toBe(false)
+    expect(clearedWith('to_do')).toBe(false)
+    expect(clearedWith('in_progress')).toBe(false)
+  })
+
+  it('reads the blocker’s status when the link was followed up', () => {
+    // Root is the blocker here, reached from the other side: the edge
+    // still runs from the task that lists it
+    const graph = traverseGraph(
+      'root',
+      lookupOf([
+        task('root', { status: 'finished' }),
+        task('waiting', { blockedBy: ['root'] }),
+      ]),
+      { down: 0, up: Infinity }
+    )
+    expect(edgesOf(graph)).toEqual(['waiting>root'])
+    const edge = graph?.edges[0]
+    if (graph === undefined || edge === undefined) throw new Error('No edge')
+    expect(isEdgeCleared(edge, graph.nodes)).toBe(true)
+  })
+
+  it('tells each edge of a chain apart', () => {
+    const graph = traverseGraph(
+      'a',
+      lookupOf([
+        task('a', { blockedBy: ['b'] }),
+        task('b', { blockedBy: ['c'], status: 'finished' }),
+        task('c'),
+      ])
+    )
+    expect(
+      graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
+    ).toEqual([true, false])
+  })
+
+  it('isn’t cleared by a placeholder, which can’t be seen to be finished', () => {
+    const graph = traverseGraph(
+      'root',
+      lookupOf([task('root', { blockedBy: ['gone', 'broken'] })], ['broken'])
+    )
+    expect(nodesOf(graph)).toEqual([
+      'root@0',
+      'gone@1 unknown',
+      'broken@1 unreadable',
+    ])
+    expect(
+      graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
+    ).toEqual([false, false])
+  })
+
+  it('goes by the task itself when it lists itself', () => {
+    const graphOf = (status: ParsedProjectTask['content']['status']) =>
+      traverseGraph('a', lookupOf([task('a', { blockedBy: ['a'], status })]))
+    for (const [status, cleared] of [
+      ['finished', true],
+      ['to_do', false],
+    ] as const) {
+      const graph = graphOf(status)
+      expect(
+        graph?.edges.map((edge) => isEdgeCleared(edge, graph.nodes))
+      ).toEqual([cleared])
+    }
+  })
+})
+
+describe('clearedOnTop', () => {
+  const edge = (key: string, cleared: boolean) => ({ key, cleared })
+
+  it('draws the cleared edges last, each kind in its own order', () => {
+    const order = clearedOnTop([
+      edge('a', true),
+      edge('b', false),
+      edge('c', true),
+      edge('d', false),
+    ])
+    expect(order.map(({ key }) => key)).toEqual(['b', 'd', 'a', 'c'])
+  })
+
+  it('leaves the edges it’s given as they are', () => {
+    const edges = [edge('a', true), edge('b', false)]
+    clearedOnTop(edges)
+    expect(edges.map(({ key }) => key)).toEqual(['a', 'b'])
   })
 })
 

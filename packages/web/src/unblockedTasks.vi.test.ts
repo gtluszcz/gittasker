@@ -5,13 +5,17 @@ import type {
   WorktreeDto,
 } from '@monorepo/server/src/messages'
 import { findBlockedByCycles } from '@monorepo/web/src/blockedByCycles'
+import { DEFAULT_SPACING } from '@monorepo/web/src/graphLayout'
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEPS } from '@monorepo/web/src/graphZoom'
 import { selectUnblockedTasks } from '@monorepo/web/src/projectSelectors'
 import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
 import {
+  CARD_GLOW,
+  CARD_GLOW_MIN,
+  cardGlow,
   findUnblockedTasks,
-  UNBLOCKED_BORDER,
-  unblockedBorderWidth,
+  graphCardMark,
 } from '@monorepo/web/src/unblockedTasks'
 
 // Which tasks the Graph marks as ready to start, from all the project's
@@ -204,15 +208,64 @@ describe('selectUnblockedTasks', () => {
   })
 })
 
-describe('unblockedBorderWidth', () => {
-  it('is the border at 100%, and scales with the card above it', () => {
-    expect(unblockedBorderWidth(1)).toBe(UNBLOCKED_BORDER)
-    expect(unblockedBorderWidth(2)).toBe(UNBLOCKED_BORDER)
+describe('graphCardMark', () => {
+  it('marks a finished task as finished', () => {
+    expect(graphCardMark(task('a', [], 'finished'), new Set())).toBe('finished')
   })
 
-  it('is never thinner than the border on screen when zoomed out', () => {
-    for (const zoom of [0.1, 0.25, 0.5, 0.9]) {
-      expect(unblockedBorderWidth(zoom) * zoom).toBeCloseTo(UNBLOCKED_BORDER)
+  it('marks an unblocked task as unblocked', () => {
+    expect(graphCardMark(task('a', [], 'to_do'), new Set(['a']))).toBe(
+      'unblocked'
+    )
+    expect(graphCardMark(task('a', [], 'backlog'), new Set(['a']))).toBe(
+      'unblocked'
+    )
+  })
+
+  it('leaves any other task unmarked', () => {
+    for (const status of [
+      'backlog',
+      'to_do',
+      'in_progress',
+      'cancelled',
+    ] as const) {
+      expect(graphCardMark(task('a', [], status), new Set()), status).toBe(
+        undefined
+      )
+    }
+  })
+
+  it('gives a card one mark at most', () => {
+    expect(graphCardMark(task('a', [], 'finished'), new Set(['a']))).toBe(
+      'finished'
+    )
+  })
+})
+
+describe('cardGlow', () => {
+  const zooms = [MIN_ZOOM, ...ZOOM_STEPS, MAX_ZOOM]
+
+  it('is the glow at 100%, and scales with the card above it', () => {
+    expect(cardGlow(1)).toEqual(CARD_GLOW)
+    expect(cardGlow(2)).toEqual(CARD_GLOW)
+  })
+
+  it('is never smaller on screen than the least', () => {
+    for (const zoom of zooms) {
+      const { blur, spread } = cardGlow(zoom)
+      expect(blur * zoom, String(zoom)).toBeGreaterThanOrEqual(
+        CARD_GLOW_MIN.blur - 1e-9
+      )
+      expect(spread * zoom, String(zoom)).toBeGreaterThanOrEqual(
+        CARD_GLOW_MIN.spread - 1e-9
+      )
+    }
+  })
+
+  it('stops short of the next card at every zoom', () => {
+    for (const zoom of zooms) {
+      const { blur, spread } = cardGlow(zoom)
+      expect(blur + spread, String(zoom)).toBeLessThan(DEFAULT_SPACING.nodeGap)
     }
   })
 })
