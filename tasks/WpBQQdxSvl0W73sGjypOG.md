@@ -2,17 +2,20 @@
 title: Leave cancelled tasks out of the Graph
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-06T09:59:56.687Z
+status: finished
+updatedAt: 2026-11-06T10:00:58.099Z
 createdAt: 2026-11-06T09:47:50.370Z
 summary: >-
-  The Graph shows cancelled tasks like any other, though they're no longer
-  part of the work. They should not appear in it at all: no card, no links
-  to them, and nothing followed through them.
+  A Graph pane leaves cancelled tasks out altogether, reading links as if they
+  weren't there: no card, line or placeholder, nothing followed through them,
+  and not in the root combobox. A cancelled root shows "The task was
+  cancelled", its id kept, so it comes back when reopened. The Board and the
+  task dialog are unchanged.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, 3gtcc1mAk0CMcBJRE05X8, Q7fpNKsloPPLAf91IQPz5, MmOobcojLFgdm86ZJwGwv]
 blockedBy: []
+pr: 57
 ---
 
 ## Definition
@@ -117,8 +120,9 @@ unchanged.
   a shown task and the root cancelled and reopened by editing the file, and
   Back and Forward to a cancelled root. All as defined.
 - Real data, read only: fishkey's 102 tasks with 2 cancelled. Neither appears
-  as a card or an id from the tasks that list them, and the combobox doesn't
-  offer them; the Board still does.
+  as a card or an id from three of the tasks that list them. The combobox
+  doesn't offer KzF4lKNVyZqs9KfcJX90o, the one searched for, and the Board
+  still shows it.
 
 ### Decisions
 
