@@ -10,15 +10,15 @@ import type { BoardPaneState } from '@monorepo/web/src/boardLayout'
 import { SUBTITLE_ITEM_IDS } from '@monorepo/web/src/cardSubtitle'
 import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
 import type {
-  PaneLeafV1,
-  ScreenV1,
+  PaneLeafV3,
+  ScreenV3,
 } from '@monorepo/web/src/dashboardSetup/versions'
 import type { GraphPaneState } from '@monorepo/web/src/graphPane'
 import { clampZoom } from '@monorepo/web/src/graphZoom'
 import type { PaneScreen } from '@monorepo/web/src/paneScreen'
 import type { PaneContent } from '@monorepo/web/src/paneViews'
 
-type StoredPane = PaneLeafV1['pane']
+type StoredPane = PaneLeafV3['pane']
 type StoredBoard = Extract<StoredPane, { view: 'board' }>['state']
 type StoredGraph = Extract<StoredPane, { view: 'graph' }>['state']
 
@@ -89,7 +89,7 @@ function restoreGraph(state: StoredGraph): GraphPaneState {
   return {
     root: state.root,
     subtitle: restoreSubtitle(state.subtitle),
-    links: state.links,
+    blockers: state.blockers,
     pan: state.pan,
     zoom: clampZoom(state.zoom),
     history: {
@@ -109,7 +109,7 @@ function restorePane(pane: StoredPane): PaneContent {
 // the names that are gone (a board field, a subtitle item) dropped, so the
 // page never meets them. The tasks and groups a setup names can be gone
 // too, but the views handle those, as they come and go live.
-export function restoreScreen(screen: ScreenV1): PaneScreen {
+export function restoreScreen(screen: ScreenV3): PaneScreen {
   return screen.kind === 'pane'
     ? { ...screen, pane: restorePane(screen.pane) }
     : {

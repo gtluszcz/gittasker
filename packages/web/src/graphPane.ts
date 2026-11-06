@@ -1,7 +1,7 @@
 import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
 import type { SubtitleItemId } from '@monorepo/web/src/cardSubtitle'
-import { DEFAULT_LINK_SETTINGS } from '@monorepo/web/src/graphLinks'
-import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
+import { DEFAULT_BLOCKER_DEPTHS } from '@monorepo/web/src/graphBlockers'
+import type { BlockerDepths } from '@monorepo/web/src/graphBlockers'
 import { EMPTY_GRAPH_HISTORY } from '@monorepo/web/src/graphHistory'
 import type { GraphHistory } from '@monorepo/web/src/graphHistory'
 
@@ -32,9 +32,9 @@ export type GraphPaneState = {
   // The items the nodes (task cards) show under their title, chosen with
   // the eye button
   subtitle: readonly SubtitleItemId[]
-  // Which links the graph follows, and how deep, chosen with the Links
-  // control (start: what each task lists, both kinds all the way)
-  links: GraphLinkSettings
+  // How far the graph follows blockers down and up from the root, chosen
+  // with the Blockers control (start: all the way down, nothing above)
+  blockers: BlockerDepths
   // `undefined`: where a newly picked root starts (`startView`), worked
   // out by the canvas once the graph is laid out, since it depends on the
   // rows above the root and the pane's height
@@ -48,12 +48,12 @@ export type GraphPaneState = {
   history: GraphHistory
 }
 
-// A new Graph: no root, the board's default subtitle, the start link
-// settings, at 100%, with no history
+// A new Graph: no root, the board's default subtitle, the start depths,
+// at 100%, with no history
 export const INITIAL_GRAPH_PANE: GraphPaneState = {
   root: undefined,
   subtitle: DEFAULT_SUBTITLE,
-  links: DEFAULT_LINK_SETTINGS,
+  blockers: DEFAULT_BLOCKER_DEPTHS,
   pan: undefined,
   zoom: 1,
   history: EMPTY_GRAPH_HISTORY,

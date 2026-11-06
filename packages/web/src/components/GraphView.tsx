@@ -12,8 +12,8 @@ import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
 import type { ZoomAction } from '@monorepo/web/src/components/ZoomControl'
 import { goBack, goForward, pushRoot } from '@monorepo/web/src/graphHistory'
 import type { GraphHistoryEntry } from '@monorepo/web/src/graphHistory'
-import { graphRules } from '@monorepo/web/src/graphLinks'
-import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
+import { graphRules } from '@monorepo/web/src/graphBlockers'
+import type { BlockerDepths } from '@monorepo/web/src/graphBlockers'
 import type { GraphPan, GraphPaneState } from '@monorepo/web/src/graphPane'
 import { clampZoom, zoomStep } from '@monorepo/web/src/graphZoom'
 import { useBeforeSave } from '@monorepo/web/src/paneScreen'
@@ -31,11 +31,13 @@ import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 // pane's state, like the canvas's pan
 const ZOOM_SAVE_DELAY = 200
 
-// The Graph view of a pane (`paneViews.ts`): how tasks relate. The task
-// picked in the controls row's combobox is the root, on a canvas that
-// pans, with row by row the tasks it lists below it and the tasks that
-// list it above it, `blockedBy` (red edges) and `related` (gray edges), as the Links
-// control sets (`traverseGraph` with the pane's `graphRules`, laid out by
+// The Graph view of a pane (`paneViews.ts`): the tree of what blocks what,
+// that the user works through as tasks get finished (the user's words:
+// "this is supposed to feel like a tech tree in a game, that you unblock as
+// you progress"). The task picked in the controls row's combobox is the
+// root, on a canvas that pans, with row by row what it waits for below it
+// and what waits for it above it, as far as the Blockers control sets
+// (`traverseGraph` with the pane's `graphRules`, laid out by
 // `layoutGraph`). Nodes are the
 // board's task cards, showing what the eye button chose; a click opens
 // the task dialog, Shift+click (or Shift+Enter) makes the task the root
@@ -52,7 +54,7 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   const { project } = useProject()
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
   const unblocked = useProjectSelector(selectUnblockedTasks)
-  const { root, subtitle, links } = state
+  const { root, subtitle, blockers } = state
   const tasksById = useMemo(
     () => new Map(tasks.map((task) => [task.task.id, task] as const)),
     [tasks]
@@ -70,9 +72,9 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
         : traverseGraph(
             root,
             { tasks: tasksById, unreadable },
-            graphRules(links)
+            graphRules(blockers)
           ),
-    [root, tasksById, unreadable, links]
+    [root, tasksById, unreadable, blockers]
   )
   const cardSubtitleState = useMemo<CardSubtitleState>(
     () => ({
@@ -128,8 +130,8 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
     [setState, zoom]
   )
   // Back or Forward: the root that way, with the view where it was when
-  // that root was left, without a new entry; the zoom and the Links
-  // settings stay as they are
+  // that root was left, without a new entry; the zoom and the Blockers
+  // depths stay as they are
   const go = useCallback(
     (step: typeof goBack) => {
       const pan = canvasControls.current?.pan()
@@ -178,9 +180,9 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
   )
   // A change applies at once; the pan, kept relative to the root's card,
   // keeps the root where it is
-  const setLinks = useCallback(
-    (links: GraphLinkSettings) => {
-      setState((current) => ({ ...current, links }))
+  const setBlockers = useCallback(
+    (blockers: BlockerDepths) => {
+      setState((current) => ({ ...current, blockers }))
     },
     [setState]
   )
@@ -247,8 +249,8 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
           tasks={tasks}
           root={root === undefined ? undefined : tasksById.get(root)}
           onPickRoot={pickRoot}
-          links={links}
-          onLinksChange={setLinks}
+          blockers={blockers}
+          onBlockersChange={setBlockers}
           zoom={zoom}
           canFit={graph !== undefined}
           onZoom={onZoom}
@@ -307,7 +309,7 @@ export function GraphView({ state, setState }: PaneViewProps<GraphPaneState>) {
 const EMPTY_GRAPH: Record<NoGraphReason, { title: string; hint: string }> = {
   'no-root': {
     title: 'No task picked',
-    hint: 'Find a task by its title above to see what it’s blocked by and related to.',
+    hint: 'Find a task by its title above to see what it waits for.',
   },
   gone: {
     title: 'The task isn’t there any more',

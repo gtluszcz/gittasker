@@ -13,7 +13,7 @@ import {
 } from '@monorepo/web/src/dashboardSetup/profiles'
 import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import { LATEST_VERSION } from '@monorepo/web/src/dashboardSetup/versions'
-import type { ScreenV1 } from '@monorepo/web/src/dashboardSetup/versions'
+import type { ScreenV3 } from '@monorepo/web/src/dashboardSetup/versions'
 import { singlePane, splitPane } from '@monorepo/web/src/paneTree'
 import { INITIAL_PANE } from '@monorepo/web/src/paneViews'
 
@@ -44,7 +44,7 @@ describe('startingProfiles', () => {
 
 describe('openProfiles', () => {
   it('opens the profiles as stored, on the current one', () => {
-    const profile = (name: string) => ({ name, screen: start as ScreenV1 })
+    const profile = (name: string) => ({ name, screen: start as ScreenV3 })
     const profiles = [profile('Default'), profile('Zebra'), profile('Apple')]
     expect(
       openProfiles({ version: LATEST_VERSION, current: 'Zebra', profiles })

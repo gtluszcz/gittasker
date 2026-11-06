@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import {
-  LinksButtonContent,
-  LinksControl,
-} from '@monorepo/web/src/components/LinksControl'
+  BlockersButtonContent,
+  BlockersControl,
+} from '@monorepo/web/src/components/BlockersControl'
 import {
   Measure,
   Measures,
@@ -23,8 +23,8 @@ import type { ZoomAction } from '@monorepo/web/src/components/ZoomControl'
 import { Chevron } from '@monorepo/web/src/components/icons/Chevron'
 import { Eye } from '@monorepo/web/src/components/icons/Eye'
 import { CONTROL_ICON } from '@monorepo/web/src/controls'
-import { changedLinkSettings } from '@monorepo/web/src/graphLinks'
-import type { GraphLinkSettings } from '@monorepo/web/src/graphLinks'
+import { changedBlockerDepths } from '@monorepo/web/src/graphBlockers'
+import type { BlockerDepths } from '@monorepo/web/src/graphBlockers'
 import {
   fitGraphToolbar,
   ROOMIEST_GRAPH_STEP,
@@ -34,11 +34,11 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 
 // The Graph view's controls row, under its pane's header: Back and
 // Forward through the pane's roots (always in the row), the root
-// combobox, then, at the right end, the Links control, the zoom controls
+// combobox, then, at the right end, the Blockers control, the zoom controls
 // and the eye. Always one line: the combobox takes the free space (at
 // most 24rem) and shrinks first, down to `ROOT_MIN_WIDTH`; past that, the
 // row takes more compact steps (`graphToolbarFit.ts`, which picks one
-// from the controls' measured widths): the Links button keeps only its
+// from the controls' measured widths): the Blockers button keeps only its
 // icon, then the zoom controls fold into their level's menu. A new
 // control here says how it compacts there, and is measured in
 // `GraphMeasures`.
@@ -50,8 +50,8 @@ export function GraphToolbar({
   tasks,
   root,
   onPickRoot,
-  links,
-  onLinksChange,
+  blockers,
+  onBlockersChange,
   zoom,
   canFit,
   onZoom,
@@ -67,8 +67,8 @@ export function GraphToolbar({
   root: ParsedProjectTask | undefined
   // A task's id, or `undefined` to clear the root
   onPickRoot: (root: string | undefined) => void
-  links: GraphLinkSettings
-  onLinksChange: (links: GraphLinkSettings) => void
+  blockers: BlockerDepths
+  onBlockersChange: (blockers: BlockerDepths) => void
   zoom: number
   // There's a graph to fit
   canFit: boolean
@@ -76,7 +76,7 @@ export function GraphToolbar({
 }) {
   const row = useRef<HTMLDivElement>(null)
   const measures = useRef<HTMLDivElement>(null)
-  const changed = changedLinkSettings(links)
+  const changed = changedBlockerDepths(blockers)
   const widths = useControlWidths(row, measures, readWidths, [changed])
   const step =
     widths === undefined ? ROOMIEST_GRAPH_STEP : fitGraphToolbar(widths)
@@ -133,10 +133,10 @@ export function GraphToolbar({
         }}
       />
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <LinksControl
-          settings={links}
-          onChange={onLinksChange}
-          compact={step.links === 'icon'}
+        <BlockersControl
+          depths={blockers}
+          onChange={onBlockersChange}
+          compact={step.blockers === 'icon'}
         />
         <ZoomControl
           zoom={zoom}
@@ -191,7 +191,7 @@ function readWidths(
   return {
     available: row.getBoundingClientRect().width,
     history: one('history'),
-    links: { full: one('links-full'), icon: one('links-icon') },
+    blockers: { full: one('blockers-full'), icon: one('blockers-icon') },
     zoom: { full: one('zoom-full'), folded: one('zoom-folded') },
     subtitle: one('subtitle'),
   }
@@ -215,9 +215,12 @@ function GraphMeasures({
         </span>
       </Measure>
       {(['full', 'icon'] as const).map((form) => (
-        <Measure key={form} name={`links-${form}`}>
+        <Measure key={form} name={`blockers-${form}`}>
           <span className={popoverTriggerClass}>
-            <LinksButtonContent changed={changed} compact={form === 'icon'} />
+            <BlockersButtonContent
+              changed={changed}
+              compact={form === 'icon'}
+            />
           </span>
         </Measure>
       ))}

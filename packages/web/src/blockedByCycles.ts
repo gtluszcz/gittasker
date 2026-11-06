@@ -82,7 +82,7 @@ function loopsOf(links: ReadonlyMap<string, readonly string[]>): string[][] {
 }
 
 // Every `blockedBy` cycle among the project's tasks: all of them, not only
-// the links a Graph shows, so its Links settings can't hide one. `tasks`
+// the links a Graph shows, so its Blockers depths can't hide one. `tasks`
 // are the tasks whose files can be read, so an id with no task, or whose
 // file can't be read, is never in a cycle: its links aren't known. A
 // cancelled task doesn't count, by the Graph's own rule (`isInGraph`), so a

@@ -44,8 +44,8 @@ type HoverGraph = {
 // or when the graph no longer has it:
 // - an edge: itself and the nodes at its two ends (one, for a task
 //   listing itself);
-// - a node: itself, every edge to or from it (either kind, either
-//   direction) and the nodes at their other ends; just itself with none.
+// - a node: itself, every edge to or from it (either direction) and the
+//   nodes at their other ends; just itself with none.
 export function graphHighlight(
   graph: HoverGraph,
   target: HoverTarget | undefined

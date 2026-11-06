@@ -9,7 +9,10 @@ import {
   parseVersioned,
   storedProblem,
 } from '@monorepo/web/src/dashboardSetup/parseSetup'
-import { migrateV1 } from '@monorepo/web/src/dashboardSetup/migrations'
+import {
+  migrateV1,
+  migrateV2,
+} from '@monorepo/web/src/dashboardSetup/migrations'
 import {
   DEFAULT_PROFILE,
   openProfiles,
@@ -17,6 +20,7 @@ import {
 } from '@monorepo/web/src/dashboardSetup/profiles'
 import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import { LATEST_VERSION } from '@monorepo/web/src/dashboardSetup/versions'
+import { DEFAULT_BLOCKER_DEPTHS } from '@monorepo/web/src/graphBlockers'
 import { INITIAL_GRAPH_PANE } from '@monorepo/web/src/graphPane'
 import type { PaneScreen } from '@monorepo/web/src/paneScreen'
 import { singlePane } from '@monorepo/web/src/paneTree'
@@ -62,12 +66,7 @@ const screen: PaneScreen = {
         state: {
           root: 'task_001',
           subtitle: ['status'],
-          links: {
-            direction: 'both',
-            depth: { blockedBy: '2', related: 'off' },
-            consecutive: false,
-            keepDirection: false,
-          },
+          blockers: { down: '2', up: '1' },
           pan: { x: -12.5, y: 40 },
           zoom: 0.5,
           history: {
@@ -191,7 +190,7 @@ describe('parseSetup', () => {
     ).toMatch(/^profiles: /)
   })
 
-  describe('a version 2 setup that breaks the profiles’ rules', () => {
+  describe('a setup that breaks the profiles’ rules', () => {
     const board = storedBoard({})
     const profile = (name: string, screen: unknown = board) => ({
       name,
@@ -310,8 +309,156 @@ describe('migrating from version 1', () => {
   })
 })
 
+describe('migrating from version 2', () => {
+  // A Graph pane as a version 2 setup stored it, settings away from their
+  // start
+  const v2Graph = (id: string, change: Record<string, unknown> = {}) => ({
+    kind: 'pane',
+    id,
+    pane: {
+      view: 'graph',
+      state: {
+        root: 'task_001',
+        subtitle: ['status'],
+        links: {
+          direction: 'both',
+          depth: { blockedBy: '2', related: 'off' },
+          consecutive: false,
+          keepDirection: false,
+        },
+        pan: { x: -12.5, y: 40 },
+        zoom: 0.5,
+        history: {
+          back: [{}, { root: 'task_002', pan: { x: 1, y: 2 } }],
+          forward: [{ root: 'task_003' }],
+        },
+        ...change,
+      },
+    },
+  })
+  // The same pane as it reads now
+  const migrated = (id: string) => {
+    const { root, subtitle, pan, zoom, history } = v2Graph(id).pane.state
+    return {
+      kind: 'pane',
+      id,
+      pane: {
+        view: 'graph',
+        state: {
+          root,
+          subtitle,
+          blockers: { down: 'all', up: 'off' },
+          pan,
+          zoom,
+          history,
+        },
+      },
+    }
+  }
+  const split = {
+    kind: 'split',
+    id: '9',
+    direction: 'row',
+    ratio: 0.25,
+    first: storedBoard({ layout: 'vertical' }),
+    second: {
+      kind: 'split',
+      id: '8',
+      direction: 'column',
+      ratio: 0.5,
+      first: v2Graph('2'),
+      second: v2Graph('3'),
+    },
+  }
+  const v2 = (current: string, profiles: unknown[]) =>
+    JSON.stringify({ version: 2, current, profiles })
+
+  it('sends a Graph pane’s link settings back to the start, keeping the rest', () => {
+    const content = parseSetup(
+      v2(DEFAULT_PROFILE, [{ name: DEFAULT_PROFILE, screen: v2Graph('1') }])
+    )
+    if (content instanceof Error) throw content
+    expect(content.version).toBe(LATEST_VERSION)
+    expect(content.profiles[0]?.screen).toEqual(migrated('1'))
+  })
+
+  it('starts from what a new Graph pane starts from', () => {
+    expect(migrated('1').pane.state.blockers).toEqual(DEFAULT_BLOCKER_DEPTHS)
+  })
+
+  it('reaches every pane of every profile, and leaves boards and splits alone', () => {
+    const content = parseSetup(
+      v2('Planning', [
+        { name: DEFAULT_PROFILE, screen: storedBoard({}) },
+        { name: 'Planning', screen: split },
+      ])
+    )
+    if (content instanceof Error) throw content
+    expect(content.current).toBe('Planning')
+    expect(content.profiles).toEqual([
+      { name: DEFAULT_PROFILE, screen: storedBoard({}) },
+      {
+        name: 'Planning',
+        screen: {
+          ...split,
+          second: {
+            ...split.second,
+            first: migrated('2'),
+            second: migrated('3'),
+          },
+        },
+      },
+    ])
+  })
+
+  it('takes a version 2 setup to version 3', () => {
+    const screen = storedBoard({}) as never
+    expect(
+      migrateV2({
+        version: 2,
+        current: DEFAULT_PROFILE,
+        profiles: [{ name: DEFAULT_PROFILE, screen }],
+      })
+    ).toEqual({
+      version: 3,
+      current: DEFAULT_PROFILE,
+      profiles: [{ name: DEFAULT_PROFILE, screen }],
+    })
+  })
+
+  it('opens a migrated pane, saves it as the latest version and reads it back', () => {
+    const opened = parseSetup(
+      v2(DEFAULT_PROFILE, [{ name: DEFAULT_PROFILE, screen: v2Graph('1') }])
+    )
+    if (opened instanceof Error) throw opened
+    const profiles = openProfiles(opened)
+    expect(roundTripProfiles(profiles)).toEqual(profiles)
+  })
+
+  it('still can’t read a version 2 setup of the wrong shape', () => {
+    const damaged = v2Graph('1', { links: { direction: 'sideways' } })
+    expect(
+      parseSetup(
+        v2(DEFAULT_PROFILE, [{ name: DEFAULT_PROFILE, screen: damaged }])
+      )
+    ).toBeInstanceOf(Error)
+  })
+
+  it('needs a version 3 Graph pane to say how far it goes', () => {
+    expect(
+      parseSetup(
+        JSON.stringify({
+          version: 3,
+          current: DEFAULT_PROFILE,
+          profiles: [{ name: DEFAULT_PROFILE, screen: v2Graph('1') }],
+        })
+      )
+    ).toBeInstanceOf(Error)
+  })
+})
+
 describe('storedProblem', () => {
-  const v2 = storedProfiles([
+  const latest = storedProfiles([
     { name: DEFAULT_PROFILE, screen: storedBoard({}) },
   ])
 
@@ -320,7 +467,7 @@ describe('storedProblem', () => {
   })
 
   it('allows a save over a known version, an older one included', () => {
-    expect(storedProblem(v2)).toBeUndefined()
+    expect(storedProblem(latest)).toBeUndefined()
     expect(storedProblem(stored({}))).toBeUndefined()
   })
 
