@@ -1,7 +1,7 @@
 {
   "name": "@monorepo/app",
   "productName": "gittasker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "dist/main.cjs",
   "scripts": {
     "dev": "yarn build:main && concurrently -k -n renderer,main,electron \"yarn dev:renderer\" \"yarn dev:main\" \"yarn dev:electron\"",
