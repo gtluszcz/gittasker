@@ -21,12 +21,14 @@ const native: Native = {
     ipcRenderer.invoke(IpcChannel.readDashboard, projectId) as Promise<
       string | null
     >,
-  writeDashboard: (projectId, setup) =>
-    ipcRenderer.invoke(
+  writeDashboard: async (projectId, setup) => {
+    const failure = (await ipcRenderer.invoke(
       IpcChannel.writeDashboard,
       projectId,
       setup
-    ) as Promise<void>,
+    )) as string | null
+    if (failure !== null) throw new Error(failure)
+  },
 }
 
 contextBridge.exposeInMainWorld('native', native)

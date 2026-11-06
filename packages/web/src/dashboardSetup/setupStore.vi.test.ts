@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { serializeSetup } from '@monorepo/web/src/dashboardSetup/parseSetup'
-import { DEFAULT_PROFILE } from '@monorepo/web/src/dashboardSetup/profiles'
-import type {
-  Profile,
-  ProjectProfiles,
+import { DAMAGED, NEWER } from '@monorepo/web/src/dashboardSetup/parseSetup'
+import {
+  DEFAULT_PROFILE,
+  serializeSetup,
 } from '@monorepo/web/src/dashboardSetup/profiles'
+import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import {
   createSetupStore,
   loadSetup,
+  PROFILES_LOCKED,
 } from '@monorepo/web/src/dashboardSetup/setupStore'
 import { LATEST_VERSION } from '@monorepo/web/src/dashboardSetup/versions'
 import type { PaneScreen } from '@monorepo/web/src/paneScreen'
@@ -24,14 +25,13 @@ const onlyDefault = (screen: PaneScreen): ProjectProfiles => ({
 })
 
 // `screen` as text, the setup of a project with only Default
-const textOf = (screen: PaneScreen, unreadable?: string) =>
-  serializeSetup(onlyDefault(screen), unreadable)
+const textOf = (screen: PaneScreen) => serializeSetup(onlyDefault(screen))
 
 // A store on `screen`, with the texts it wrote, and its screen as a whole:
 // what the panes of the profile on screen get
-function storeOf(screen: PaneScreen = start, unreadable?: string) {
+function storeOf(screen: PaneScreen = start, problem?: string) {
   const write = vi.fn((_text: string) => Promise.resolve())
-  const setup = createSetupStore({ ...onlyDefault(screen), unreadable }, write)
+  const setup = createSetupStore({ ...onlyDefault(screen), problem }, write)
   return { setup, store: setup.getScreenStore(), write }
 }
 
@@ -49,7 +49,7 @@ describe('loadSetup', () => {
   it('opens with one board pane when nothing is stored', () => {
     expect(loadSetup(null)).toEqual({
       ...onlyDefault(start),
-      unreadable: undefined,
+      problem: undefined,
     })
     expect(console.error).not.toHaveBeenCalled()
   })
@@ -57,67 +57,59 @@ describe('loadSetup', () => {
   it('opens with what’s stored', () => {
     expect(loadSetup(textOf(split))).toEqual({
       ...onlyDefault(split),
-      unreadable: undefined,
+      problem: undefined,
     })
-  })
-
-  it('opens with one board pane, keeping and logging damaged data', () => {
-    expect(loadSetup('{"version": 1, "scre')).toEqual({
-      ...onlyDefault(start),
-      unreadable: '{"version": 1, "scre',
-    })
-    expect(console.error).toHaveBeenCalledOnce()
-  })
-
-  it('treats a setup from a newer build the same way', () => {
-    const newer = '{"version": 99, "panes": []}'
-    expect(loadSetup(newer)).toEqual({
-      ...onlyDefault(start),
-      unreadable: newer,
-    })
-    expect(console.error).toHaveBeenCalledOnce()
-  })
-
-  it('goes on keeping what an earlier save kept', () => {
-    expect(loadSetup(textOf(split, 'old')).unreadable).toBe('old')
   })
 
   it('opens a version 1 setup as its Default profile', () => {
     const stored = JSON.stringify({ version: 1, screen: split })
     expect(loadSetup(stored)).toEqual({
       ...onlyDefault(split),
-      unreadable: undefined,
+      problem: undefined,
     })
     expect(console.error).not.toHaveBeenCalled()
   })
 
-  it('keeps what a version 1 setup was keeping', () => {
-    const stored = JSON.stringify({
-      version: 1,
-      screen: split,
-      unreadable: 'old',
-    })
-    expect(loadSetup(stored).unreadable).toBe('old')
+  it('opens with Default alone on damaged data, saying why', () => {
+    const { problem, ...opened } = loadSetup('{"version": 2, "curr')
+    expect(opened).toEqual(onlyDefault(start))
+    expect(problem).toMatch(new RegExp(`^${DAMAGED}`))
+    expect(console.error).toHaveBeenCalledOnce()
   })
 
-  it('opens the others past a profile that can’t be read, logging it', () => {
+  it('does the same for a setup from a newer build', () => {
+    expect(loadSetup('{"version": 99, "panes": []}')).toEqual({
+      ...onlyDefault(start),
+      problem: NEWER,
+    })
+    expect(console.error).toHaveBeenCalledOnce()
+  })
+
+  it('takes one bad profile for a damaged setup', () => {
     const stored = JSON.stringify({
       version: LATEST_VERSION,
       current: 'Planning',
       profiles: [
         { name: DEFAULT_PROFILE, screen: split },
-        { name: 'Damaged', screen: 'torn' },
         { name: 'Planning', screen: start },
+        { name: 'Damaged', screen: 'torn' },
       ],
     })
-    const { current, profiles } = loadSetup(stored)
-    expect(current).toBe('Planning')
-    expect(profiles.map(({ name }) => name)).toEqual([
-      DEFAULT_PROFILE,
-      'Planning',
-      'Damaged',
-    ])
-    expect(console.error).toHaveBeenCalledOnce()
+    const { problem, ...opened } = loadSetup(stored)
+    expect(opened).toEqual(onlyDefault(start))
+    expect(problem).toMatch(new RegExp(`^${DAMAGED}`))
+  })
+
+  it('drops an `unreadable` key an earlier build left', () => {
+    const stored = JSON.stringify({
+      version: 1,
+      screen: split,
+      unreadable: 'old',
+    })
+    expect(loadSetup(stored)).toEqual({
+      ...onlyDefault(split),
+      problem: undefined,
+    })
   })
 })
 
@@ -210,22 +202,110 @@ describe('setup store', () => {
     expect(write).toHaveBeenCalledOnce()
   })
 
-  it('keeps unreadable data in every save', () => {
-    const { setup, store, write } = storeOf(start, 'damaged{')
-    store.setScreen(split)
-    setup.flush()
-    expect(write).toHaveBeenCalledExactlyOnceWith(textOf(split, 'damaged{'))
-  })
-
-  it('logs a save that fails, and tries again at the next one', async () => {
+  it('says why a save failed, and tries again at the next one', async () => {
     const { setup, store, write } = storeOf()
+    const listener = vi.fn()
+    setup.subscribe(listener)
     write.mockRejectedValueOnce(new Error('Disk full'))
     store.setScreen(split)
     setup.flush()
     await vi.runAllTimersAsync()
     expect(console.error).toHaveBeenCalledOnce()
+    expect(setup.getProfiles().problem).toBe('Disk full')
+    expect(listener).toHaveBeenCalledOnce()
     setup.flush()
     expect(write).toHaveBeenCalledTimes(2)
+    await vi.runAllTimersAsync()
+    expect(setup.getProfiles().problem).toBeUndefined()
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a dashboard that isn’t being saved', () => {
+  const refuse = (_text: string): Promise<void> =>
+    Promise.reject(new Error(NEWER))
+  const stuck = (text: string) => {
+    const write = vi.fn(refuse)
+    return { setup: createSetupStore(loadSetup(text), write), write }
+  }
+  const newer = '{"version": 99}'
+
+  it('tells the page why from the start, and writes nothing on opening', async () => {
+    const { setup, write } = stuck(newer)
+    expect(setup.getProfiles().problem).toBe(NEWER)
+    setup.flush()
+    await vi.runAllTimersAsync()
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('goes on working in memory, trying every change', async () => {
+    const { setup, write } = stuck(newer)
+    setup.getScreenStore().setScreen(split)
+    await vi.runAllTimersAsync()
+    expect(setup.getScreenStore().getScreen()).toBe(split)
+    expect(write).toHaveBeenCalledOnce()
+    expect(setup.getProfiles().problem).toBe(NEWER)
+    setup.getScreenStore().setScreen(start)
+    await vi.runAllTimersAsync()
+    expect(write).toHaveBeenCalledTimes(2)
+  })
+
+  it('tries again on leaving, without a change in between', async () => {
+    const { setup, write } = stuck(newer)
+    setup.getScreenStore().setScreen(split)
+    await vi.runAllTimersAsync()
+    setup.flush()
+    expect(write).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends the problem at the first save that goes through', async () => {
+    const { setup, write } = stuck('{"version": 2, "curr')
+    setup.getScreenStore().setScreen(split)
+    await vi.runAllTimersAsync()
+    expect(setup.getProfiles().problem).toBe(NEWER)
+    write.mockResolvedValueOnce(undefined)
+    setup.getScreenStore().setScreen(start)
+    setup.getScreenStore().setScreen(split)
+    await vi.runAllTimersAsync()
+    expect(setup.getProfiles().problem).toBeUndefined()
+    expect(write).toHaveBeenLastCalledWith(textOf(split))
+  })
+
+  it('finds out when what’s stored turns bad after opening', async () => {
+    const { setup, store, write } = storeOf()
+    write.mockRejectedValueOnce(new Error(NEWER))
+    store.setScreen(split)
+    await vi.runAllTimersAsync()
+    expect(setup.getProfiles().problem).toBe(NEWER)
+    expect(store.getScreen()).toBe(split)
+  })
+
+  it('leaves the profiles alone meanwhile', async () => {
+    const write = vi.fn(refuse)
+    const setup = createSetupStore(
+      {
+        current: DEFAULT_PROFILE,
+        profiles: [
+          { name: DEFAULT_PROFILE, screen: split },
+          { name: 'Planning', screen: start },
+        ],
+        problem: undefined,
+      },
+      write
+    )
+    setup.getScreenStore().setScreen(start)
+    await vi.runAllTimersAsync()
+    write.mockClear()
+    const screen = setup.getScreenStore()
+    setup.switchProfile('Planning')
+    setup.removeProfile('Planning')
+    expect(setup.addProfile('New')).toBe(`${PROFILES_LOCKED}.`)
+    expect(setup.getScreenStore()).toBe(screen)
+    expect(setup.getProfiles()).toMatchObject({
+      current: DEFAULT_PROFILE,
+      profiles: [DEFAULT_PROFILE, 'Planning'],
+    })
+    expect(write).not.toHaveBeenCalled()
   })
 })
 
@@ -233,7 +313,7 @@ describe('profiles', () => {
   const planning = resizeSplit(split, '2', 0.2)
 
   // A store with Default on `split` and Planning on `planning`
-  function profilesStore(...more: Profile[]) {
+  function profilesStore() {
     const write = vi.fn((_text: string) => Promise.resolve())
     const setup = createSetupStore(
       {
@@ -241,9 +321,8 @@ describe('profiles', () => {
         profiles: [
           { name: DEFAULT_PROFILE, screen: split },
           { name: 'Planning', screen: planning },
-          ...more,
         ],
-        unreadable: undefined,
+        problem: undefined,
       },
       write
     )
@@ -385,7 +464,7 @@ describe('profiles', () => {
       name: DEFAULT_PROFILE,
       screen: held,
     })
-    expect(setup.getProfiles().profiles.at(-1)?.name).toBe('Workers')
+    expect(setup.getProfiles().profiles.at(-1)).toBe('Workers')
   })
 
   it('says why a name isn’t accepted, and adds nothing', () => {
@@ -401,9 +480,7 @@ describe('profiles', () => {
   it('removes a profile, saving it at once', () => {
     const { setup, stored } = profilesStore()
     setup.removeProfile('Planning')
-    expect(setup.getProfiles().profiles.map(({ name }) => name)).toEqual([
-      DEFAULT_PROFILE,
-    ])
+    expect(setup.getProfiles().profiles).toEqual([DEFAULT_PROFILE])
     expect(stored()?.profiles).toHaveLength(1)
   })
 
@@ -435,35 +512,5 @@ describe('profiles', () => {
     setup.removeProfile(DEFAULT_PROFILE)
     expect(setup.getProfiles().profiles).toHaveLength(2)
     expect(write).not.toHaveBeenCalled()
-  })
-
-  it('doesn’t switch to a profile that can’t be read', () => {
-    const { setup, write } = profilesStore({
-      name: 'Damaged',
-      stored: { name: 'Damaged', screen: 'torn' },
-      problem: 'Torn',
-    })
-    setup.switchProfile('Damaged')
-    expect(setup.getProfiles().current).toBe(DEFAULT_PROFILE)
-    expect(write).not.toHaveBeenCalled()
-  })
-
-  it('keeps a profile that can’t be read as it is, until it’s removed', () => {
-    const damaged = { name: 'Damaged', screen: 'torn' }
-    const { setup, write } = profilesStore({
-      name: 'Damaged',
-      stored: damaged,
-      problem: 'Torn',
-    })
-    const last = () => JSON.parse(write.mock.lastCall?.[0] ?? '{}') as unknown
-    setup.getScreenStore().setScreen(start)
-    setup.flush()
-    expect(last()).toMatchObject({ profiles: [{}, {}, damaged] })
-    expect(setup.getProfiles().profiles.at(-1)).toEqual({
-      name: 'Damaged',
-      readable: false,
-    })
-    setup.removeProfile('Damaged')
-    expect(last()).toMatchObject({ profiles: [{}, {}] })
   })
 })

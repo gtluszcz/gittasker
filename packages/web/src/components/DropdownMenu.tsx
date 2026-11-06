@@ -25,6 +25,10 @@ export type DropdownAction = {
   label: string
   icon: ReactNode
   onSelect: () => void
+  // Shown dimmed, and can't be picked; the arrow keys skip it.
+  // `disabledTitle` (its tooltip) says why.
+  disabled?: boolean
+  disabledTitle?: string
 }
 
 export type DropdownItem<T extends string> = {
@@ -144,6 +148,7 @@ export function DropdownMenu<T extends string>({
   }
 
   const run = (action: DropdownAction) => {
+    if (action.disabled === true) return
     close()
     action.onSelect()
   }
@@ -276,7 +281,12 @@ export function DropdownMenu<T extends string>({
                     type="button"
                     role="menuitem"
                     aria-label={action.label}
-                    title={action.label}
+                    aria-disabled={action.disabled === true || undefined}
+                    title={
+                      action.disabled === true
+                        ? action.disabledTitle
+                        : action.label
+                    }
                     tabIndex={-1}
                     autoFocus={
                       position !== undefined && position + 1 === firstFocus
@@ -284,7 +294,7 @@ export function DropdownMenu<T extends string>({
                     onClick={() => {
                       run(action)
                     }}
-                    className="ml-0.5 shrink-0 rounded-lg p-1.5 text-label-secondary hover:bg-fill-tertiary hover:text-label focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue"
+                    className="ml-0.5 shrink-0 rounded-lg p-1.5 text-label-secondary hover:bg-fill-tertiary hover:text-label focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-system-blue aria-disabled:cursor-default aria-disabled:text-label-tertiary aria-disabled:hover:bg-transparent"
                   >
                     {action.icon}
                   </button>
@@ -300,6 +310,10 @@ export function DropdownMenu<T extends string>({
               key={action.label}
               type="button"
               role="menuitem"
+              aria-disabled={action.disabled === true || undefined}
+              title={
+                action.disabled === true ? action.disabledTitle : undefined
+              }
               tabIndex={-1}
               autoFocus={
                 navItems.length - actions.length + index === firstFocus
@@ -307,7 +321,7 @@ export function DropdownMenu<T extends string>({
               onClick={() => {
                 run(action)
               }}
-              className={popoverItemClass}
+              className={`${popoverItemClass} aria-disabled:cursor-default aria-disabled:text-label-tertiary aria-disabled:hover:bg-transparent`}
             >
               <span className="flex size-3.5 shrink-0 items-center">
                 {action.icon}

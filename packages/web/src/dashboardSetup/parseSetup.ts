@@ -1,12 +1,15 @@
 import type { z } from 'zod'
 import { migrate } from '@monorepo/web/src/dashboardSetup/migrations'
-import { storedForm } from '@monorepo/web/src/dashboardSetup/profiles'
-import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import {
   LATEST_VERSION,
   VERSIONS,
 } from '@monorepo/web/src/dashboardSetup/versions'
 import type { Content } from '@monorepo/web/src/dashboardSetup/versions'
+
+// Reading a stored setup, the one part of `dashboardSetup/` that both hosts
+// use too: each checks what a save would overwrite (`storedProblem`). So this
+// file and what it imports stay free of anything of the page's: Electron's
+// main process bundles it.
 
 // Reads `data` with the schema of the version it declares, then migrates it
 // to the latest. The error says why it can't be read. It knows no format,
@@ -43,6 +46,9 @@ function versionError(version: unknown): Error {
   return new Error(`Unknown version: ${String(version)}`)
 }
 
+// A setup whose version this build doesn't know yet
+class NewerVersionError extends Error {}
+
 // A stored setup's text, as the latest version
 export function parseSetup(text: string): Content | Error {
   let data: unknown
@@ -52,33 +58,40 @@ export function parseSetup(text: string): Content | Error {
     const reason = error instanceof Error ? error.message : String(error)
     return new Error(`Invalid JSON: ${reason}`)
   }
-  return parseVersioned(data, VERSIONS, migrate)
+  const parsed = parseVersioned(data, VERSIONS, migrate)
+  return parsed instanceof Error && isNewerVersion(data)
+    ? new NewerVersionError(parsed.message)
+    : parsed
 }
 
-// The text a setup is stored as, always in the latest version. `unreadable`
-// is what was stored before, if it couldn't be read (`loadSetup`).
-export function serializeSetup(
-  { current, profiles }: ProjectProfiles,
-  unreadable: string | undefined
-): string {
-  return JSON.stringify({
-    version: LATEST_VERSION,
-    current,
-    profiles: profiles.map(storedForm),
-    unreadable,
-  })
+function isNewerVersion(data: unknown): boolean {
+  if (!isRecord(data)) return false
+  const version = data['version']
+  return (
+    typeof version === 'number' &&
+    Number.isInteger(version) &&
+    version > LATEST_VERSION
+  )
 }
 
-// The unreadable data `text` keeps, if any. Outside every version's schema,
-// so a new version doesn't have to carry it: any stored setup can have it.
-export function keptUnreadable(text: string): string | undefined {
-  try {
-    const data: unknown = JSON.parse(text)
-    const kept = isRecord(data) ? data['unreadable'] : undefined
-    return typeof kept === 'string' ? kept : undefined
-  } catch {
-    return undefined
-  }
+// What the user is told, after "Changes aren't being saved: "
+export const NEWER =
+  'this project’s dashboard was saved by a newer version of gittasker'
+export const DAMAGED = 'this project’s saved dashboard is damaged'
+
+// Why what's stored must be left alone, for the user, or `undefined` if a
+// save may go over it: nothing is stored (`null`), or it reads fine at a
+// version this build knows, an older one included, since that migrates.
+// Damaged data and a newer version are treated the same: neither is ever
+// overwritten. This is a real parse, not a look at `version`. Each host runs
+// it at the moment of writing, in one step with the write.
+export function storedProblem(text: string | null): string | undefined {
+  if (text === null) return undefined
+  const parsed = parseSetup(text)
+  if (!(parsed instanceof Error)) return undefined
+  return parsed instanceof NewerVersionError
+    ? NEWER
+    : `${DAMAGED} (${parsed.message})`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

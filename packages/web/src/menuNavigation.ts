@@ -16,20 +16,23 @@ export function menuNavItems(
   items: readonly {
     label: string
     disabled?: boolean
-    action?: { label: string } | undefined
+    action?: { label: string; disabled?: boolean } | undefined
   }[],
-  actions: readonly { label: string }[]
+  actions: readonly { label: string; disabled?: boolean }[]
 ): MenuNavItem[] {
-  const enabled = ({ label }: { label: string }) => ({
+  const entry = ({
     label,
-    disabled: false,
-  })
+    disabled,
+  }: {
+    label: string
+    disabled?: boolean
+  }) => ({ label, disabled: disabled === true })
   return [
     ...items.flatMap((item) => [
-      { label: item.label, disabled: item.disabled === true },
-      ...(item.action === undefined ? [] : [enabled(item.action)]),
+      entry(item),
+      ...(item.action === undefined ? [] : [entry(item.action)]),
     ]),
-    ...actions.map(enabled),
+    ...actions.map(entry),
   ]
 }
 

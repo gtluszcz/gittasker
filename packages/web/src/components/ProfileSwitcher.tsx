@@ -8,33 +8,41 @@ import { Xmark } from '@monorepo/web/src/components/icons/Xmark'
 import { popoverTriggerClass } from '@monorepo/web/src/components/Popover'
 import { CONTROL_ICON } from '@monorepo/web/src/controls'
 import { DEFAULT_PROFILE } from '@monorepo/web/src/dashboardSetup/profiles'
+import { PROFILES_LOCKED } from '@monorepo/web/src/dashboardSetup/setupStore'
 import { useSetupStore } from '@monorepo/web/src/paneScreen'
 
 // The project's profiles, next to the theme picker: the current one's name
 // (cut short when long, the whole name on hover) opening a menu of them.
 // Picking one shows it; the menu also adds one, and removes any but Default.
+// While the dashboard isn't being saved none of that could be kept, so it's
+// all disabled, saying why.
 export function ProfileSwitcher() {
   const store = useSetupStore()
-  const { current, profiles } = useSyncExternalStore(
+  const { current, profiles, problem } = useSyncExternalStore(
     store.subscribe,
     store.getProfiles
   )
   const element = useRef<HTMLDivElement>(null)
   const [naming, setNaming] = useState(false)
 
+  const locked = problem !== undefined
+
   const items = profiles.map(
-    ({ name, readable }): DropdownItem<string> => ({
+    (name): DropdownItem<string> => ({
       value: name,
       label: name,
       title: name,
-      disabled: !readable,
-      disabledTitle: 'This profile can’t be read',
+      // The current one stays, so the menu has somewhere to put the focus
+      disabled: locked && name !== current,
+      disabledTitle: PROFILES_LOCKED,
       action:
         name === DEFAULT_PROFILE
           ? undefined
           : {
               label: `Remove profile ${name}…`,
               icon: <Xmark className={CONTROL_ICON} />,
+              disabled: locked,
+              disabledTitle: PROFILES_LOCKED,
               onSelect: () => {
                 const question = `Remove the profile “${name}”? Its panes and settings will be gone.`
                 if (window.confirm(question)) store.removeProfile(name)
@@ -63,6 +71,8 @@ export function ProfileSwitcher() {
           {
             label: 'Add profile…',
             icon: <Plus className={CONTROL_ICON} />,
+            disabled: locked,
+            disabledTitle: PROFILES_LOCKED,
             onSelect: () => {
               setNaming(true)
             },

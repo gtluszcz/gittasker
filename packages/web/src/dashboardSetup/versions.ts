@@ -129,36 +129,40 @@ export type ContentV1 = z.output<typeof contentV1>
 // format: a version 1 setup becomes this profile.
 export const DEFAULT_PROFILE = 'Default'
 
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
 const profileV2 = z.object({
   name: z.string().trim().min(1),
   screen: storedScreen,
 })
-export type ProfileV2 = z.output<typeof profileV2>
-
-// A profile that can't be read: what's stored, as it is, and why. One
-// profile's damage stays out of the others, so a version 2 setup is read
-// profile by profile, and this is a result, not an error.
-export type DamagedProfileV2 = { stored: unknown; problem: string }
-
-const storedProfileV2 = z
-  .unknown()
-  .transform((stored): ProfileV2 | DamagedProfileV2 => {
-    const result = profileV2.safeParse(stored)
-    if (result.success) return result.data
-    const issue = result.error.issues[0]
-    const where = issue?.path.join('.')
-    const problem = where ? `${where}: ${issue?.message ?? ''}` : issue?.message
-    return { stored, problem: problem ?? 'Invalid profile' }
-  })
 
 // Version 2: a project's profiles, each a named screen, and the one on
-// screen. Which of them are usable (`Default` is always there and first,
-// `current` names a readable one) is `openProfiles`'s, not the schema's.
-export const contentV2 = z.object({
-  version: z.literal(2),
-  current: z.string(),
-  profiles: z.array(storedProfileV2),
-})
+// screen. Default is first, a name is unique ignoring case, and `current` is
+// one of them: anything else is a damaged setup, like any other wrong shape.
+export const contentV2 = z
+  .object({
+    version: z.literal(2),
+    current: z.string(),
+    profiles: z
+      .array(profileV2)
+      .refine((profiles) => profiles[0]?.name === DEFAULT_PROFILE, {
+        error: `${DEFAULT_PROFILE} must be the first profile`,
+      })
+      .refine(
+        (profiles) =>
+          profiles.every(
+            ({ name }, index) =>
+              !profiles
+                .slice(0, index)
+                .some((earlier) => sameName(earlier.name, name))
+          ),
+        { error: 'Repeated profile name' }
+      ),
+  })
+  .refine(
+    ({ current, profiles }) => profiles.some(({ name }) => name === current),
+    { error: 'Not one of the profiles', path: ['current'] }
+  )
 export type ContentV2 = z.output<typeof contentV2>
 
 // Every version's schema, oldest first

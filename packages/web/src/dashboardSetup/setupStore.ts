@@ -1,13 +1,12 @@
 import {
-  keptUnreadable,
   parseSetup,
-  serializeSetup,
+  storedProblem,
 } from '@monorepo/web/src/dashboardSetup/parseSetup'
 import {
-  isReadable,
   openProfiles,
   profileNameProblem,
   screenOf,
+  serializeSetup,
   startingProfiles,
   switchedTo,
   withoutProfile,
@@ -19,33 +18,23 @@ import type { PaneScreen } from '@monorepo/web/src/paneScreen'
 import { singlePane } from '@monorepo/web/src/paneTree'
 import { INITIAL_PANE } from '@monorepo/web/src/paneViews'
 
-// A project's dashboard setup as it was stored, ready to show: its profiles,
-// and what was stored that couldn't be read at all, kept in every save from
-// here on under the setup's `unreadable` key, so it's never overwritten
+// A project's dashboard setup as it was stored, ready to show. `problem` is
+// why what's stored can't be read, for the user: the project then opens with
+// Default alone, and the stored data stays as it is (`storedProblem`).
 export type LoadedSetup = ProjectProfiles & {
-  unreadable: string | undefined
+  problem: string | undefined
 }
 
 // The project's stored text (`null`: nothing stored) as a setup to open
-// with: Default with one board pane when there's nothing, or nothing
-// readable, which is logged, like a profile that can't be read. Never
-// fails, so a bad setup can't keep a project from opening.
+// with. Never fails, so a bad setup can't keep a project from opening.
 export function loadSetup(text: string | null): LoadedSetup {
-  if (text === null) return { ...startingProfiles(), unreadable: undefined }
+  if (text === null) return { ...startingProfiles(), problem: undefined }
   const content = parseSetup(text)
   if (content instanceof Error) {
     console.error('Couldn’t read the dashboard setup:', content.message)
-    return { ...startingProfiles(), unreadable: text }
+    return { ...startingProfiles(), problem: storedProblem(text) }
   }
-  const opened = openProfiles(content)
-  for (const profile of opened.profiles) {
-    if (isReadable(profile)) continue
-    console.error(
-      `Couldn’t read the dashboard profile “${profile.name}”:`,
-      profile.problem
-    )
-  }
-  return { ...opened, unreadable: keptUnreadable(text) }
+  return { ...openProfiles(content), problem: undefined }
 }
 
 // The setup of the project `projectId`, from the host (`window.native`).
@@ -63,6 +52,11 @@ export async function readSetup(projectId: string): Promise<LoadedSetup> {
 // being dragged doesn't write constantly. The last change is never lost:
 // leaving the project or the page, or switching profile, saves at once.
 const SAVE_DELAY_MS = 300
+
+// What changing the profiles says while the dashboard isn't being saved:
+// they couldn't be saved either
+export const PROFILES_LOCKED =
+  'Profiles can’t be changed while the dashboard isn’t being saved'
 
 // One profile's screen, for as long as it's on screen: what the panes and
 // views read and change. Switching profile retires it and opens another
@@ -84,19 +78,27 @@ export type ScreenStore = {
   beforeSave: (commit: () => void) => () => void
 }
 
-// What the profile switcher shows
+// What the top bar shows: the profiles, and `problem`, why the dashboard
+// isn't being saved, if it isn't
 export type ProfileList = {
   current: string
-  profiles: readonly { name: string; readable: boolean }[]
+  profiles: readonly string[]
+  problem: string | undefined
 }
 
 // The current setup of the project on screen, outside React so a change is
 // there at once, also for a save while the page is being left. Every change
 // to the screen triggers a save of the whole setup, one document for all
 // the profiles, so a switch and what came before it land together.
+//
+// `write` is the host's. It checks what it would overwrite as it writes, and
+// rejects with the reason (`storedProblem`), since only the host can do both
+// in one step, also while the page is going away. A refused save loses
+// nothing: the user goes on in memory, `problem` says why, and the next save
+// tries again, which ends the problem once the stored data is fixed.
 export type SetupStore = {
-  // Tells of another profile on screen, or another list of profiles; a
-  // change to a screen is its `ScreenStore`'s
+  // Tells of another profile on screen, another list of profiles or another
+  // problem; a change to a screen is its `ScreenStore`'s
   subscribe: (listener: () => void) => () => void
   getScreenStore: () => ScreenStore
   getProfiles: () => ProfileList
@@ -104,7 +106,7 @@ export type SetupStore = {
   // it, and saves both at once
   switchProfile: (name: string) => void
   // Adds a profile, a copy of the screen as it is now, and shows it. Gives
-  // why the name isn't accepted, for the user, or `undefined`.
+  // why it can't, for the user, or `undefined`.
   addProfile: (name: string) => string | undefined
   // Removes a profile; if it's on screen, Default takes its place
   removeProfile: (name: string) => void
@@ -112,38 +114,52 @@ export type SetupStore = {
   flush: () => void
 }
 
-const listOf = ({ current, profiles }: ProjectProfiles): ProfileList => ({
-  current,
-  profiles: profiles.map((profile) => ({
-    name: profile.name,
-    readable: isReadable(profile),
-  })),
-})
-
 export function createSetupStore(
-  { unreadable, ...opened }: LoadedSetup,
+  { problem: loadProblem, ...opened }: LoadedSetup,
   write: (text: string) => Promise<void>
 ): SetupStore {
   let setup: ProjectProfiles = opened
+  let problem = loadProblem
   // Nothing is written until something changes, so opening a project leaves
-  // what's stored as it is
-  let saved: string | undefined = serializeSetup(setup, unreadable)
+  // what's stored as it is, whatever it is
+  let saved: string | undefined = serializeSetup(setup)
   let timer: ReturnType<typeof setTimeout> | undefined
-  let list = listOf(setup)
   let lastId = 0
   const listeners = new Set<() => void>()
+
+  const listOf = (): ProfileList => ({
+    current: setup.current,
+    profiles: setup.profiles.map(({ name }) => name),
+    problem,
+  })
+  let list = listOf()
+  const notify = () => {
+    list = listOf()
+    for (const listener of listeners) listener()
+  }
+  const setProblem = (next: string | undefined) => {
+    if (next === problem) return
+    problem = next
+    notify()
+  }
 
   const save = () => {
     clearTimeout(timer)
     timer = undefined
-    const text = serializeSetup(setup, unreadable)
+    const text = serializeSetup(setup)
     if (text === saved) return
     saved = text
-    write(text).catch((error: unknown) => {
-      console.error('Couldn’t save the dashboard setup:', error)
-      // So the next save tries again, whatever changed
-      if (saved === text) saved = undefined
-    })
+    write(text).then(
+      () => {
+        setProblem(undefined)
+      },
+      (error: unknown) => {
+        console.error('Couldn’t save the dashboard setup:', error)
+        // So the next save tries again, whatever changed
+        if (saved === text) saved = undefined
+        setProblem(error instanceof Error ? error.message : String(error))
+      }
+    )
   }
 
   // The current profile's screen, with what `flush` and a switch run first
@@ -194,9 +210,8 @@ export function createSetupStore(
   const change = (next: ProjectProfiles) => {
     if (next === setup) return
     setup = next
-    list = listOf(setup)
     if (setup.current !== shown.name) shown = openScreen()
-    for (const listener of listeners) listener()
+    notify()
     save()
   }
 
@@ -210,17 +225,20 @@ export function createSetupStore(
     getScreenStore: () => shown.store,
     getProfiles: () => list,
     switchProfile: (name) => {
+      if (problem !== undefined) return
       shown.commit()
       change(switchedTo(setup, name))
     },
     addProfile: (name) => {
-      const problem = profileNameProblem(name, setup.profiles)
-      if (problem !== undefined) return problem
+      if (problem !== undefined) return `${PROFILES_LOCKED}.`
+      const refused = profileNameProblem(name, setup.profiles)
+      if (refused !== undefined) return refused
       shown.commit()
       change(withProfile(setup, name, shown.store.getScreen()))
       return undefined
     },
     removeProfile: (name) => {
+      if (problem !== undefined) return
       change(withoutProfile(setup, name))
     },
     flush: () => {

@@ -49,6 +49,19 @@ describe('a menu with actions', () => {
     expect(itemPositions(menuItems)).toEqual([0, 1, 3, 5])
   })
 
+  it('skips a disabled action', () => {
+    const locked = menuNavItems(
+      [{ label: 'A', action: { label: 'Remove A', disabled: true } }],
+      [{ label: 'Add…', disabled: true }]
+    )
+    expect(locked).toEqual([
+      item('A'),
+      item('Remove A', true),
+      item('Add…', true),
+    ])
+    expect(nextEnabled(locked, 0, 1)).toBe(0)
+  })
+
   it('leaves a menu with no actions as it is', () => {
     const plain = [{ label: 'A' }, { label: 'B', disabled: true }]
     expect(menuNavItems(plain, [])).toEqual([item('A'), item('B', true)])

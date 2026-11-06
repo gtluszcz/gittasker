@@ -3,16 +3,17 @@ import { z } from 'zod'
 import { INITIAL_BOARD_PANE } from '@monorepo/web/src/boardLayout'
 import { columnKey } from '@monorepo/web/src/closedColumns'
 import {
-  keptUnreadable,
+  DAMAGED,
+  NEWER,
   parseSetup,
   parseVersioned,
-  serializeSetup,
+  storedProblem,
 } from '@monorepo/web/src/dashboardSetup/parseSetup'
 import { migrateV1 } from '@monorepo/web/src/dashboardSetup/migrations'
 import {
   DEFAULT_PROFILE,
   openProfiles,
-  startingProfiles,
+  serializeSetup,
 } from '@monorepo/web/src/dashboardSetup/profiles'
 import type { ProjectProfiles } from '@monorepo/web/src/dashboardSetup/profiles'
 import { LATEST_VERSION } from '@monorepo/web/src/dashboardSetup/versions'
@@ -110,7 +111,7 @@ const onlyDefault = (screen: PaneScreen): ProjectProfiles => ({
 
 // What a project's profiles are after being stored and read back
 function roundTripProfiles(profiles: ProjectProfiles): ProjectProfiles {
-  const content = parseSetup(serializeSetup(profiles, undefined))
+  const content = parseSetup(serializeSetup(profiles))
   if (content instanceof Error) throw content
   return openProfiles(content)
 }
@@ -145,22 +146,9 @@ describe('storing a setup', () => {
   })
 
   it('writes the latest version', () => {
-    expect(
-      JSON.parse(serializeSetup(onlyDefault(screen), undefined))
-    ).toMatchObject({ version: LATEST_VERSION })
-  })
-
-  it('keeps unreadable data out of the setup, under its own key', () => {
-    const text = serializeSetup(startingProfiles(), 'damaged{')
-    expect(keptUnreadable(text)).toBe('damaged{')
-    expect(parseSetup(text)).not.toBeInstanceOf(Error)
-    expect(
-      keptUnreadable(serializeSetup(onlyDefault(screen), undefined))
-    ).toBeUndefined()
-  })
-
-  it('finds no unreadable data in text that isn’t JSON', () => {
-    expect(keptUnreadable('{')).toBeUndefined()
+    expect(JSON.parse(serializeSetup(onlyDefault(screen)))).toMatchObject({
+      version: LATEST_VERSION,
+    })
   })
 })
 
@@ -201,6 +189,57 @@ describe('parseSetup', () => {
     expect(
       failure('{"version": 2, "current": "Default", "profiles": 5}')
     ).toMatch(/^profiles: /)
+  })
+
+  describe('a version 2 setup that breaks the profiles’ rules', () => {
+    const board = storedBoard({})
+    const profile = (name: string, screen: unknown = board) => ({
+      name,
+      screen,
+    })
+
+    it('fails on one bad profile: the whole setup is damaged', () => {
+      expect(
+        failure(
+          storedProfiles([
+            profile('Default'),
+            profile('Damaged', storedBoard({ layout: 'diagonal' })),
+          ])
+        )
+      ).toMatch(/^profiles\.1\.screen\.pane\.state\.layout: /)
+      expect(failure(storedProfiles([profile('Default'), 5]))).toMatch(
+        /^profiles\.1: /
+      )
+      expect(
+        failure(storedProfiles([profile('Default'), profile(' ')]))
+      ).toMatch(/^profiles\.1\.name: /)
+    })
+
+    it('fails with no Default first', () => {
+      expect(failure(storedProfiles([]))).toBe(
+        'profiles: Default must be the first profile'
+      )
+      expect(
+        failure(storedProfiles([profile('A'), profile('Default')], 'A'))
+      ).toBe('profiles: Default must be the first profile')
+    })
+
+    it('fails on a name used twice, ignoring case', () => {
+      expect(
+        failure(
+          storedProfiles([profile('Default'), profile('A'), profile('a')])
+        )
+      ).toBe('profiles: Repeated profile name')
+      expect(
+        failure(storedProfiles([profile('Default'), profile('DEFAULT')]))
+      ).toBe('profiles: Repeated profile name')
+    })
+
+    it('fails on a current profile that isn’t there', () => {
+      expect(failure(storedProfiles([profile('Default')], 'Gone'))).toBe(
+        'current: Not one of the profiles'
+      )
+    })
   })
 
   it('fails on the known version with the wrong shape, naming the place', () => {
@@ -271,50 +310,47 @@ describe('migrating from version 1', () => {
   })
 })
 
-describe('reading profiles one by one', () => {
-  const board = storedBoard({})
-  const open = (profiles: unknown[], current?: string) => {
-    const content = parseSetup(storedProfiles(profiles, current))
-    if (content instanceof Error) throw content
-    return openProfiles(content)
-  }
+describe('storedProblem', () => {
+  const v2 = storedProfiles([
+    { name: DEFAULT_PROFILE, screen: storedBoard({}) },
+  ])
 
-  it('keeps a damaged profile as it was stored, and says why', () => {
-    const damaged = { name: 'Damaged', screen: storedBoard({ layout: 'x' }) }
-    const { profiles } = open([
-      { name: DEFAULT_PROFILE, screen: board },
-      damaged,
-    ])
-    expect(profiles[1]).toMatchObject({ name: 'Damaged', stored: damaged })
-    expect(JSON.stringify(profiles[1])).toContain(
-      '"problem":"screen.pane.state.layout: '
+  it('allows a save over nothing', () => {
+    expect(storedProblem(null)).toBeUndefined()
+  })
+
+  it('allows a save over a known version, an older one included', () => {
+    expect(storedProblem(v2)).toBeUndefined()
+    expect(storedProblem(stored({}))).toBeUndefined()
+  })
+
+  it('refuses one over a valid higher version', () => {
+    const higher = LATEST_VERSION + 1
+    expect(storedProblem(`{"version": ${String(higher)}}`)).toBe(NEWER)
+    expect(storedProblem('{"version": 99, "anything": [1, 2]}')).toBe(NEWER)
+  })
+
+  it('refuses one over damaged data, saying what’s wrong', () => {
+    for (const text of [
+      '',
+      '{"version": 2, "curr',
+      'null',
+      '[]',
+      '{}',
+      '{"version": "2"}',
+      '{"version": 2.5}',
+      '{"version": 0}',
+      '{"version": 2}',
+      stored({ layout: 'diagonal' }),
+    ]) {
+      expect(storedProblem(text)).toMatch(new RegExp(`^${DAMAGED} \\(.+\\)$`))
+    }
+  })
+
+  it('doesn’t take damage in a higher version’s clothes for damage alone', () => {
+    expect(storedProblem('{"version": 99, "curr')).toMatch(
+      new RegExp(`^${DAMAGED}`)
     )
-  })
-
-  it('takes anything in the list, so nothing stops the others', () => {
-    const { profiles } = open([
-      5,
-      null,
-      { screen: board },
-      { name: 'Planning', screen: board },
-      { name: DEFAULT_PROFILE, screen: board },
-    ])
-    expect(profiles.map(({ name }) => name)).toEqual([
-      DEFAULT_PROFILE,
-      'Planning',
-      'Unnamed profile',
-      'Unnamed profile 2',
-      'Unnamed profile 3',
-    ])
-  })
-
-  it('writes a damaged profile back as it came', () => {
-    const damaged = { name: 'Damaged', extra: [1, 2], screen: null }
-    const opened = open([{ name: DEFAULT_PROFILE, screen: board }, damaged])
-    const text = serializeSetup(opened, undefined)
-    expect(JSON.parse(text)).toMatchObject({
-      profiles: [{ name: DEFAULT_PROFILE }, damaged],
-    })
   })
 })
 

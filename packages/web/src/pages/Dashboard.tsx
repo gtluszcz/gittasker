@@ -1,4 +1,5 @@
 import { Link, useLoaderData } from '@tanstack/react-router'
+import { useSyncExternalStore } from 'react'
 import {
   PaneScreenProvider,
   ProfilePaneScreen,
@@ -6,6 +7,7 @@ import {
 import { ProfileSwitcher } from '@monorepo/web/src/components/ProfileSwitcher'
 import { TopBarContent } from '@monorepo/web/src/components/TopBarContent'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
+import { useSetupStore } from '@monorepo/web/src/paneScreen'
 import type { ConnectionStatus } from '@monorepo/web/src/projectStore'
 import { useProject } from '@monorepo/web/src/useProject'
 
@@ -72,7 +74,24 @@ function ProjectPage() {
           {error.message}
         </p>
       )}
+      <SaveProblem />
       <ProfilePaneScreen />
     </main>
+  )
+}
+
+// Why the dashboard isn't being saved, if it isn't: a line under the top bar
+// like the connection's error, for as long as it lasts
+function SaveProblem() {
+  const store = useSetupStore()
+  const { problem } = useSyncExternalStore(store.subscribe, store.getProfiles)
+  if (problem === undefined) return null
+  return (
+    <p
+      role="alert"
+      className="shrink-0 border-b border-separator px-3 py-1 text-xs wrap-anywhere text-system-red"
+    >
+      Changes aren’t being saved: {problem}.
+    </p>
   )
 }

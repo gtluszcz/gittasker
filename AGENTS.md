@@ -400,10 +400,9 @@ filesystem ──▶ server ──(websocket)──▶ web
     in the order they were added. A name is unique in its project,
     ignoring case, and is what a profile is known by (the stored `current`
     is a name). Renaming doesn't exist. The rules are pure, in
-    `profiles.ts` (tested): `openProfiles` (what a stored setup opens
-    with), `profileNameProblem` (trimmed, not empty, not taken; the text
-    says why, for the user), `switchedTo`, `withProfile`, `withoutProfile`,
-    `withScreen`. **Switching** (`SetupStore.switchProfile`; the user's
+    `profiles.ts` (tested): `profileNameProblem` (trimmed, not empty, not
+    taken; the text says why, for the user), `switchedTo`, `withProfile`,
+    `withoutProfile`, `withScreen`. **Switching** (`SetupStore.switchProfile`; the user's
     words: "any changes before switch should be saved to the old profile
     then the switch"), in this order, synchronously: the old `ScreenStore`'s
     `beforeSave` commits run, so what views hold back is in the old
@@ -446,10 +445,11 @@ filesystem ──▶ server ──(websocket)──▶ web
     tree> }`; `migrateV1` makes that screen the Default profile, on
     screen. A migrated
     setup isn't written back: the next save writes the latest version.
-    Version 2 reads each entry of `profiles` on its own
-    (`storedProfileV2`), so a schema failure there is a result, not an
-    error (below, Unreadable data), and which profiles are usable isn't
-    the schema's: `openProfiles` does it.
+    Version 2's schema also holds the profiles' rules: Default first,
+    names unique ignoring case, `current` one of them. `parseSetup.ts` and
+    what it imports stay free of the page's code, since Electron's main
+    process bundles them (below, Unreadable data); `serializeSetup` is in
+    `profiles.ts` for that reason.
     **A schema checks the shape only.** Names that come and go are
     plain strings there: board field ids and subtitle items are checked
     afterwards by `restoreScreen` (`restoreScreen.ts`), which drops the
@@ -465,35 +465,48 @@ filesystem ──▶ server ──(websocket)──▶ web
     task file's (its schema with the shared parts reused, `VERSIONS`,
     `Content`, `LATEST_VERSION`, a `migrateVn` and a `case` in `migrate`,
     tests), plus `restoreScreen`.
-  - **Unreadable data** (damaged, or a version from a newer build): the
-    project opens with Default only, with one board pane, the problem goes
-    to the console,
-    and what was stored stays as it is until something changes; then every
-    save keeps it, as text, under the setup's `unreadable` key (outside
-    every schema, so no version has to carry it, and both hosts stay plain
-    key-value stores, which a backup beside the data wouldn't: each host
-    would need a way to move it aside, and the page a way to ask). It
-    stays until the project is removed. **One profile that can't be read**
-    in an otherwise readable file doesn't stop the others: it's logged,
-    listed at the end of the menu, dimmed, with the tooltip "This profile
-    can't be read", and can't be picked, but it can be removed, and until
-    then it's written back as it came (`UnreadableProfile`, `storedForm`),
-    so nothing is lost. Its name stays taken; with no name it shows as
-    "Unnamed profile", and a name another profile has gets a number, on
-    screen only. A repeated name (ignoring case) makes the later profile
-    one of these. A `current` that isn't a readable profile opens Default,
-    a missing or unreadable Default a fresh one (the old one kept as
-    above). Two windows on one project: the last save wins, for the whole
-    document, so a window that was open before a profile was added drops
-    it when it saves; on different projects they write different files, so
-    they can't touch each other.
+  - **Data that can't be read** (the user's words: "if the file is damaged
+    then you open with default and leave the file alone, saves fail, we
+    see errors. If the file is in newer version you do exactly the same.
+    Each save first checks what it overwrites."; it replaced keeping such
+    data under an `unreadable` key, and listing a damaged profile on its
+    own). Damaged data (bad JSON, a wrong shape, a missing or non-numeric
+    version, one bad profile) and a valid higher version get the same
+    treatment: the project opens with Default alone, with one board pane;
+    what's stored stays byte for byte as it was; every save fails; and a
+    line under the top bar (`SaveProblem` in `Dashboard.tsx`, like the
+    connection's error) says "Changes aren't being saved:" and why, which
+    is also logged. **Each save checks what it would overwrite first:**
+    `storedProblem(text)` (`parseSetup.ts`, a real parse, not a look at
+    `version`) allows nothing stored and anything that reads fine at a
+    version this build knows, older ones included, since they migrate.
+    So data damaged or upgraded while the app is open is caught at the
+    next save, and the error appears then. The check is in the hosts, in
+    one step with the write (`writeDashboard` rejects with the reason, and
+    the page shows it): the page can't read and then write, because a save
+    during `pagehide` or quit can't finish a second async step. Electron's
+    main process does both inside its queue (`dashboardStore.ts`), the
+    browser synchronously (`preload/browserDashboards.ts`, tested with a
+    fake storage). A failed save loses nothing: the user goes on in memory
+    (`problem` in `SetupStore`), the next change or `flush` tries again,
+    and once the data has been fixed or removed by hand the save goes
+    through and the line goes away. Any failed save (a full disk too) shows
+    the same way. Meanwhile picking, adding and removing profiles are
+    disabled, saying why (`PROFILES_LOCKED`), since they couldn't be
+    saved. Opening still writes nothing, so a project opened and left
+    alone never touches a file fixed in the meantime. Removing the project
+    from the welcome page deletes its data whatever state it's in, as the
+    user's own action. Two windows on one project: the last save wins,
+    for the whole document, so a window that was open before a profile was
+    added drops it when it saves; on different projects they write
+    different files, so they can't touch each other.
   - **Where it's kept:** one document per project, through `window.native`
     (below). The browser: localStorage, `gittasker_dashboard_<project id>`.
     Desktop: `<userData>/dashboards/<project id>.json`, in
     `app/src/dashboardStore.ts` (tested; the server's `data.json` isn't
-    touched). The main process knows nothing of a setup's form: it hands
-    back a file's text as it is and keeps JSON objects. It takes project
-    ids only (`isProjectId`: 12 hex characters, and a file's path is built
+    touched). The main process knows nothing of a setup's form but what
+    `storedProblem` tells it: it hands back a file's text as it is and
+    keeps JSON objects. It takes project ids only (`isProjectId`: 12 hex characters, and a file's path is built
     from nothing else), and a setup must be a JSON object under 1,000,000
     characters. Atomic writes (temp file + rename, `writeJsonAtomically`,
     shared with the data store), one at a time and in order, reads
@@ -1144,8 +1157,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   an icon button at the row's end (the profile switcher's remove). A menu
   item can't hold a button, so that one is a `menuitem` of its own, a
   sibling in a `role="none"` row: the row's two buttons sit side by side,
-  and the keyboard reaches it right after the item, also on a disabled
-  item. Picking an action closes the menu, then runs `onSelect`.
+  and the keyboard reaches it right after the item. Picking an action
+  closes the menu, then runs `onSelect`; an action can be `disabled` too,
+  with a `disabledTitle`.
   Keyboard: Enter, Space or an arrow on the button opens it with
   the focus on the checked item (otherwise the first, or the last with
   the up arrow); the arrows (wrapping), Home, End and a typed letter
@@ -1307,8 +1321,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   only exists in a secure context (HTTPS or `localhost`), so elsewhere it
   rejects. And `readDashboard(projectId)` (the text stored for a project's
   dashboard setup, or `null`) and `writeDashboard(projectId, setup)` (text;
-  `null` removes it): the web owns the text's form, each host only keeps
-  it, by project id (above, Dashboard setup). To add a
+  `null` removes it, whatever's there; anything else first checks what it
+  would overwrite, and rejects with the reason): the web owns the text's
+  form, each host only keeps it, by project id (above, Dashboard setup).
+  Over IPC the reason comes back as a value, and the preload turns it into
+  a rejection, since Electron wraps a rejection's message in its own
+  text. To add a
   function, add it to `Native` and implement it in
   both preloads. Electron-only work goes over IPC: name the channel in
   `IpcChannel` (`app/src/ipc.ts`), call `ipcRenderer.invoke(channel)` in
