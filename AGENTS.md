@@ -1386,6 +1386,23 @@ filesystem ──▶ server ──(websocket)──▶ web
   the transparent corners). `electron` is pinned to an exact version because
   electron-builder can't read a range. The packaged app also uses port 3000
   (`SERVER_PORT`), so it can't run alongside a dev server on that port.
+- **Building a version** (the user's rule): every time the user asks to
+  build the app, in this order:
+  1. Read what changed since the last tag (`git describe --tags --abbrev=0`,
+     then `git log <tag>..HEAD` and the diff), and pick the semantic
+     versioning bump: minor if anything adds or changes what the product
+     does, patch if it's only fixes or chores, major only for a breaking
+     change, confirmed with the user first. Task `type`s are a quick signal.
+  2. Set `version` in `packages/app/package.json`, the only real version
+     (the other packages stay `0.0.0`).
+  3. Commit that to `main`, with the subject `Release <version>`.
+  4. Add an annotated tag `v<version>` on that commit.
+  5. Push both (`git push origin main v<version>`; the user approved this
+     for the version commit and its tag only). Worker branches start from
+     local `main`, so an unpushed version commit would show up in their PR
+     diffs.
+  6. Build: `yarn workspace @monorepo/app package` (the `.dmg` is in
+     `packages/app/release`).
 
 ## Running
 
