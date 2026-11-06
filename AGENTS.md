@@ -531,8 +531,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   what it depends on below and what depends on it above. With
   `keepDirection` (on at the start), a path keeps the way of its first
   step: down paths follow only what tasks list, up paths only what lists
-  them, so the two sides never mix and nothing but the root is in its
-  row; links it doesn't follow aren't drawn. Off, a path may turn (down
+  them, so the two sides never mix (below, Blockers' rows, for the one
+  exception) and nothing but the root is in its row; links it doesn't
+  follow aren't drawn. Off, a path may turn (down
   to a blocker, then up to that blocker's other dependents), and a task
   is placed by the steps along it (a sibling, down then up, lands in the
   root's row). Depth counts steps along the path, down or up alike. Each
@@ -540,12 +541,41 @@ filesystem ──▶ server ──(websocket)──▶ web
   paths that short put it in different rows, `betterRow` decides: below
   the root before the root's row before above ("ties go below", the
   orchestrator's default), then nearer the root. The root never moves.
-  With every link placed this way, the lister is above the listed task,
-  so every `blockedBy` arrow points up (it's at the blocked task's
-  bottom, below, Arrowheads; tested for every direction and both
-  settings of the rule). A link to a task
+  A link to a task
   already shown (a shared dependency, a cycle, a task listing itself) is
-  still an edge, to where it is. A task listed in both lists of another
+  still an edge, to where it is, so shortest paths alone can put a
+  listed task level with, or above, its lister. **Blockers' rows** (task
+  Q7fpNKsloPPLAf91IQPz5, the user's words: "block arrows always go
+  upwards"; `web/src/graphRows.ts`, `settleRows`, pure and tested):
+  `traverseGraph` is `reachGraph` (the shortest paths above, which decide
+  what's shown) and then `settleRows`, which only changes rows: outside
+  a cycle, a blocker is in a row below every shown task it blocks, for
+  every Links setting, placeholders too, and never in the same row. So
+  with Root blocked by Support and Other, Other by Build and Build by
+  Support, the rows are Root, Other, Build, Support, and Root's link to
+  Support runs down past the rows between them. Only `blockedBy` edges
+  that are drawn count. `related` links have no direction, force no row
+  (a `related` link may run upward or inside a row) and lose to
+  `blockedBy`. Tasks move away from the root only as far as the rule
+  needs, those below it further down and those above it further up, and
+  rows that already keep it stay. Nothing but the root lands in its row
+  (a task that's there with `keepDirection` off may stay). A task
+  crosses the root's row only for a blocker on the other side: the
+  root's blockers (directly or not) are below it and what it blocks
+  above it, whichever way a path reached them; a task only up paths
+  reached (with `keepDirection`) stays above unless the root waits for
+  it, and takes the tasks it blocks up with it; otherwise a blocker goes
+  to the side of the task it blocks. So blocking links never mix the
+  sides. Only `related` links can: with a depth cutting a chain short,
+  a task reached only down its `related` link from the root is still
+  above the root if the root blocks it (`blockedBy` wins). In a cycle,
+  each link that would close it is left out of the rule, wrong-way links
+  first, so the cycle keeps its rows and every other link follows the
+  rule; a task listing itself is left alone. With the rule, every
+  `blockedBy` arrow outside a cycle points up, from the blocker below
+  (it's at the blocked task's bottom, below, Arrowheads). A random
+  graph check covers every Links setting and root
+  (`graphRows.vi.test.ts`). A task listed in both lists of another
   is one `blockedBy` edge. Two tasks that list each other in `related`
   are two edges of the graph, but drawn as one line (below, Two-way
   related links). An id with no task, or whose file can't be
@@ -622,8 +652,10 @@ filesystem ──▶ server ──(websocket)──▶ web
   `blockedBy` edge's at the blocked task (the listing task, the route's
   `start`), so it points from the blocker to the task it blocks; every
   route leaves its source's bottom, so the arrowhead is always on the
-  blocked task's bottom pointing up (with Placement, the blocker is
-  below); a `related` edge has none, its line running from
+  blocked task's bottom pointing up (with Blockers' rows, the blocker
+  is below, except for a link a cycle leaves out of that rule, which
+  runs around the rows to the blocker above or beside it); a `related`
+  edge has none, its line running from
   card to card. The same in every direction setting, for a task in both
   lists of another (one `blockedBy` edge), cycles and a task listing
   itself (tested through the traversal and the layout in
@@ -1270,7 +1302,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   the package aliases, like other code. They test logic, not UI: they run in
   Node with no DOM, and no component is rendered. The web tests cover its
   pure modules (board grouping, fields and filters, closed columns, the pane tree, the
-  board toolbar's steps, the Graph's traversal, layout, two-way related
+  board toolbar's steps, the Graph's traversal, rows, layout, two-way related
   links, edge paths,
   edge hover, root search and zoom, repo links, the dashboard setup's
   format and saving, the project

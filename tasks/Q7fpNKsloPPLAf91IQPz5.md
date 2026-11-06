@@ -2,18 +2,21 @@
 title: Fix Graph blockers placed above the tasks they block
 version: 8
 type: fix
-status: to_do
-updatedAt: 2026-11-06T09:24:33.759Z
+status: finished
+updatedAt: 2026-11-06T09:38:07.236Z
 createdAt: 2026-11-06T09:23:30.284Z
 summary: >-
-  A blocker reached by a short path can sit above a task it blocks that was
-  reached by a longer one, so its blockedBy line runs down the canvas and
-  around the rows. Every blocker must be in a row below every shown task it
-  blocks, so blockedBy arrows always go upward, from blocker to blocked.
+  Outside a cycle, a blocker in the Graph is now always in a row below every
+  shown task it blocks, for every Links setting: after the shortest-path
+  traversal, which still decides what's shown, a new step moves only the
+  tasks that break the rule, away from the root. related links force no row
+  and lose to blockedBy; a cycle keeps its rows, leaving out only the links
+  that close it.
 areas: [web]
 tags: [graph]
 related: [Qp1uxuDd7eIfVjAQmbcHJ, JFPPxuf4jwyVcbk8hF0Mt, h4ByUELIYc0AyrpNtAy2g]
 blockedBy: []
+pr: 56
 ---
 
 ## Definition
@@ -101,3 +104,91 @@ when a blocker is shared.
   A test checks the rows themselves, not only the arrowhead.
 - A cycle, and a task listing itself, still draw.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Fixed. Outside a cycle, a blocker is now always in a row below every shown
+task it blocks, for every Links setting. The traversal still decides what's
+shown exactly as before; a new step after it only changes rows. With the
+four tasks from the definition the rows are Root, Other, Build, Support.
+
+### What was done
+
+- Split the traversal in two: the shortest-path walk (unchanged, now
+  `reachGraph`), which decides tasks, links and first rows, and `settleRows`,
+  which moves only the tasks that break the rule. `traverseGraph` runs both,
+  so nothing that uses it changed.
+- `settleRows` works on the `blockedBy` edges actually drawn. It splits the
+  tasks into those above and below the root, then moves each away from the
+  root only as far as the rule needs, so rows that already keep it stay.
+- Tests: every example from the definition, the sides with Both ways, cycles,
+  a task listing itself, placeholders, a link that isn't drawn; and a check of
+  the rows themselves for all 300 Links settings and every root, on the
+  report's graph and on random graphs with shared blockers and with cycles.
+  It also checks that only rows change, that rows already keeping the rule
+  stay, that nothing but the root is in its row with Keep each path's
+  direction, and that the sides hold. The brute force over walks now checks
+  `reachGraph`, and that `traverseGraph` shows the same tasks and links.
+- Two existing tests stated the old rows: a shared dependency now sits below
+  its deepest dependent, and U in the ties test moves above its blocker P.
+  Their shortest-path rows are still checked through `reachGraph`.
+- AGENTS.md: replaced the claim that the lister is always above the listed
+  task with a Blockers' rows section stating the rule and its exceptions, and
+  corrected Arrowheads.
+
+### Key findings
+
+- The rule is never impossible outside a cycle. Blocking links with no cycle
+  are a partial order, so the root's blockers and the tasks it blocks can't
+  overlap, and every other task can go on either side. Rows can skip a number,
+  which is harmless: the layout numbers rows by the distinct layers.
+- With Keep each path's direction, a drawn blocking link lies on one side of
+  the root (its tasks reached going down, or going up), so blocking links alone
+  never mix the sides. With Consecutive links on, the sides hold strictly on
+  any graph without cycles; the tests check that.
+- The one case where a task leaves the side paths reached it on: Consecutive
+  links off, a depth that cuts a chain short, and a `related` link. For
+  example root related to A, A blocked by B, B by C, C by the root, Blocked by
+  2, Related 1: A is reached only down its `related` link, but the root blocks
+  it through the chain, so it's above the root. That's the definition's
+  "`blockedBy` wins", not a conflict with the blocker rule.
+- A consequence of the same default: with "What each task lists", a task that
+  the root lists in `related` and that lists the root in `blockedBy` goes
+  above the root, so a graph can have a row above the root in that direction.
+  Where the view starts follows from the graph as before (rows above the
+  root: the root is centred); that code wasn't touched.
+- Real data (the fishkey project, read only; 102 tasks): from "Link the App
+  Store page from the landing page", blocking links only, 45 tasks and 60
+  links, wrong-way links went from 10 to 0, and rows from 11 to 14. "Build the
+  support page" is in row 11, "Set up a support email on fishkey.app" in row
+  13. With every combination of Direction, Related (off, 1, All), Consecutive
+  links and Keep each path's direction from that root, 0 links go the wrong
+  way, and also from every root in every direction with blocking links only.
+  Those 1,916 routes are all horizontal and vertical, and none passes through
+  a card. Traversing the largest graph (78 tasks, 160 links) takes under a
+  millisecond.
+- A one-off run on about 200 random graphs, cycles included, also passed.
+
+### Decisions
+
+- Cycles: links are added to the rule one at a time, links already going down
+  first, and a link is left out only if it would close a cycle. So every link
+  on no cycle follows the rule, a cycle keeps the rows it has (in every
+  direction, a cycle through the root included), and only the links that must
+  go are left out, rather than a whole cycle.
+- When a task on the down side is blocked by a task above the root and nothing
+  fixes the side, the blocker moves down to it, not the blocked task up: it
+  matches "a blocker is below". A task only up paths reached is the exception,
+  and pulls the blocked task up.
+- The new step lives in its own module, not in the traversal, so the
+  shortest-path rule stays testable on its own.
+- Checked through the layout's output and tests, not in the running app: no
+  drawing code changed, and the layout already handles a link spanning rows.
+
+### Follow-ups
+
+- A `related` task hanging off a moved blocker stays where its path put it, so
+  its line can run upward across rows. That's what the definition asks for; if
+  it looks odd on real graphs, it would be a new decision.

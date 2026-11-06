@@ -4,6 +4,7 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 import {
   betterRow,
   DEFAULT_GRAPH_RULES,
+  reachGraph,
   traverseGraph,
 } from '@monorepo/web/src/taskGraph'
 import type {
@@ -125,19 +126,25 @@ describe('traverseGraph', () => {
     ])
   })
 
-  it('shows a shared dependency once, in the shallowest layer, with every edge to it', () => {
+  it('shows a shared dependency once, below every task it blocks, with every edge to it', () => {
     // root → a → shared, root → b → c → shared
-    const graph = traverse(
-      'root',
-      lookupOf([
-        task('root', { blockedBy: ['a', 'b'] }),
-        task('a', { blockedBy: ['shared'] }),
-        task('b', { blockedBy: ['c'] }),
-        task('c', { blockedBy: ['shared'] }),
-        task('shared'),
-      ])
-    )
-    expect(nodesOf(graph)).toEqual(['root@0', 'a@1', 'b@1', 'shared@2', 'c@2'])
+    const lookup = lookupOf([
+      task('root', { blockedBy: ['a', 'b'] }),
+      task('a', { blockedBy: ['shared'] }),
+      task('b', { blockedBy: ['c'] }),
+      task('c', { blockedBy: ['shared'] }),
+      task('shared'),
+    ])
+    const graph = traverse('root', lookup)
+    expect(nodesOf(graph)).toEqual(['root@0', 'a@1', 'b@1', 'shared@3', 'c@2'])
+    // Reached by its shortest path, it's in the shallowest layer
+    expect(nodesOf(reachGraph('root', lookup, ALL_THE_WAY))).toEqual([
+      'root@0',
+      'a@1',
+      'b@1',
+      'shared@2',
+      'c@2',
+    ])
     expect(edgesOf(graph)).toEqual([
       'root>a blockedBy',
       'root>b blockedBy',
@@ -571,13 +578,17 @@ describe('traverseGraph', () => {
         task('t', { blockedBy: ['p'] }),
         task('u', { blockedBy: ['a', 'p'] }),
       ])
-      const graph = traverse('root', lookup, { ...free, direction: 'both' })
+      const graph = reachGraph('root', lookup, { ...free, direction: 'both' })
       expect(nodesOf(graph)).toContain('t@2')
       expect(nodesOf(graph)).toContain('u@0')
       // Keeping each path's direction, U is only reached going up
-      const kept = traverse('root', lookup, { ...keep, direction: 'both' })
+      const kept = reachGraph('root', lookup, { ...keep, direction: 'both' })
       expect(nodesOf(kept)).toContain('t@2')
       expect(nodesOf(kept)).toContain('u@-2')
+      // U is blocked by P, so it can't stay beside the root, over P
+      expect(
+        nodesOf(traverse('root', lookup, { ...free, direction: 'both' }))
+      ).toContain('u@-2')
     })
 
     it('never moves the root, even when a path comes back to it', () => {
