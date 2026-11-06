@@ -2,8 +2,8 @@
 title: Remember each project's dashboard setup
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-06T09:17:05.943Z
+status: finished
+updatedAt: 2026-11-06T09:17:37.190Z
 createdAt: 2026-11-06T08:47:26.629Z
 summary: >-
   Each project now opens with the dashboard it was left with: panes, split
@@ -15,6 +15,7 @@ summary: >-
 areas: [web, app, server]
 related: [ZgOxmWCUqcGOgzpjaWDtK, U960ZmVbpr4Od7RTmpbqh, h4ByUELIYc0AyrpNtAy2g, 4xDK3Xqv8c7Ibvs4no8vq]
 blockedBy: []
+pr: 55
 ---
 
 ## Definition
