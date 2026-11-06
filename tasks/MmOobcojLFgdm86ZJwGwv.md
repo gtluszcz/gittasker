@@ -2,8 +2,8 @@
 title: Warn about blockedBy cycles in the Graph
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-06T10:10:00.791Z
+status: finished
+updatedAt: 2026-11-06T10:11:09.997Z
 createdAt: 2026-11-06T09:45:10.025Z
 summary: >-
   A Graph pane shows a red band above the canvas when a task on its graph is
@@ -141,17 +141,22 @@ project's tasks, so the Links settings can't hide one, and the band is live.
   task listing itself has a longer message, which wraps, since it has one row.
 - **Fold state** is the component's own, never in the pane's state, so a split
   or a reload starts with the list open.
+- **Cancelled tasks use the Graph's own rule:** WpBQQdxSvl0W73sGjypOG landed
+  while this was in review with `isInGraph`, so finding cycles calls it rather
+  than keeping a copy, and the two can't drift apart. A cancelled root has no
+  graph, so it gets no warning.
 - **Tasks in board order** (newest first), like the combobox, not in loop
   order, so a cycle's rows can move when one of its tasks is edited.
 
 ### Testing
 
 - `yarn lint` and `yarn test` pass.
-- 30 assertions passed in a real browser build (Playwright's headless
+- 34 assertions passed, on the code merged with main, in a real browser build (Playwright's headless
   Chromium) against made-up tasks in a scratch git repo, with its own server,
   data folder and browser profile: no root, no cycle, a three-task loop, a
   graph that only reaches a loop, a self-listing task, two loops, a 20-task
-  loop that scrolls, Links off, an unreadable and a deleted root, folding, a
+  loop that scrolls, Links off, an unreadable, a deleted and a cancelled root,
+  folding, a
   split and a pane measured at 288x160. Dark mode was checked by eye.
 - Live, with no reload: the warning went when a task was cancelled, all were
   finished, the cycle was fixed or a file became unreadable, and came back
