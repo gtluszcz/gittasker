@@ -2,8 +2,8 @@
 title: Show finished tasks and their links in green in the Graph
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-06T16:04:28.168Z
+status: in_progress
+updatedAt: 2026-11-06T16:08:28.124Z
 createdAt: 2026-11-06T11:28:25.799Z
 summary: >-
   In the Graph, a finished task's card has a green border, built like the
