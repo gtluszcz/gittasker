@@ -2,17 +2,20 @@
 title: Warn about blockedBy cycles in the Graph
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-06T10:08:09.680Z
+status: finished
+updatedAt: 2026-11-06T10:08:29.330Z
 createdAt: 2026-11-06T09:45:10.025Z
 summary: >-
-  Tasks that block each other in a cycle can never be finished, and only a
-  mistake in the task files makes one. The Graph view should warn when a
-  shown task is in such a cycle and list the ids of the tasks in it.
+  A Graph pane shows a red band above the canvas when a task on its graph is
+  in a blockedBy cycle, saying the tasks can never be finished and listing
+  each one's full id, which copies, and title. Cycles come from all the
+  project's tasks, live, so Links settings can't hide one; tangled loops are
+  one group, cancelled tasks don't count, and all-finished cycles get none.
 areas: [web]
 tags: [graph]
 related: [h4ByUELIYc0AyrpNtAy2g, a1YddpI18kVoJnIweIRyO, Q7fpNKsloPPLAf91IQPz5, WpBQQdxSvl0W73sGjypOG]
 blockedBy: []
+pr: 59
 ---
 
 ## Definition
