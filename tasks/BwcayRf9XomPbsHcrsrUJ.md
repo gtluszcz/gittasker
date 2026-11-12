@@ -3,7 +3,7 @@ title: Make the task skills installable in opencode
 version: 8
 type: chore
 status: to_do
-updatedAt: 2026-11-12T09:58:32.324Z
+updatedAt: 2026-11-12T10:00:18.173Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
   A developer who uses opencode instead of Claude Code gets the four
@@ -66,10 +66,13 @@ them, so both developers' agents keep tasks the same way.
   receives them", then "lets go with commited copies".
 - **In `.agents/skills`**, not `.claude/skills`: "it needs to be in
   .agents/skills not in .claude/skills because he uses opencode".
-- **Claude Code reads the same copies through a symbolic link:** "i'd
-  then add a local symbolic link pointing from .claude/skills to
-  ../.agents/skills". So in the shared project both developers work
-  from the same committed copies, whatever tool they use.
+- **The team agrees on `.agents`; a Claude Code user links to it
+  themselves:** "i'd then add a local symbolic link pointing from
+  .claude/skills to ../.agents/skills", and "I'd expect the teammates
+  both agree to use .agents folder if one uses claude he should create
+  his symlink and ignore .claude". So the project commits only
+  `.agents/skills`; the link is each Claude Code user's own, on their
+  machine, never committed.
 - The user can still give the colleague read access to this repo ("i can
   give my colleague access to gittasker repo if he needs that for
   installing skills"), but the documented route mustn't need it.
@@ -90,25 +93,28 @@ them, so both developers' agents keep tasks the same way.
 - A copy says where it came from and that it's a copy, refreshed with
   that command, so nobody edits it in place (my default; without
   changing how the skill reads).
-- In such a project `.claude/skills` is a relative symbolic link to
-  `../.agents/skills`, so Claude Code loads the same copies (it doesn't
-  read `.agents/skills` itself: checked on 2026-11-12 in version
-  2.1.322, whose docs don't list the folder and whose only use of it is
-  an importer for Cursor setups). The command that puts the copies in
-  place also makes the link (my default), and the link is committed
-  with them, so a pull is enough for Claude Code users too (my reading
-  of "local": a link inside the repo; ask the user if it should stay
-  out of git instead).
-- Check in the real tools, and document what you find: that Claude Code
-  follows the link and lists the four skills; that opencode, which
-  reads both `.claude/skills` and `.agents/skills`, doesn't end up with
-  every skill twice or with warnings (if it does, stop with a question
-  rather than pick a workaround); and what the command does when
+- The shared project commits nothing for Claude Code: only
+  `.agents/skills`. Someone who uses Claude Code there makes their own
+  relative symbolic link, `.claude/skills` pointing to
+  `../.agents/skills`, and keeps it out of git; the docs give the
+  commands for both, and for undoing them. (Claude Code doesn't read
+  `.agents/skills` itself: checked on 2026-11-12 in version 2.1.322,
+  whose docs don't list the folder and whose only use of it is an
+  importer for Cursor setups.)
+- How the link is kept out of git is documented with a default (mine:
+  the user's own ignore file for that checkout, so the shared project
+  stays free of tool-specific entries; the alternative, the project
+  ignoring `.claude`, is named for teams that prefer it).
+- Check in a real Claude Code, and document what you find: that it
+  follows the link and lists the four skills; what to do when
   `.claude/skills` already exists as a real folder with other skills
-  (my default: it changes nothing there and says what to do by hand).
-- A Claude Code user in such a project turns the gittasker plugin off
-  there, or every skill is listed twice (`task-files` and
+  (my default: link each skill folder instead of the whole folder);
+  and whether an agent working in another git worktree of the project,
+  where the uncommitted link doesn't exist, still gets the skills.
+- A Claude Code user with the link turns the gittasker plugin off in
+  that project, or every skill is listed twice (`task-files` and
   `gittasker:task-files`); the docs say how.
+- An opencode user has no link, so opencode finds each skill once.
 - Working in a checkout of this repo with opencode, the four skills are
   available without installing anything, as they are in Claude Code, and
   an edit to a skill is what opencode loads next (my default).
