@@ -60,6 +60,7 @@ function state(tasks: TaskDto[]): ProjectState {
     worktrees: [{ path: '/repo', tasks }],
     status: 'open',
     error: undefined,
+    fetch: null,
   }
 }
 

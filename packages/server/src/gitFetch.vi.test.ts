@@ -129,7 +129,10 @@ describe('gitFetch', () => {
   // A remote that never answers: git runs this script in place of ssh
   function hangingRemote() {
     const ssh = join(root, 'ssh.sh')
-    writeFileSync(ssh, '#!/bin/sh\necho "$@" > "$(dirname "$0")/ssh-args"\nsleep 30\n')
+    writeFileSync(
+      ssh,
+      '#!/bin/sh\necho "$@" > "$(dirname "$0")/ssh-args"\nsleep 30\n'
+    )
     chmodSync(ssh, 0o755)
     git(ours, 'config', 'core.sshCommand', ssh)
     git(ours, 'remote', 'set-url', 'origin', 'git@example.invalid:owner/repo')

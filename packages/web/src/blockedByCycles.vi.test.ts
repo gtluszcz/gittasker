@@ -288,6 +288,7 @@ describe('selectBlockedByCycles', () => {
       project: undefined,
       status: 'open',
       error: undefined,
+      fetch: null,
       worktrees: [
         { path: '/repo', tasks: tasks.map(({ task }) => task) } as WorktreeDto,
       ],

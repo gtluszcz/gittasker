@@ -186,6 +186,7 @@ describe('selectUnblockedTasks', () => {
       project: undefined,
       status: 'open',
       error: undefined,
+      fetch: null,
       worktrees: [{ path: '/repo', tasks } as WorktreeDto],
     }) satisfies ProjectState
 

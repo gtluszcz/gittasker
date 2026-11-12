@@ -4,6 +4,7 @@ import {
   PaneScreenProvider,
   ProfilePaneScreen,
 } from '@monorepo/web/src/components/PaneScreenProvider'
+import { FetchControl } from '@monorepo/web/src/components/FetchControl'
 import { ProfileSwitcher } from '@monorepo/web/src/components/ProfileSwitcher'
 import { TopBarContent } from '@monorepo/web/src/components/TopBarContent'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
@@ -40,12 +41,13 @@ export function Dashboard() {
 
 // From here on the store's live state is shown. The way back,
 // the project's name and the connection sit on the left of the slim top
-// bar (`TopBarContent`), the profile switcher next to the theme picker;
+// bar (`TopBarContent`), the fetch controls and the profile switcher next
+// to the theme picker;
 // under it, the current profile's screen of panes fills the rest of the
 // window edge to edge (the user's request), each pane with its own view
 // (the board) and scrolling its own content.
 function ProjectPage() {
-  const { project, status, error } = useProject()
+  const { project, fetch, status, error } = useProject()
 
   // After a reconnect, the server may no longer know the project
   if (error?.isNotFound) return <ProjectNotFound />
@@ -67,6 +69,14 @@ function ProjectPage() {
         </span>
       </TopBarContent>
       <TopBarContent side="end">
+        {/* Only a project with an `origin` remote is fetched */}
+        {fetch !== null && (
+          <FetchControl
+            projectId={project.id}
+            fetch={fetch}
+            connected={status === 'open'}
+          />
+        )}
         <ProfileSwitcher />
       </TopBarContent>
       {error !== undefined && (
