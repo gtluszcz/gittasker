@@ -200,8 +200,9 @@ What the task achieves and why.
 
   Write it exactly as printed (UTC, milliseconds, `Z`), unquoted. Any other
   form makes the file unreadable on the dashboard, and an unreadable copy
-  wins over every other copy of the task. Otherwise the dashboard uses
-  `updatedAt` to pick the newest copy of a task across worktrees, so a stale
+  in a worktree wins over every other copy of the task. Otherwise the
+  dashboard uses `updatedAt` to pick the newest copy of a task across the
+  worktrees and the branches of the `origin` remote, so a stale
   `updatedAt` can make an old copy win.
 - `createdAt`: when the task file was created. Required since version 6.
   **Set it once, when you create the file**, to the same value as that

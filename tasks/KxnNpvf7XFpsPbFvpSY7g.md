@@ -2,18 +2,20 @@
 title: Fetch the project's remote every 60 seconds, with a fetch button in the top bar
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-12T09:58:06.971Z
+status: finished
+updatedAt: 2026-11-12T10:09:57.962Z
 createdAt: 2026-11-12T09:32:28.538Z
 summary: >-
   While a project with an origin remote is open, the server runs git fetch
   --prune on it at once and then 60 seconds after each fetch ends (30
-  second timeout, never prompting), sends the fetch state over the
-  websocket, and takes POST /api/projects/:id/fetch; the top bar shows a
-  note (Fetching…, Fetched just now, Fetch failed) and a Fetch button.
-  Also wrote the user's new worker rules into the skills: tasks/<id>
-  branches in .agents/worktrees/<id>, pushed on every task file edit.
-areas: [server, web, repo]
+  second timeout, never prompting), and the top bar shows a note and a
+  Fetch button. The dashboard also reads the task files on every branch
+  of origin from git's objects, when the project opens and after each
+  fetch, and shows each task's newest copy, a remote one named by its
+  branch. Also wrote the user's new worker rules into the skills:
+  tasks/<id> branches in .agents/worktrees/<id>, pushed on every task
+  file edit.
+areas: [filesystem, server, web, repo]
 related: [OUtQETr7TcdRIBzbrsHcl]
 blockedBy: []
 pr: 63
@@ -209,14 +211,15 @@ dashboard after the next fetch):
 
 ### Summary
 
-**Reopened** for the user's addition (tasks from remote branches, in the
-same PR #63), which is in progress; what follows describes the first
-version, which is finished. While a project is
+Finished, in PR #63, with the user's addition (tasks from remote
+branches); `yarn lint` and `yarn test` pass. While a project is
 open, the server fetches its `origin` remote (with pruning) at once and
 then 60 seconds after each fetch ends, and the project page's top bar has a
 Fetch button and a note ("Fetching…", "Fetched just now", "Fetch failed").
-During the task the user also changed how workers use branches and
-worktrees; that's written into the skills and `AGENTS.md`.
+The dashboard also reads the task files on every branch of `origin` and
+shows each task's newest copy, wherever it is. During the task the user
+also changed how workers use branches and worktrees; that's written into
+the skills and `AGENTS.md`.
 
 ### What was done
 
@@ -244,7 +247,39 @@ worktrees; that's written into the skills and `AGENTS.md`.
   "Fetching…". After a failure the note is "Fetch failed" in red with git's
   reason on hover. The hover text always has the exact time of the last
   successful fetch. The note redraws itself exactly when its text changes.
-- **Tests:** the schedule (fake timers), the command against real temporary
+- **Tasks from remote branches (the user's addition):**
+  - Reading: for every remote-tracking branch of `origin` but
+    `origin/HEAD`, the regular files directly in the tip's top-level
+    `tasks/` folder, straight from git's objects (`git for-each-ref`, then
+    `git cat-file` in batch mode), with the worktrees' id rule and parser.
+    Nothing is checked out or written. The number of git processes doesn't
+    grow with the branches, and folders and files are remembered by git
+    object id, so unchanged or shared content isn't read or parsed again.
+  - When: as the project opens (not holding up the first snapshot) and
+    after every successful fetch, before the fetch counts as ended.
+  - Wire: one copy per task for the whole remote (the newest that parses,
+    ties to the branch name that sorts first; an unparsable one only if
+    none parses), in the snapshot and, whenever the list changes, as one
+    `remote.changed` message with the whole list.
+  - Which copy shows: the remote's copy replaces the worktrees' winner
+    only when no worktree has the task, or both parse and the remote one
+    is newer. A worktree copy that can't be parsed always stays.
+  - How it shows: the card's Worktree item, the broken-file cards and the
+    dialog name the branch (`origin/tasks/abc`, "not on this machine");
+    the dialog's row is "Remote branch"; repo-relative links in a remote
+    copy's body are plain text. The board, filters, Graph, blockers,
+    unblocked marks and cycles just see the task.
+  - No change to the task file format or the dashboard setup's stored
+    format (the subtitle item keeps its id).
+  - Docs: `AGENTS.md`, the plugin's README, and two sentences in the
+    skills that had become wrong (`task-files` on which copy wins,
+    `working-on-tasks` on why a pushed task file matters).
+- **Tests:** the remote reader against real temporary repos (branches,
+  slashes in names, pruning after a fetch, only regular files in the
+  top-level folder, no folder, non-task, binary and huge files, the
+  cache, no `origin`, a linked worktree), both steps of the selection
+  rule with made-up copies, the store's remote tasks; and the schedule
+  (fake timers), the command against real temporary
   repos (new branch, pruning, nothing local touched, failure reason,
   timeout, stop, batch mode passed to ssh), the note's wording and timing,
   and the store's fetch state.
@@ -296,6 +331,35 @@ worktrees; that's written into the skills and `AGENTS.md`.
     `origin` were opened and showed the right note; the click, two windows
     and failure checks were made in the browser build only (same page
     code).
+- **Remote tasks, checked in the real app** (a throwaway repo, a bare
+  `origin` and a "teammate's" clone; the browser build in headless
+  Chrome, and the built Electron app for the first point):
+  - a branch pushed from the teammate's clone with an edited task, a new
+    task and a file that isn't a task: after a click on Fetch the board
+    showed the edited copy (newer than the local one), the new task and
+    the unreadable file, all three named `origin/tasks/beta`; the same in
+    Electron;
+  - the dialog of the remote copy: "Remote branch origin/tasks/beta, Not
+    on this machine", file `tasks/alpha.md`, and its repo-relative link
+    as plain text;
+  - the branch deleted on the remote: with no click, the next scheduled
+    fetch took the three copies away and the local copy came back;
+  - a reload showed the same; this repo (2 remote branches) showed its
+    tasks from the worktrees as before, since every remote copy equals a
+    local one.
+- **Measured on this repo** (2 remote branches, 138 task files on them,
+  69 distinct): the first read 93ms, a read with nothing new 25ms; it
+  runs beside the first snapshot, not before it. The remote's list is
+  647KB on the wire, about one worktree's worth.
+- **Costs to know about:** the remote's list is sent whole in every
+  snapshot and again whenever it changes (at most once per fetch), even
+  where a copy equals the local one. With many more tasks that could be
+  trimmed (send only copies that differ from a worktree's); not done.
+  Many branches weren't measured (this repo has 2), only reasoned about:
+  the git calls don't grow with them, the reading and parsing only with
+  distinct files.
+- A newly opened project shows the worktrees' tasks first and the
+  remote's a moment later (one more message), rather than waiting.
 - **SSH from a Finder-like launch:** Electron started through LaunchServices
   (`open`, so with the environment a Finder launch gets, not the
   terminal's) fetched this repo from GitHub over SSH. On this machine
@@ -345,6 +409,28 @@ worktrees; that's written into the skills and `AGENTS.md`.
   shows "just now".
 - **Stopping at once:** when the last page leaves, a fetch in progress is
   killed (the orchestrator's default allowed either).
+- **Remote copies, the orchestrator's defaults, for the user to confirm:**
+  newest `updatedAt` wins across worktrees and remote branches; on equal
+  `updatedAt` a worktree copy wins, and among remote copies the branch
+  name that sorts first; an unparsable remote copy shows only when no
+  copy of the task parses and no worktree has it; a remote copy names its
+  branch where the worktree is shown.
+- **The remote's copies are chosen in two steps** (the server picks one
+  per task among the branches, the page compares it with the worktrees'
+  winner), which gives the same result as one contest and keeps the wire
+  small. Sending every branch's copies would be about a worktree's worth
+  of data per branch.
+- **The whole list is resent when it changes**, rather than per-task
+  messages: simple, and it changes at most once per fetch.
+- **A remote file over 1,000,000 bytes isn't loaded**; it shows as an
+  unreadable copy ("File too large to read"). Worktree files have no such
+  limit.
+- **Symlinks in a remote `tasks/` folder are skipped**, like in a
+  worktree.
+- **The subtitle item is still called "Worktree"** in the eye button's
+  menu though it can show a branch; renaming it is the user's call.
+- **A fetch counts as running until the remote's tasks have been read**,
+  so "Fetched just now" means the board is up to date too.
 - **Skills (the orchestrator's defaults, as passed on):** worktrees in
   `.agents/worktrees/<task id>`; an existing folder or branch is reported
   to the user, never reused or deleted. Mine: a lone agent told to work on
@@ -352,8 +438,10 @@ worktrees; that's written into the skills and `AGENTS.md`.
 
 ### Follow-ups
 
-- Read task files from remote branches and show them on the dashboard (the
-  step this task prepares).
+- Send only the remote copies that differ from a worktree's, if projects
+  grow large.
+- The dashboard shows a remote copy's branch but not who pushed it or
+  when; and the board has no filter for "only on the remote".
 - If "Permission denied" turns up for a user with a locked key, the
   dashboard could say what to do (`ssh-add`); nothing is built for it.
 - A page whose fetch-now request fails shows nothing; a visible message

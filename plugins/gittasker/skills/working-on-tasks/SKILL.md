@@ -160,8 +160,9 @@ git push -u origin tasks/<task id>
 ```
 
 A pushed task file is how a teammate, on another machine, sees where the
-task stands; the remote is where gittasker is going to read other
-people's task state from. Work commits you've already made go along with
+task stands: the dashboard also reads the task files on the remote's
+branches (after its next fetch of `origin`) and shows each task's newest
+copy. Work commits you've already made go along with
 that push, which is fine: the branch is yours. Between task file edits
 you don't have to push.
 

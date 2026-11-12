@@ -68,7 +68,10 @@ your git credentials (e.g. `gh auth login`).
    dashboard also runs `git fetch` on its `origin` remote every 60
    seconds (and on its Fetch button), so the remote-tracking branches
    stay fresh. That's all it changes in the repo: no working tree, local
-   branch or index.
+   branch or index. It shows the task files on those branches too, each
+   task's newest copy wherever it is, so what a teammate pushed to any
+   branch appears without pulling, named by its branch
+   (`origin/tasks/<id>`).
 
 ## Developing the skills
 
