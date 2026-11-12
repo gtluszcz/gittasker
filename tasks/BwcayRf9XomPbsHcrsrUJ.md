@@ -3,7 +3,7 @@ title: Make the task skills installable in opencode
 version: 8
 type: chore
 status: to_do
-updatedAt: 2026-11-12T09:46:02.757Z
+updatedAt: 2026-11-12T09:48:38.895Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
   A developer who uses opencode instead of Claude Code can install the
@@ -45,8 +45,8 @@ them, so both developers' agents keep tasks the same way.
   from a GitHub repo for many agents, opencode among them. Not checked:
   whether it finds skills under this repo's plugin folder, and whether
   it works with a private repo.
-- The repo is private: the colleague has read access with their git
-  credentials.
+- The repo is private. The colleague doesn't have access yet; the user
+  will give them read access if installing needs it (below).
 - The skills' text is mostly tool-neutral, but `orchestrating-tasks`
   names Claude Code's own tools for starting a worker and messaging it,
   and the docs call the skills Claude Code skills and refer to them as
@@ -60,6 +60,9 @@ them, so both developers' agents keep tasks the same way.
 - "my colleague uses opencode and not claude, make sure he also can
   install my skills".
 - It's a task of its own, separate from KxnNpvf7XFpsPbFvpSY7g.
+- "i can give my colleague access to gittasker repo if he needs that
+  for installing skills": so the install may rely on read access to
+  the repo, and the docs say when it's needed.
 
 ### Behaviour
 
