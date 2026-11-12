@@ -2,8 +2,8 @@
 title: Make the task skills installable in opencode
 version: 8
 type: chore
-status: to_do
-updatedAt: 2026-11-12T10:00:18.173Z
+status: in_progress
+updatedAt: 2026-11-12T10:20:30.108Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
   A developer who uses opencode instead of Claude Code gets the four
@@ -162,3 +162,10 @@ them, so both developers' agents keep tasks the same way.
 - No skill tells an opencode agent to use a tool it doesn't have,
   without saying what to do instead.
 - `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Work started: reading the skills and checking how opencode and Claude
+Code find skill folders.
