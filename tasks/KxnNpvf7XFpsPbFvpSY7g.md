@@ -2,8 +2,8 @@
 title: Fetch the project's remote every 60 seconds, with a fetch button in the top bar
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-12T09:32:28.538Z
+status: in_progress
+updatedAt: 2026-11-12T09:35:09.647Z
 createdAt: 2026-11-12T09:32:28.538Z
 summary: >-
   While a project is open, gittasker runs git fetch on its origin remote
@@ -144,3 +144,9 @@ What must not change:
 - Two windows on one project show the same fetch state.
 - The new logic (the schedule, the wording of the note) has tests, and
   `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Work started: reading the server, the project store and the top bar.

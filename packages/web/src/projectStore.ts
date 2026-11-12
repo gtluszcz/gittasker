@@ -1,6 +1,7 @@
 import { CloseCode, isFinalCloseCode } from '@monorepo/server/src/messages'
 import type {
   CloseCodeValue,
+  FetchStateDto,
   ProjectDto,
   ServerMessage,
   WorktreeDto,
@@ -30,6 +31,9 @@ export type ProjectState = {
   // `undefined` until the first snapshot
   readonly project: ProjectDto | undefined
   readonly worktrees: readonly WorktreeDto[]
+  // Where the server's fetching of the project's `origin` remote stands,
+  // live; `null` with no `origin` (and until the first snapshot)
+  readonly fetch: FetchStateDto | null
   readonly status: ConnectionStatus
   // Set with `status: 'failed'`
   readonly error: ProjectStoreError | undefined
@@ -88,6 +92,8 @@ export function applyMessage(
           ? { ...w, tasks: w.tasks.filter((t) => t.id !== message.taskId) }
           : w
       )
+    case 'fetch.changed':
+      return worktrees
   }
 }
 
@@ -103,6 +109,7 @@ export function createProjectStore({
   let state: ProjectState = {
     project: undefined,
     worktrees: [],
+    fetch: null,
     status: 'connecting',
     error: undefined,
   }
@@ -120,15 +127,17 @@ export function createProjectStore({
   let closed = false
 
   const setState = (next: Partial<ProjectState>) => {
+    const merged = { ...state, ...next }
     if (
-      (next.project ?? state.project) === state.project &&
-      (next.worktrees ?? state.worktrees) === state.worktrees &&
-      (next.status ?? state.status) === state.status &&
-      (next.error ?? state.error) === state.error
+      merged.project === state.project &&
+      merged.worktrees === state.worktrees &&
+      merged.fetch === state.fetch &&
+      merged.status === state.status &&
+      merged.error === state.error
     ) {
       return
     }
-    state = { ...state, ...next }
+    state = merged
     for (const listener of listeners) listener()
   }
 
@@ -143,8 +152,14 @@ export function createProjectStore({
     current.onmessage = (event: MessageEvent<string>) => {
       const message = JSON.parse(event.data) as ServerMessage
       if (message.type === 'snapshot') {
-        setState({ project: message.project, worktrees: message.worktrees })
+        setState({
+          project: message.project,
+          worktrees: message.worktrees,
+          fetch: message.fetch,
+        })
         resolveReady(message.project)
+      } else if (message.type === 'fetch.changed') {
+        setState({ fetch: message.fetch })
       } else {
         setState({ worktrees: applyMessage(state.worktrees, message) })
       }

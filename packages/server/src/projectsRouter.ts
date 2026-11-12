@@ -6,10 +6,15 @@ import type { ApiErrorDto, ProjectRecordDto } from '@monorepo/server/src/api'
 import type { DataStore } from '@monorepo/server/src/dataStore'
 import { DataFileError } from '@monorepo/server/src/dataStore'
 import { describeProject } from '@monorepo/server/src/projectInfo'
+import type { ProjectRegistry } from '@monorepo/server/src/projectRegistry'
 
 // `/api/projects`: the projects the server remembers, stored in
-// `<dataDir>/data.json`. A page watches one through `/ws?project=<id>`.
-export function createProjectsRouter(store: DataStore) {
+// `<dataDir>/data.json`. A page watches one through `/ws?project=<id>`;
+// `registry` has the watched ones, for the commands on them.
+export function createProjectsRouter(
+  store: DataStore,
+  registry: ProjectRegistry
+) {
   const router = express.Router()
   router.use(express.json())
 
@@ -64,6 +69,30 @@ export function createProjectsRouter(store: DataStore) {
       })
       if (!deleted) throw new HttpError(404, 'Project not found')
       res.status(204)
+      return undefined
+    })
+  })
+
+  // A command on a watched project: fetch its `origin` remote now, instead
+  // of waiting for the next scheduled fetch. 202: the fetch has started (or
+  // one was already running), and its progress and outcome go to the
+  // project's pages over the websocket. 409 if no page has the project
+  // open (nothing is fetched then) or it has no `origin`.
+  router.post('/:id/fetch', async (req, res) => {
+    await respond(res, async () => {
+      const { id } = req.params
+      const { projects } = await store.read()
+      if (projects[id] === undefined) {
+        throw new HttpError(404, 'Project not found')
+      }
+      const outcome = registry.fetchNow(id)
+      if (outcome === 'notWatched') {
+        throw new HttpError(409, 'The project isn’t open')
+      }
+      if (outcome === 'noOrigin') {
+        throw new HttpError(409, 'The project has no origin remote')
+      }
+      res.status(202)
       return undefined
     })
   })

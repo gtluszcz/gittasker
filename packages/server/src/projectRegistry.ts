@@ -1,8 +1,12 @@
 import { Project } from '@monorepo/filesystem/src/project'
+import { createFetchSchedule } from '@monorepo/server/src/fetchSchedule'
+import type { FetchSchedule } from '@monorepo/server/src/fetchSchedule'
+import { gitFetch } from '@monorepo/server/src/gitFetch'
+import { githubUrl } from '@monorepo/server/src/githubUrl'
 import type { ProjectDto, ServerMessage } from '@monorepo/server/src/messages'
 import {
   describeProject,
-  projectGithubUrl,
+  projectOrigin,
 } from '@monorepo/server/src/projectInfo'
 import {
   serializeTask,
@@ -22,15 +26,34 @@ export type ProjectRegistry = {
   // period, so a page reload stops and restarts it). A no-op for a client
   // that isn't counted.
   release: (id: string, client: Client) => void
+  // Fetches project `id`'s `origin` remote at once, if it's being watched
+  // and has one (a no-op while a fetch is running). The outcome reaches the
+  // project's clients as `fetch.changed` messages.
+  fetchNow: (id: string) => 'started' | 'notWatched' | 'noOrigin'
   // Stops every watcher (server shutdown).
   closeAll: () => void
 }
 
-type Entry = { project: Project; dto: ProjectDto; clients: Set<Client> }
+type Entry = {
+  project: Project
+  dto: ProjectDto
+  clients: Set<Client>
+  // The fetching of the project's `origin` remote, for as long as it's
+  // watched; `undefined` with no `origin`
+  fetching: FetchSchedule | undefined
+}
 
 // The projects being watched: one `Project` per id, shared by all of that
-// id's connections, and only while at least one is connected.
-export function createProjectRegistry(): ProjectRegistry {
+// id's connections, and only while at least one is connected. A watched
+// project's `origin` remote is also kept fetched (`fetchSchedule.ts`), the
+// one thing the server changes in a repo: `fetch` does one fetch of the
+// repo at a path (`gitFetch`; tests could pass another).
+export function createProjectRegistry(
+  fetch: (path: string, signal: AbortSignal) => Promise<void> = (
+    path,
+    signal
+  ) => gitFetch(path, { signal })
+): ProjectRegistry {
   const entries = new Map<string, Entry>()
 
   const start = (id: string, path: string): Entry => {
@@ -39,14 +62,30 @@ export function createProjectRegistry(): ProjectRegistry {
     const { name } = describeProject(path)
     // Read once per watch: a changed `origin` shows after the project is
     // watched again (e.g. a page reload)
-    const dto: ProjectDto = { id, name, githubUrl: projectGithubUrl(path) }
+    const origin = projectOrigin(path)
+    const dto: ProjectDto = {
+      id,
+      name,
+      githubUrl: origin === null ? null : githubUrl(origin),
+    }
     const project = new Project(path)
     const clients = new Set<Client>()
-    const entry: Entry = { project, dto, clients }
 
     const broadcast = (message: ServerMessage) => {
       for (const client of clients) client(message)
     }
+    // Starts the first fetch at once, without waiting for it: the first
+    // client's snapshot says it's running
+    const fetching =
+      origin === null
+        ? undefined
+        : createFetchSchedule({
+            fetch: (signal) => fetch(path, signal),
+            onChange: (state) => {
+              broadcast({ type: 'fetch.changed', fetch: state })
+            },
+          })
+    const entry: Entry = { project, dto, clients, fetching }
     project.on('worktree.added', (worktree) => {
       broadcast({
         type: 'worktree.added',
@@ -84,6 +123,8 @@ export function createProjectRegistry(): ProjectRegistry {
 
   const stop = (id: string, entry: Entry) => {
     entry.project.unwatch()
+    // Also stops a fetch in progress
+    entry.fetching?.stop()
     entries.delete(id)
     console.log(`Stopped watching project ${id}`)
   }
@@ -100,7 +141,15 @@ export function createProjectRegistry(): ProjectRegistry {
         type: 'snapshot',
         project: entry.dto,
         worktrees: [...entry.project.worktrees.values()].map(serializeWorktree),
+        fetch: entry.fetching?.getState() ?? null,
       }
+    },
+    fetchNow: (id) => {
+      const entry = entries.get(id)
+      if (entry === undefined) return 'notWatched'
+      if (entry.fetching === undefined) return 'noOrigin'
+      entry.fetching.fetchNow()
+      return 'started'
     },
     release: (id, client) => {
       const entry = entries.get(id)

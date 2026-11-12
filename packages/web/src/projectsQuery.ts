@@ -60,6 +60,15 @@ export async function removeProject(id: string): Promise<void> {
   })
 }
 
+// `POST /api/projects/:id/fetch`: tells the server to fetch the project's
+// `origin` remote now. Resolves once the fetch has started; how it goes is
+// in the project's live state (`ProjectState.fetch`).
+export async function fetchProject(id: string): Promise<void> {
+  await send(`/api/projects/${encodeURIComponent(id)}/fetch`, {
+    method: 'POST',
+  })
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await send(url, init)
   return (await response.json()) as T
