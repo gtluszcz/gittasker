@@ -7,13 +7,14 @@ gittasker dashboard.
 | Skill | For |
 | :- | :- |
 | `gittasker:task-files` | The format: ids, frontmatter fields, reading (frontmatter first) and editing task files |
-| `gittasker:working-on-tasks` | The agent that owns a task: status, report, frontmatter, questions, committing |
+| `gittasker:working-on-tasks` | The agent that owns a task: its `tasks/<id>` branch, status, report, frontmatter, questions, committing and pushing |
 | `gittasker:managing-tasks` | Turning the user's requests into tasks, the definition template, the backlog, follow-ups, cancelling |
-| `gittasker:orchestrating-tasks` | Handing tasks to worker agents in worktrees, review and merge |
+| `gittasker:orchestrating-tasks` | Handing tasks to worker agents, each in its own worktree (`.agents/worktrees/<id>`) on its `tasks/<id>` branch, review and merge |
 
 A project where one agent works at a time needs the first three; the agent
 manages the tasks and works on them. `orchestrating-tasks` is for running
-several worker agents.
+several worker agents; a project that uses it adds `.agents/worktrees/`
+to its `.gitignore`, where the workers' worktrees go.
 
 ## Use it in another project
 
@@ -63,7 +64,11 @@ your git credentials (e.g. `gh auth login`).
    ```
 
 3. To watch the tasks live, add the project's folder on the gittasker
-   dashboard's welcome page.
+   dashboard's welcome page. While the project is open there, the
+   dashboard also runs `git fetch` on its `origin` remote every 60
+   seconds (and on its Fetch button), so the remote-tracking branches
+   stay fresh. That's all it changes in the repo: no working tree, local
+   branch or index.
 
 ## Developing the skills
 

@@ -4,7 +4,10 @@ import {
   PaneScreenProvider,
   ProfilePaneScreen,
 } from '@monorepo/web/src/components/PaneScreenProvider'
-import { FetchControl } from '@monorepo/web/src/components/FetchControl'
+import {
+  FetchButton,
+  FetchNote,
+} from '@monorepo/web/src/components/FetchControl'
 import { ProfileSwitcher } from '@monorepo/web/src/components/ProfileSwitcher'
 import { TopBarContent } from '@monorepo/web/src/components/TopBarContent'
 import { ProjectNotFound } from '@monorepo/web/src/pages/NotFound'
@@ -41,8 +44,8 @@ export function Dashboard() {
 
 // From here on the store's live state is shown. The way back,
 // the project's name and the connection sit on the left of the slim top
-// bar (`TopBarContent`), the fetch controls and the profile switcher next
-// to the theme picker;
+// bar (`TopBarContent`), the Fetch button (its note before it) and the
+// profile switcher next to the theme picker;
 // under it, the current profile's screen of panes fills the rest of the
 // window edge to edge (the user's request), each pane with its own view
 // (the board) and scrolling its own content.
@@ -67,11 +70,15 @@ function ProjectPage() {
           <span className={`size-2 rounded-full ${connectionDot[status]}`} />
           {connectionLabel[status]}
         </span>
+        {/* Only a project with an `origin` remote is fetched. The note
+            is the last thing on the bar's left side, pushed to its end,
+            next to the Fetch button: it takes the room that's left over,
+            so it gives way before anything else in the bar. */}
+        {fetch !== null && <FetchNote fetch={fetch} />}
       </TopBarContent>
       <TopBarContent side="end">
-        {/* Only a project with an `origin` remote is fetched */}
         {fetch !== null && (
-          <FetchControl
+          <FetchButton
             projectId={project.id}
             fetch={fetch}
             connected={status === 'open'}

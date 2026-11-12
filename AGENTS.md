@@ -5,10 +5,14 @@ and basic scripts; this file covers what the code alone won't tell you.
 
 ## What gittasker is
 
-A read-only "Control Room" dashboard for **multi-agent workflows**. Each worker
+A "Control Room" dashboard for **multi-agent workflows**. Each worker
 agent runs in its own **git worktree**; git is the single source of truth for
 both code and task state. The dashboard watches all worktrees and shows task
-progress live.
+progress live. It only reads the repo, with **one exception** (the user's
+decision, task KxnNpvf7XFpsPbFvpSY7g): while a project is open, it runs
+`git fetch` on the `origin` remote (below, Fetching the remote), which
+updates the remote-tracking branches in the git folder and never a working
+tree, a local branch or the index.
 
 Domain rules (from the original design doc; keep features consistent with
 them):
@@ -178,12 +182,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   nothing at startup (there's no `PROJECT_PATH`): live data flows over
   the websocket at `/ws?project=<id>`, for a stored project's id. Each
   connection gets that project's `snapshot` (the project, a `ProjectDto`
-  `{ id, name, githubUrl }`, and its worktrees) first, then one message per event of that project only. Besides the web files,
+  `{ id, name, githubUrl }`, its worktrees and its fetch state) first,
+  then one message per event of that project only. Besides the web files,
   HTTP has `/api/health` and `/api/projects` (below); any other page path
   (no file extension, not under `/api` or `/ws`) gets `index.html`, the SPA
   fallback in `app.ts`. **REST rule:** the live state of the watched project
-  (worktrees, tasks) stays on the websocket. REST is for commands (writes)
-  and for reading stored data, such as the project list.
+  (worktrees, tasks, the fetch state) stays on the websocket. REST is for
+  commands (writes, "fetch now") and for reading stored data, such as the
+  project list.
 - **Stored projects (`/api/projects`, `server/src/projectsRouter.ts`):**
   `POST { path }` adds a project (201; 200 with the stored one if its repo is
   already there; 400 if the path isn't an absolute folder inside a git repo),
@@ -206,6 +212,63 @@ filesystem ──▶ server ──(websocket)──▶ web
   the server refuses is closed with a `CloseCode` from `messages.ts`
   (shared with `web`): `4400` no `project` parameter, `4404` unknown id,
   `4500` can't watch it (the reason says why, e.g. the folder is gone).
+- **Fetching the remote** (task KxnNpvf7XFpsPbFvpSY7g, the user's words:
+  "write the code for fetching every 60 seconds"; step one of a plan for
+  the dashboard to read task files from remote branches, so two developers
+  see each other's tasks without pulling; after this step a fetch changes
+  nothing the dashboard shows but the fetch note). While a project is
+  watched, the server keeps its `origin` remote fetched, with the
+  watcher's lifetime: the registry starts a `FetchSchedule` with the
+  watcher and stops it with it, so one schedule per project however many
+  pages have it open, and none for a project nobody has open. A project
+  with no `origin` (`projectOrigin` in `projectInfo.ts`, read when
+  watching starts) has no schedule: its fetch state is `null`, and the
+  page shows no fetch controls.
+  - **The schedule** (`server/src/fetchSchedule.ts`, `createFetchSchedule`,
+    pure and tested with fake timers; it knows nothing of git): the first
+    fetch starts at once (opening the project doesn't wait for it: the
+    first snapshot says it's running), and each next one 60 seconds
+    (`FETCH_INTERVAL_MS`) after the previous one **ended**, whether it
+    succeeded or not. One fetch at a time. `fetchNow()` fetches at once
+    and so restarts the 60 seconds; while a fetch runs it does nothing.
+    `stop()` (the last page left, or the server closes) starts no further
+    fetch, aborts a running one through its `AbortSignal` and reports
+    nothing more.
+  - **The command** (`server/src/gitFetch.ts`, `gitFetch`, tested against
+    real temporary repos): `git fetch --prune --no-recurse-submodules
+    origin` in the project's stored folder, with the remote's configured
+    refspec, so branches deleted on the remote go away locally. It's
+    stopped after 30 seconds (`FETCH_TIMEOUT_MS`) and then counts as
+    failed. It runs in its own process group, and a timeout or a stop
+    kills the group, so the ssh it started doesn't live on. A failure's
+    reason is git's stderr (at most 2,000 characters), or "Timed out
+    after 30 seconds". Git's own auto maintenance after a fetch is left
+    on.
+  - **It never asks for anything** (a password, a passphrase, a host
+    key): no stdin and `GIT_TERMINAL_PROMPT=0`; `GIT_ASKPASS` and
+    `SSH_ASKPASS` empty, `core.askPass` emptied and
+    `SSH_ASKPASS_REQUIRE=never`, so no askpass window;
+    `GIT_SSH_COMMAND` is the user's own ssh command (theirs from the
+    environment, else `core.sshCommand`, else `ssh`) plus `-o
+    BatchMode=yes`; `GCM_INTERACTIVE=never` for Git Credential Manager.
+    If git would have to ask, the fetch fails with git's reason. Keys an
+    ssh agent holds and credentials a helper gives without asking still
+    work. Don't add workarounds for a host that can't reach the user's
+    keys: failing cleanly is the rule.
+  - **Its state** is `FetchStateDto` (`messages.ts`): `running`,
+    `lastSuccessAt` (when the last successful fetch ended, ISO; `null`
+    until one has since the project was opened: earlier fetches, or ones
+    made outside gittasker, don't count) and `error` (why the last
+    finished fetch failed; `null` after a success; it stays while the
+    next fetch runs). It's in the `snapshot` (`fetch`, `null` with no
+    `origin`), so a reload or a reconnect shows it at once, and every
+    change is a `fetch.changed` message to all the project's pages.
+    Nothing is stored: a project watched again starts afresh.
+  - **Fetch now** is `POST /api/projects/:id/fetch` (no body; the
+    registry's `fetchNow(id)`): 202 with an empty body once the fetch has
+    started or one was already running (the outcome comes over the
+    websocket), 404 for an unknown id, 409 with an `ApiErrorDto` when no
+    page has the project open or it has no `origin`.
 - **Data folder (`dataDir`):** `server/src/dataStore.ts` keeps
   `<dataDir>/data.json`: `{ "projects": { "<id>": { "path": "…" } } }`.
   Other top-level keys are kept when it's rewritten. The folder and file are
@@ -236,8 +299,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   first 12 hex chars of a SHA-256 of the git common dir's real path) and
   `name` (the repo folder's name) from a project's path. The id is the same
   across restarts and for every worktree and subfolder of the repo.
-  `projectGithubUrl` reads the `origin` remote (`git remote get-url
-  origin`) for `ProjectDto.githubUrl`: `https://github.com/owner/repo`, or
+  `projectOrigin` reads the `origin` remote's URL (`git remote get-url
+  origin`; `null` with none), which the registry uses for the fetching
+  (above) and for `ProjectDto.githubUrl`: `https://github.com/owner/repo`, or
   `null` with no `origin` or one not on github.com. The conversion is
   `githubUrl(remote)` in `server/src/githubUrl.ts` (no Node imports, so the
   web can use it too; tested in `githubUrl.vi.test.ts`). Only `origin` and
@@ -1248,7 +1312,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
   menus), `Eye` (the card subtitle button), `Magnifyingglass` (the
   Graph's root combobox), `Link` (the Graph's Blockers control), `Minus`
-  and `Plus` (the Graph's zoom buttons), `Ellipsis` (the board
+  and `Plus` (the Graph's zoom buttons), `ArrowClockwise` (the top bar's
+  Fetch button), `Ellipsis` (the board
   toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
   upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
   Columns and Sections selectors);
@@ -1273,9 +1338,41 @@ filesystem ──▶ server ──(websocket)──▶ web
   page puts its own parts in the bar with `TopBarContent` (a portal into
   one of the bar's two slots, `web/src/topBar.ts`): `side="start"`, on
   the left, and `side="end"`, right before the picker (hidden while
-  empty; in a narrow window it gives way first). The project page puts "‹ Projects", the project's name and the
-  connection status at the start and its profile switcher at the end; the
+  empty; in a narrow window it gives way first). The project page puts "‹ Projects", the project's name, the
+  connection status and the fetch note at the start and, at the end, its
+  Fetch button (below, Fetch controls) and its profile switcher; the
   welcome page puts nothing in either (its own title stays on the page).
+  **Fetch controls** (task KxnNpvf7XFpsPbFvpSY7g,
+  `web/src/components/FetchControl.tsx`, `FetchNote` and `FetchButton`;
+  the user's words: "in the ui on
+  top bar i want to see a button to fetch / refresh and an information
+  how long ago was the last fetch"): only for a project with an `origin`
+  (`ProjectState.fetch` isn't `null`; the server's live fetch state,
+  above, Fetching the remote, so every window on the project shows the
+  same). A note, then the Fetch button, before the profile switcher. The
+  note is the last thing in the bar's `start` slot, taking the room
+  nothing else there needs (`flex-1 basis-0`, its text kept right, by the
+  button) and the button the first in the `end` slot, so in a narrow
+  window the note is cut short and then gone before the project's name,
+  the button or the profile switcher give way (checked at 1100, 640, 560,
+  500 and 400px). The
+  note (`fetchNote`, `web/src/fetchNote.ts`, pure and tested) says
+  "Fetching…" while a fetch runs (so also before a newly opened project's
+  first fetch ends, with no time), "Fetch failed" in `system-red` after a
+  failed one (git's reason on hover), and otherwise how long ago the last
+  successful fetch ended (`ago`): "Fetched just now" under a minute, then
+  "Fetched 1 min ago", "2 min ago"…, "1 hr ago" from 60 minutes and "1
+  day ago", "2 days ago" from 24 hours, rounded down. Its hover text
+  always has the exact time of the last successful fetch ("Last fetched
+  Nov 12, 2026, 10:42:07 AM", the viewer's locale), also while fetching
+  and after a failure. It keeps itself current with one timer set for
+  the moment the text next changes (`msUntilAgoChanges`), not a ticking
+  one. The button (an icon-only `CONTROL_SQUARE` with `ArrowClockwise`,
+  named "Fetch") calls `fetchProject(id)` (`projectsQuery.ts`, the `POST`
+  above) through a mutation; while a fetch runs, whoever started it, the
+  arrow turns (not with reduced motion), the button is named "Fetching…"
+  and is disabled. It's also disabled without a connection, since the
+  state would be stale. A request that fails is only logged.
   The choice is never stored (user's decision): navigating
   keeps it, a reload or a new window starts at Auto. An effect sets
   `data-theme="light|dark"` on `<html>` (none for Auto). `index.css`
@@ -1452,11 +1549,13 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   board toolbar's steps, the Graph's traversal, depths, rows, layout, edge
   paths,
   edge hover, `blockedBy` cycles, unblocked tasks, root search and zoom,
-  repo links, the
+  repo links, the fetch note, the
   dashboard setup's
   format, profiles and saving, the project
   store with a fake socket and fake timers); the `Task` watcher,
-  `checkOpenPath` and dashboard store tests use real temporary folders. New logic comes with tests. The web's config
+  `checkOpenPath` and dashboard store tests use real temporary folders,
+  and the `gitFetch` tests real temporary repos (a bare `origin` and two
+  clones); the fetch schedule is tested with a fake fetch and fake timers. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
   local days give the same result on every machine.
 - **Running tests:** `yarn test` runs each package's `test` script
@@ -1477,12 +1576,35 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
 - **Commits:** the maintainer commits directly to `main`, with short
   imperative subjects. Commit only when asked.
 - **Remote:** `origin` is the private GitHub repo `gtluszcz/gittasker`, with
-  `main` as the default branch. **Worker agents open a pull request** when
-  their task is finished and the checks pass: they push their branch under
-  a short descriptive name, open the PR against `main` and record its
-  number as the task's `pr` (`orchestrating-tasks` has the steps). They
+  `main` as the default branch. **Task branches** (the user's words:
+  "workers should now work on task branches tasks/<id>, when on task
+  branches they should push every time they update the task file. They
+  should never push by themselves when working on other branches"): a
+  worker agent works on the branch `tasks/<task id>`, in a worktree the
+  orchestrator creates for it before starting it (the user's words: "we
+  go with our own worktree setup, they should appear under
+  .agents/worktrees/<id>"): `git worktree add .agents/worktrees/<task id>
+  -b tasks/<task id> main`, from the main checkout's root; the folder is
+  in `.gitignore` and in the root ESLint config's ignores (with
+  `.claude/worktrees/`, where worktrees made the old way live). The Agent tool's `isolation: "worktree"` isn't used
+  any more, since it names the folder and the branch itself. The cost
+  the user accepted: a worker started this way begins in the main
+  checkout, so its prompt must give the worktree's path and tell it to
+  `cd` there first and work only there (`orchestrating-tasks`). The
+  worker never renames or creates branches. On that branch it commits and
+  pushes every time it edits its task file (`git push -u origin
+  tasks/<task id>`), so the task's state can be seen from the remote,
+  where the dashboard is going to read teammates' task files from (above,
+  Fetching the remote). **Worker agents open a pull request** when
+  their task is finished and the checks pass: from `tasks/<task id>`,
+  against `main`, recording its
+  number as the task's `pr` (`working-on-tasks` and `orchestrating-tasks`
+  have the steps). They
   never merge it; the maintainer merges, or tells the orchestrator to.
-  Otherwise agents never push unless told to.
+  On any other branch (`main`, or one that isn't `tasks/<task id>`) an
+  agent never pushes on its own, only when told to; the main session's
+  pushes the user approved stay as they are (the version commit and its
+  tag, below, Building a version).
 
 ## Verify before finishing
 

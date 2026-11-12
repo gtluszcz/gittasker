@@ -136,7 +136,8 @@ function userSshCommand(cwd: string): Promise<string> {
 }
 
 function failureReason(stderr: string, code: number | null): string {
-  const text = stderr.trim()
+  // ssh ends its lines with a carriage return too
+  const text = stderr.replace(/\r\n/g, '\n').trim()
   if (text === '') return `git fetch failed (exit code ${String(code)})`
   return text.length > MAX_REASON_LENGTH
     ? `${text.slice(0, MAX_REASON_LENGTH)}…`

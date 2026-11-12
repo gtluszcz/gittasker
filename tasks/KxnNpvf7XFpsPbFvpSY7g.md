@@ -3,7 +3,7 @@ title: Fetch the project's remote every 60 seconds, with a fetch button in the t
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-12T09:35:09.647Z
+updatedAt: 2026-11-12T09:52:40.316Z
 createdAt: 2026-11-12T09:32:28.538Z
 summary: >-
   While a project is open, gittasker runs git fetch on its origin remote
@@ -11,7 +11,7 @@ summary: >-
   fetches at once and a note saying how long ago the last fetch was.
   The first step towards two developers seeing each other's tasks
   without pulling.
-areas: [server, web]
+areas: [server, web, repo]
 related: [OUtQETr7TcdRIBzbrsHcl]
 blockedBy: []
 ---
@@ -149,4 +149,153 @@ What must not change:
 
 ### Summary
 
-Work started: reading the server, the project store and the top bar.
+The work is done and the checks pass; the PR is next. While a project is
+open, the server fetches its `origin` remote (with pruning) at once and
+then 60 seconds after each fetch ends, and the project page's top bar has a
+Fetch button and a note ("Fetching…", "Fetched just now", "Fetch failed").
+During the task the user also changed how workers use branches and
+worktrees; that's written into the skills and `AGENTS.md`.
+
+### What was done
+
+- **Server, the schedule:** one schedule per watched project, started and
+  stopped with its watcher. The first fetch starts at once (opening doesn't
+  wait for it), the next 60 seconds after the previous one ended, succeeded
+  or not; one at a time; "fetch now" restarts the 60 seconds and does
+  nothing while a fetch runs; stopping aborts a fetch in progress. A project
+  with no `origin` has no schedule.
+- **Server, the command:** `git fetch --prune --no-recurse-submodules
+  origin`, stopped after 30 seconds. It runs in its own process group, which
+  is killed on a timeout or a stop, so the ssh it started doesn't live on.
+  It can't ask for anything: no stdin, `GIT_TERMINAL_PROMPT=0`, the askpass
+  programs emptied, `SSH_ASKPASS_REQUIRE=never`, `GCM_INTERACTIVE=never`,
+  and the user's own ssh command with `-o BatchMode=yes` added.
+- **Wire:** the fetch state (`running`, `lastSuccessAt`, `error`) is in the
+  websocket's snapshot (`null` with no `origin`) and every change is a
+  `fetch.changed` message to all of the project's pages. "Fetch now" is
+  `POST /api/projects/:id/fetch`: 202, 404 for an unknown id, 409 when no
+  page has the project open or it has no `origin`.
+- **Web:** the project store keeps the fetch state; the top bar shows the
+  note and, right after it, the Fetch button (a hand-drawn clockwise arrow,
+  the controls' 22px square), before the profile switcher. While a fetch
+  runs the arrow turns, the button is disabled and the note says
+  "Fetching…". After a failure the note is "Fetch failed" in red with git's
+  reason on hover. The hover text always has the exact time of the last
+  successful fetch. The note redraws itself exactly when its text changes.
+- **Tests:** the schedule (fake timers), the command against real temporary
+  repos (new branch, pruning, nothing local touched, failure reason,
+  timeout, stop, batch mode passed to ssh), the note's wording and timing,
+  and the store's fetch state.
+- **Docs:** `AGENTS.md` (the fetching, the top bar controls, no longer
+  strictly read-only, task branches and worktrees). `README.md` doesn't
+  call the dashboard read-only, so it's unchanged.
+- **Skills and repo (added by the user during the task):**
+  - `working-on-tasks`: a worker works on `tasks/<task id>`, in a worktree
+    its orchestrator created; it never renames or creates branches; on that
+    branch it commits and pushes on every task file edit; on any other
+    branch it never pushes on its own.
+  - `orchestrating-tasks`: the orchestrator creates the worktree itself
+    (`git worktree add .agents/worktrees/<task id> -b tasks/<task id> <main
+    branch>`), starts the worker without the Agent tool's worktree
+    isolation, and the worker's prompt sends it there; the PR comes from
+    `tasks/<task id>`; verification and cleanup name that branch and
+    folder; an existing folder or branch is reported to the user.
+  - The plugin's README: the two skills' rows, the `.gitignore` entry a
+    project needs, and that the dashboard fetches `origin` while a project
+    is open.
+  - `task-files` and `managing-tasks`: checked, nothing to change (they
+    don't describe branches, pushing, fetching or the dashboard being
+    read-only).
+  - `.agents/worktrees/` added to `.gitignore` and to the root ESLint
+    config's ignores (the only other place that named the old folder).
+  - `claude plugin validate .` passes (only the expected `version` warning).
+
+### Key findings
+
+- **Checked in the real app** (throwaway repos with a local bare `origin`,
+  plus this repo's real GitHub `origin` over SSH; headless Chrome for the
+  browser build, the built Electron app driven over its debugging port):
+  - a branch pushed from another clone appeared as a remote-tracking branch
+    on the next scheduled fetch, 60.1 seconds after the previous one ended,
+    with no action; a branch deleted on the remote was pruned;
+  - a click on Fetch: "Fetching…", button disabled, then "Fetched just
+    now"; two fetch-now requests in a row ran one fetch;
+  - two windows on one project: a fetch started in one showed as
+    "Fetching…" (button disabled) and then finished in the other;
+  - an unreachable `origin`: "Fetch failed" in red, git's reason on hover,
+    the board kept working; after the remote was put back, the next fetch
+    brought the usual note back;
+  - a repo with no `origin`: no button, no note, and the fetch command
+    answers 409;
+  - the server logged "Stopped watching" when the last page left;
+  - widths 1100, 640, 560, 500 and 400px: the note shortens and disappears
+    first; the page never scrolls sideways.
+  - In Electron: the real repo, the throwaway repo and the repo with no
+    `origin` were opened and showed the right note; the click, two windows
+    and failure checks were made in the browser build only (same page
+    code).
+- **SSH from a Finder-like launch:** Electron started through LaunchServices
+  (`open`, so with the environment a Finder launch gets, not the
+  terminal's) fetched this repo from GitHub over SSH. On this machine
+  launchd gives GUI apps the same `SSH_AUTH_SOCK` as the terminal, and the
+  key also works with no agent at all, so the feared failure doesn't happen
+  here. It can still happen on a machine whose key needs a passphrase that
+  no agent or keychain supplies: the fetch should then fail with ssh's
+  "Permission denied" as the reason, since batch mode forbids asking.
+- **Not exercised live:** that last case (a locked key with no agent). The
+  session's sandbox refused a run with a custom ssh command. What's covered
+  instead: a test shows the user's ssh command gets `-o BatchMode=yes`, and
+  the unreachable-host failure showed the clean failure path end to end.
+- Since a fetch runs every 60 seconds, the note says "Fetched just now"
+  nearly all the time; "N min ago" shows only while the page is
+  disconnected from the server. So the minutes wording is covered by tests,
+  not seen in the app.
+
+### Decisions
+
+- **The note is in the bar's left slot, at its end**, the button first in
+  the right slot, so they sit together before the profile switcher. First
+  both were in the right slot, but then the project's name was cut short
+  while the note still showed. Now the note takes only leftover room and
+  goes first. The bar's existing minimum widths are unchanged.
+- **Note before the button** ("Fetched just now ⟳ Default"), so the button
+  stays next to the other controls when the note is gone.
+- **Wording past an hour:** "1 hr ago", "2 hr ago", then "1 day ago", "2
+  days ago", rounded down.
+- **The failure's reason stays while the next fetch runs** (in the state;
+  the note says "Fetching…"), so a page connecting meanwhile knows the last
+  outcome. It's cleared by a success.
+- **The Fetch button is also disabled without a connection:** the state
+  would be stale and the command's outcome couldn't arrive.
+- **A fetch-now request that fails is only logged** to the console; the
+  only real cases are races (the project closed or lost its `origin`).
+- **The remote's configured refspec is used**, not a fixed one, so a
+  single-branch clone stays single-branch. A user who configured `origin`
+  to fetch into local branches would get that; git refuses to update a
+  checked-out branch either way.
+- **Git's auto maintenance after a fetch is left on**, as for a fetch the
+  user runs by hand.
+- **The user's ssh command is kept** (`GIT_SSH_COMMAND`, else
+  `core.sshCommand`, else `ssh`) with batch mode added, rather than
+  replaced, so their keys and options still apply. `GIT_SSH` (a program
+  name without options) isn't handled.
+- **Fetch times use the server's clock**; a page whose clock is behind
+  shows "just now".
+- **Stopping at once:** when the last page leaves, a fetch in progress is
+  killed (the orchestrator's default allowed either).
+- **Skills (the orchestrator's defaults, as passed on):** worktrees in
+  `.agents/worktrees/<task id>`; an existing folder or branch is reported
+  to the user, never reused or deleted. Mine: a lone agent told to work on
+  another branch doesn't create a task branch on its own.
+
+### Follow-ups
+
+- Read task files from remote branches and show them on the dashboard (the
+  step this task prepares).
+- If "Permission denied" turns up for a user with a locked key, the
+  dashboard could say what to do (`ssh-add`); nothing is built for it.
+- A page whose fetch-now request fails shows nothing; a visible message
+  would need a place in the bar.
+- This task's own worker was started the old way (a worktree under
+  `.claude/worktrees`, its branch renamed to `tasks/<id>`), before the new
+  rule existed.

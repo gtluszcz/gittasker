@@ -41,16 +41,14 @@ export function Root() {
     <div className="flex h-dvh flex-col">
       <header className="flex h-9 shrink-0 items-center gap-3 border-b border-separator px-3">
         {/* In a narrow window the end slot gives way first: the start's
-            minimum keeps the project page's way back and connection clear.
-            The end's own minimum holds the project page's Fetch button and
-            a short profile switcher. */}
+            minimum keeps the project page's way back and connection clear */}
         <div
           ref={setStart}
-          className="flex min-w-[min(13rem,calc(100vw-17rem))] flex-1 items-center gap-3"
+          className="flex min-w-[min(13rem,calc(100vw-15rem))] flex-1 items-center gap-3"
         />
         <div
           ref={setEnd}
-          className="flex min-w-20 items-center gap-2 empty:hidden"
+          className="flex min-w-12 items-center gap-2 empty:hidden"
         />
         <ThemePicker theme={theme} onChange={setTheme} />
       </header>
