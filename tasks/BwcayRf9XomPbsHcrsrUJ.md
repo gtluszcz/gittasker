@@ -3,13 +3,13 @@ title: Make the task skills installable in opencode
 version: 8
 type: chore
 status: to_do
-updatedAt: 2026-11-12T09:48:38.895Z
+updatedAt: 2026-11-12T09:51:10.839Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
-  A developer who uses opencode instead of Claude Code can install the
-  four gittasker task skills in a project, keep them up to date and
-  follow them, with documented steps; the Claude Code plugin keeps
-  working as it does.
+  A developer who uses opencode instead of Claude Code gets the four
+  gittasker task skills as copies committed in the shared project's
+  .agents/skills folder, refreshed with one command, and can follow
+  them; the Claude Code plugin keeps working as it does.
 areas: [repo]
 related: [KxnNpvf7XFpsPbFvpSY7g]
 blockedBy: [KxnNpvf7XFpsPbFvpSY7g]
@@ -45,8 +45,8 @@ them, so both developers' agents keep tasks the same way.
   from a GitHub repo for many agents, opencode among them. Not checked:
   whether it finds skills under this repo's plugin folder, and whether
   it works with a private repo.
-- The repo is private. The colleague doesn't have access yet; the user
-  will give them read access if installing needs it (below).
+- The repo is private, and the colleague has no access to it. With
+  committed copies (below) they don't need any.
 - The skills' text is mostly tool-neutral, but `orchestrating-tasks`
   names Claude Code's own tools for starting a worker and messaging it,
   and the docs call the skills Claude Code skills and refer to them as
@@ -60,17 +60,36 @@ them, so both developers' agents keep tasks the same way.
 - "my colleague uses opencode and not claude, make sure he also can
   install my skills".
 - It's a task of its own, separate from KxnNpvf7XFpsPbFvpSY7g.
-- "i can give my colleague access to gittasker repo if he needs that
-  for installing skills": so the install may rely on read access to
-  the repo, and the docs say when it's needed.
+- **Committed copies:** the skills reach the colleague as copies
+  committed in the project both developers work on, so a pull is all it
+  takes: "i can install skills myself to repo and just push so he
+  receives them", then "lets go with commited copies".
+- **In `.agents/skills`**, not `.claude/skills`: "it needs to be in
+  .agents/skills not in .claude/skills because he uses opencode".
+- The user can still give the colleague read access to this repo ("i can
+  give my colleague access to gittasker repo if he needs that for
+  installing skills"), but the documented route mustn't need it.
 
 ### Behaviour
 
-- With the documented steps, someone with opencode and read access to
-  the repo gets all four skills into a project of their own, and opencode
-  offers them to the model by their descriptions.
-- The steps say how they get later changes to the skills (my default:
-  one command or none, never copying files by hand each time).
+- The documented route for a project shared with an opencode user:
+  someone with a gittasker checkout (the user) puts copies of the four
+  skills in that project's `.agents/skills/<skill>/` and commits them;
+  everyone else gets them with a pull, and opencode offers them to the
+  model by their descriptions. The opencode user needs no access to
+  this repo and installs nothing.
+- Putting the copies there, and refreshing them after the skills change,
+  is one documented command run from the project (my default), never
+  copying files one by one. A refresh makes the copies match the
+  skills exactly, also when a skill was added or removed, and touches
+  nothing else in `.agents/skills`.
+- A copy says where it came from and that it's a copy, refreshed with
+  that command, so nobody edits it in place (my default; without
+  changing how the skill reads).
+- The docs say what a Claude Code user does in such a project, after
+  checking it in a real Claude Code: if Claude Code doesn't read
+  `.agents/skills`, they keep using the plugin; if it does, how to avoid
+  having every skill twice.
 - Working in a checkout of this repo with opencode, the four skills are
   available without installing anything, as they are in Claude Code, and
   an edit to a skill is what opencode loads next (my default).
@@ -98,16 +117,19 @@ them, so both developers' agents keep tasks the same way.
 ### Docs
 
 - The plugin's README: an opencode section next to the Claude Code one
-  (install, update, what differs, e.g. the skills' names), and a
-  description that no longer calls them Claude Code skills only.
+  (committing the copies, refreshing them, what differs, e.g. the
+  skills' names), and a description that no longer calls them Claude
+  Code skills only.
 - `AGENTS.md`: where the skills live and how each tool loads them in
   this repo, and what to check after editing a skill.
 
 ### Done when
 
-- The install and update steps were followed in a real opencode, in a
-  project outside this repo, and the four skills were listed there; and
-  the same in a checkout of this repo. If something can't be checked
+- The steps were followed for a project outside this repo: the copies
+  were put in its `.agents/skills`, a real opencode listed the four
+  skills there, and a refresh after a change to a skill updated the
+  copies; and a real opencode lists the skills in a checkout of this
+  repo. If something can't be checked
   (e.g. no model provider to run a session with), the report says
   exactly what wasn't.
 - `claude plugin validate .` passes as before, and the skills still load
