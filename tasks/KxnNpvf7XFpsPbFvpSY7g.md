@@ -2,8 +2,8 @@
 title: Fetch the project's remote every 60 seconds, with a fetch button in the top bar
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-12T09:53:18.159Z
+status: in_progress
+updatedAt: 2026-11-12T09:58:06.971Z
 createdAt: 2026-11-12T09:32:28.538Z
 summary: >-
   While a project with an origin remote is open, the server runs git fetch
@@ -59,6 +59,11 @@ to be fresh, which is this task.
   was the last fetch".
 - The server may run `git fetch` on the user's repo, although the
   dashboard was read-only until now.
+- Added by the user after the first version was in PR #63, to be done in
+  the same PR: "the task does not make sense for me without this 'Reading
+  task files from remote branches, which is the next step of the plan',
+  just add it to the same PR". Its behaviour is "Tasks from remote
+  branches" below.
 
 ### Behaviour
 
@@ -114,10 +119,54 @@ What must not change:
   first fetch.
 - Worktrees, local branches and task files are never changed by this.
 
+Tasks from remote branches (the user's addition; the goal: two
+developers, each with their own clone, see each other's task state
+without pulling, so whatever a teammate pushed to any branch shows on the
+dashboard after the next fetch):
+
+- Besides the worktrees, the tasks of an open project are read from every
+  remote-tracking branch of `origin` (not `origin/HEAD`), straight from
+  git's objects, with no checkout and nothing written: the files in the
+  top-level `tasks/` folder of the branch's tip, with the same id rule
+  (the basename without extension) and the same parser as worktree
+  copies.
+- They're read when the project is opened (from the remote-tracking
+  branches as they are then, without waiting for the first fetch) and
+  again after every fetch that ends successfully, scheduled or from the
+  button. A branch pruned by a fetch takes its copies with it. Changes
+  reach every open page live over the websocket, like worktree changes;
+  the welcome page and REST stay as they are.
+- A project with no `origin` behaves exactly as before.
+- Which copy is shown, the Latest snapshot rule extended (the
+  orchestrator's defaults):
+  - Remote copies join the same contest: the newest `updatedAt` wins,
+    across worktrees and remote branches.
+  - On equal `updatedAt`, a worktree copy wins over a remote one (nearly
+    every task on `origin/main` equals the local copy, and only a local
+    copy has a file to open); among remote copies, the branch name that
+    sorts first.
+  - "A copy that can't be parsed always wins" stays a rule for worktree
+    copies only, since its reason is that such a copy is being edited. An
+    unparsable remote copy is shown only when no other copy of that task
+    parses and no worktree has it; it never beats a parsable copy or a
+    worktree copy.
+- How a remote copy shows (the orchestrator's default): wherever a task's
+  worktree is shown (the card's Worktree item, the dialog's worktree and
+  file path rows), a remote copy names its branch instead, e.g.
+  `origin/tasks/abc`, so it's clear the copy isn't on this machine.
+  Repo-relative links in its body are plain text, as where the host can't
+  open files. Everything else (board grouping, filters, the Graph,
+  blockers, unblocked marks, cycles) just sees the task.
+- Opening a project stays fast with many branches: unchanged content
+  isn't re-read needlessly, and reading the branches doesn't hold up the
+  first snapshot noticeably.
+- A branch or a task file that can't be read (a `tasks` that isn't a
+  folder, a huge or binary file) breaks nothing else.
+- No change to the task file format or to the dashboard setup's stored
+  format.
+
 ### Out of scope
 
-- Reading task files from remote branches and showing them on the
-  dashboard: the follow-up this task prepares.
 - A setting for the interval, or for turning the fetching off.
 - Remotes other than `origin`.
 - Pulling, merging or changing any local branch.
@@ -130,6 +179,10 @@ What must not change:
   controls, and that the dashboard is no longer strictly read-only on
   the git folder.
 - `README.md`, if it describes the dashboard as read-only.
+- For the remote branches: `AGENTS.md` (where tasks are read from, the
+  Latest snapshot rule, the architecture and websocket sections, the
+  tests), the plugin's README where it says what the dashboard shows, and
+  the skills only if something in them becomes wrong.
 
 ### Done when
 
@@ -147,12 +200,18 @@ What must not change:
 - Two windows on one project show the same fetch state.
 - The new logic (the schedule, the wording of the note) has tests, and
   `yarn lint` and `yarn test` pass.
+- A task file pushed to any branch from another clone shows on the
+  dashboard after the next fetch, named by its branch, and goes when the
+  branch is deleted; the selection rule and the reading of branches have
+  tests.
 
 ## Report
 
 ### Summary
 
-Finished, in PR #63; `yarn lint` and `yarn test` pass. While a project is
+**Reopened** for the user's addition (tasks from remote branches, in the
+same PR #63), which is in progress; what follows describes the first
+version, which is finished. While a project is
 open, the server fetches its `origin` remote (with pruning) at once and
 then 60 seconds after each fetch ends, and the project page's top bar has a
 Fetch button and a note ("Fetching…", "Fetched just now", "Fetch failed").
