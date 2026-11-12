@@ -33,7 +33,9 @@ task's work, and its task file, by the task's id.
 - Your orchestrator creates your worktree, already on that branch, before
   it starts you, and gives you its path. `cd` there first and work only
   in that folder: never edit or commit in the checkout you were started
-  in.
+  in. If your tool doesn't keep the folder from one command to the next,
+  give the worktree as each command's working folder, and use paths
+  inside it for every read and edit.
 - Before your first commit, check you're on it (`git branch
   --show-current`). If you aren't, stop and ask your manager; never
   rename or create a branch yourself.

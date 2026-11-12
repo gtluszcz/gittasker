@@ -43,22 +43,58 @@ them):
   `tasks/<nanoid>.md` with frontmatter and a report; the `task-files` skill
   has the rules (below). Read it before creating or editing a task file.
   Task files are never renamed.
-- **Task skills (the `gittasker` plugin):** the skills for working with
-  tasks live in `plugins/gittasker/skills/`, as a Claude Code plugin, so
-  other projects can install them too (`plugins/gittasker/README.md`):
+- **Task skills:** the skills for working with tasks live in
+  `plugins/gittasker/skills/`, **one copy of each**, as plain skill
+  folders that any agent can read, so other projects can use them too
+  (`plugins/gittasker/README.md`):
   `task-files` (the format; reading and editing task files),
   `working-on-tasks` (the agent that owns a task), `managing-tasks`
   (turning requests into tasks, the backlog, cancelling) and
-  `orchestrating-tasks` (handing tasks to worker agents). They load as
-  `gittasker:<skill>`. The repo is its own marketplace
-  (`.claude-plugin/marketplace.json`), and `.claude/settings.json` enables
-  the plugin from this checkout (a `directory` source, which resolves to
-  the main checkout, also from worktrees), so edits apply at the next
-  session start or after `/reload-plugins`. The skills are for any project:
-  keep gittasker-only details here, not in them. Validate after editing
-  with `claude plugin validate .` (warnings about `version`, a license and
-  an icon only matter for Anthropic's public directory; `version` is left
-  out on purpose, so every commit is an update).
+  `orchestrating-tasks` (handing tasks to worker agents). **How each
+  tool loads them here** (task BwcayRf9XomPbsHcrsrUJ, so a colleague on
+  opencode works by the same skills):
+  - **Claude Code**, as the `gittasker` plugin: they load as
+    `gittasker:<skill>`. The repo is its own marketplace
+    (`.claude-plugin/marketplace.json`), and `.claude/settings.json`
+    enables the plugin from this checkout (a `directory` source, which
+    resolves to the main checkout, also from worktrees), so edits apply
+    at the next session start or after `/reload-plugins`.
+  - **opencode**, from `.agents/skills`, a committed symbolic link to
+    `../plugins/gittasker/skills` (opencode reads a project's
+    `.agents/skills` and follows the link; Claude Code doesn't read that
+    folder, so nothing is listed twice): they load as `<skill>`, from
+    the checkout or worktree opencode runs in, at its next start.
+    `.gitignore` ignores only `.agents/worktrees/`; never ignore
+    `.agents/skills`, and never put a second copy of a skill there.
+  - **Instructions:** `AGENTS.md` is the real file, which opencode
+    reads; `CLAUDE.md` is one line importing it, for Claude Code.
+
+  **Other projects** get the skills as the plugin (Claude Code only,
+  needs access to this repo) or as copies committed in their
+  `.agents/skills` (the user's decision, for a teammate on opencode
+  with no access to this repo: "lets go with commited copies", "it needs
+  to be in .agents/skills"), made and refreshed with
+  `plugins/gittasker/copy-skills.sh`, run from that project (a POSIX
+  shell script, no dependencies). A copy has a comment under its
+  frontmatter saying it's a copy; the script replaces and removes only
+  folders with that comment, so a refresh follows added and removed
+  skills and leaves the project's other skills alone. A Claude Code
+  user there links `.claude/skills` to `../.agents/skills` themselves
+  and keeps the link out of git (the user's words: "if one uses claude
+  he should create his symlink and ignore .claude"). The README has the
+  steps and what was checked in each tool.
+  The skills are for any project and any agent: keep gittasker-only
+  details here, not in them, and keep them tool-neutral (a step that
+  depends on the agent's tool says what to do in any, naming Claude
+  Code's or opencode's feature only as an example; they name each other
+  by bare names). **After editing a skill:** `claude plugin validate .`
+  (warnings about `version`, a license and an icon only matter for
+  Anthropic's public directory; `version` is left out on purpose, so
+  every commit is an update); if opencode is at hand, `opencode debug
+  skill` here lists the four from `.agents/skills`; after changing the
+  script, run it against a scratch git repo; and tell the user the
+  copies in other projects need a refresh (they change only when
+  someone runs the script there and commits).
 - **This repo's task conventions** (what the skills leave to the project):
   `areas` are `filesystem`, `server`, `web`, `app`, and `repo` for work
   outside the packages. **Tags** (v7, below): there's no fixed list; the

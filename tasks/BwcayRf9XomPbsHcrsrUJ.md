@@ -3,7 +3,7 @@ title: Make the task skills installable in opencode
 version: 8
 type: chore
 status: in_progress
-updatedAt: 2026-11-12T10:20:30.108Z
+updatedAt: 2026-11-12T10:29:36.256Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
   A developer who uses opencode instead of Claude Code gets the four
@@ -167,5 +167,121 @@ them, so both developers' agents keep tasks the same way.
 
 ### Summary
 
-Work started: reading the skills and checking how opencode and Claude
-Code find skill folders.
+The work is done and the checks pass; the pull request is next. The
+skills can be copied into a project's `.agents/skills` with one script,
+opencode finds them there and in this repo, and the skills' wording no
+longer assumes Claude Code's tools.
+
+### What was done
+
+- A copy script in the plugin's folder, run from the shared project
+  (`sh <gittasker checkout>/plugins/gittasker/copy-skills.sh`): it
+  writes the four skills to `.agents/skills/<skill>/`, and run again it
+  makes the copies match exactly (changed, added and removed skills).
+  POSIX shell, no dependencies.
+- Each copy has a comment under its frontmatter saying it's a copy of
+  the named gittasker skill, not to be edited, and how to refresh it.
+  The script replaces or removes only folders with that comment, and
+  stops before changing anything if a folder with a skill's name is
+  there without it.
+- In this repo, `.agents/skills` is a committed symbolic link to the
+  plugin's skills folder, so opencode loads the same files Claude Code
+  does: still one copy of each skill's text.
+- Skill wording: starting a worker, messaging a running one and
+  resuming one are described for any agent, with Claude Code's tools
+  (Agent, SendMessage) and opencode's (the task tool, its `task_id`)
+  as examples; workers are told what to do where a tool doesn't keep
+  the working folder between commands; the skills say they name each
+  other by bare names, which a tool may list with a prefix.
+- Docs: the plugin's README (which route to pick, the committed copies,
+  refreshing, the Claude Code link with its ignore file, per-skill
+  links, worktrees, turning the plugin off, undoing, what differs),
+  the project instructions and the root README.
+
+### Key findings
+
+- opencode 1.19.5 (installed in a temporary folder, with its own config
+  and data folders) has `opencode debug skill`, which lists the skills
+  it found without a model provider. That's what every opencode check
+  below used.
+- opencode follows a symbolic link at `.agents/skills`, and searches
+  from the current folder up to the worktree's root, so in a worker's
+  worktree under `.agents/worktrees/` it finds each skill once.
+- opencode's worker tool is `task` (`subagent_type`, `prompt`, and
+  `task_id` to resume an earlier one). A subagent can't be messaged
+  while it runs ("Subagent sessions cannot be prompted"), and
+  background subagents are behind an experimental flag, so an opencode
+  orchestrator waits for its worker.
+- opencode reads `AGENTS.md`, and `CLAUDE.md` only when there's no
+  `AGENTS.md`; it doesn't follow `@file` imports
+  (https://opencode.ai/docs/rules/). This repo's `AGENTS.md` is the
+  real file and `CLAUDE.md` imports it, so both tools read the same
+  instructions; nothing to fix.
+- Claude Code 2.1.322, checked in a throwaway project with
+  non-interactive sessions that only list skills:
+  - with `.claude/skills` linked to `../.agents/skills` it lists the
+    four skills (and any other skill in `.agents/skills`); without the
+    link, none;
+  - a real `.claude/skills` folder with one link per skill works too;
+  - a session started in another worktree of the project, where the
+    link doesn't exist, still lists them, both for a worktree inside
+    the main checkout and one outside it: Claude Code reads the main
+    checkout's `.claude/skills` from a worktree;
+  - with the plugin also loaded, each skill is listed twice
+    (`task-files` and `gittasker:task-files`);
+    `claude plugin disable gittasker@gittasker --scope local` writes
+    `"gittasker@gittasker": false` to the project's
+    `.claude/settings.local.json`, and the duplicates are gone.
+
+### How it was checked
+
+- Throwaway git repo with a skill of its own in `.agents/skills`: the
+  script added the four skills, `opencode debug skill` listed them and
+  the project's own skill; after changing one source skill, removing
+  one and adding one (in a copy of the plugin folder), a refresh
+  changed, removed and added exactly those and left the project's own
+  skill alone; a same-named folder without the comment made it stop
+  with nothing changed; run in this repo it refuses, since
+  `.agents/skills` is the skills' own folder. After the real wording
+  changes, a refresh showed the three changed skills as modified.
+- This repo's worktree: `opencode debug skill` lists the four from
+  `.agents/skills`, with the edited text; Claude Code lists
+  `gittasker:<skill>` four times and nothing twice.
+- `claude plugin validate .` passes with the usual `version` warning;
+  the lint and test commands pass.
+- **Not checked:** an opencode session with a model (no provider
+  here), so that the model is offered the skills and follows them was
+  seen only as far as `debug skill` and opencode's docs go. The
+  community `npx skills add` installer wasn't tried; the route doesn't
+  use it.
+
+### Decisions
+
+- The script marks a copy with an HTML comment inside `SKILL.md`, right
+  under the frontmatter, instead of a separate file: an editor of the
+  copy sees it, the frontmatter and the skill's text are unchanged, and
+  it doubles as the script's way to know its own copies.
+- No commit id in the comment: a refresh then changes a copy only when
+  the skill's text changed.
+- In this repo opencode gets the skills through a committed symbolic
+  link rather than an `opencode.json` `skills` entry: no config file,
+  and other agents that read `.agents/skills` get them too.
+- The orchestrator's defaults were all followed: one command, the
+  comment, the user's own ignore file (`.git/info/exclude`) with the
+  project's `.gitignore` as the named alternative, per-skill links for
+  an existing `.claude/skills`.
+- `orchestrating-tasks` gained two sentences that aren't only
+  rewording, both for tools that differ from Claude Code: an agent
+  whose tool can't start subagents tells the user instead of doing the
+  workers' tasks, and one whose tool waits for the worker tells the
+  user what it's starting beforehand and passes a correction on when
+  the worker stops. The rules' meaning (branches, worktrees, pushing)
+  is untouched.
+
+### Follow-ups
+
+- The copies in a shared project change only when someone runs the
+  script there; nothing tells that project its copies are behind.
+- The steps the plugin's README gives for a project's instructions
+  still show a `CLAUDE.md` example naming the plugin; a mixed team's
+  example could be added once one exists.
