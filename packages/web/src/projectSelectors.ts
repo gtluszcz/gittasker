@@ -10,14 +10,22 @@ import type { ProjectState } from '@monorepo/web/src/projectStore'
 import { findUnblockedTasks } from '@monorepo/web/src/unblockedTasks'
 
 // Derived views of a project's live state (`ProjectState`), for the
-// dashboard. Each selector is memoized on `state.worktrees`, which keeps its
-// reference until it changes, so a selector returns the same result (same
-// reference) until then, as `useSyncExternalStore` requires.
+// dashboard. Each selector is memoized on `state.worktrees` and
+// `state.remoteTasks`, which keep their references until they change, so a
+// selector returns the same result (same reference) until then, as
+// `useSyncExternalStore` requires.
+
+// Where a task's shown copy is: a file in one of the project's worktrees
+// (`path`: the worktree's folder), or a file at the tip of a branch of the
+// `origin` remote (`branch`: `origin/main`), which isn't on this machine
+export type TaskSource =
+  | { kind: 'worktree'; path: string }
+  | { kind: 'remote'; branch: string }
 
 // One task as the board shows it: the copy that won, and where it came from
 export type ProjectTask = {
   task: TaskDto
-  worktreePath: string
+  source: TaskSource
 }
 
 // A task whose winning copy parsed, with its content at hand
@@ -47,6 +55,7 @@ export type BoardTasks = {
 }
 
 const selectWorktrees = (state: ProjectState) => state.worktrees
+const selectRemoteTasks = (state: ProjectState) => state.remoteTasks
 
 // Newest first. A broken copy (no content) always comes first: it's usually
 // the copy being edited right now (the user's decision). Parsed copies go by
@@ -65,13 +74,28 @@ function compareTasks(a: TaskDto, b: TaskDto): number {
   return compareText(b.content.value.updatedAt, a.content.value.updatedAt)
 }
 
-// Newest first (`compareTasks`); ties (several broken copies, or the same
-// `updatedAt`, e.g. two migrated version 2 copies) go to the worktree path
-// that sorts first, so the winner never depends on the worktrees' order.
-function compareCopies(a: ProjectTask, b: ProjectTask): number {
-  return (
-    compareTasks(a.task, b.task) || compareText(a.worktreePath, b.worktreePath)
-  )
+// Among worktree copies: newest first (`compareTasks`); ties (several
+// broken copies, or the same `updatedAt`, e.g. two migrated version 2
+// copies) go to the worktree path that sorts first, so the winner never
+// depends on the worktrees' order.
+function compareWorktreeCopies(a: WorktreeCopy, b: WorktreeCopy): number {
+  return compareTasks(a.task, b.task) || compareText(a.path, b.path)
+}
+
+type WorktreeCopy = { task: TaskDto; path: string }
+
+// Whether a task's copy on the remote is shown instead of the best copy
+// in the worktrees (`undefined`: no worktree has the task). Only when it
+// parses and is newer than a worktree copy that parses too: on equal
+// `updatedAt` the worktree copy stays (nearly every task on `origin/main`
+// equals the local copy, and only a local copy has a file to open), and a
+// worktree copy that can't be parsed always stays (it's being edited). A
+// remote copy that can't be parsed is shown only for a task no worktree
+// has.
+function remoteWins(remote: TaskDto, local: TaskDto | undefined): boolean {
+  if (local === undefined) return true
+  if (!remote.content.ok || !local.content.ok) return false
+  return remote.content.value.updatedAt > local.content.value.updatedAt
 }
 
 // Code-unit order, the same everywhere (unlike `localeCompare`)
@@ -79,21 +103,33 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-// Every task once, across all worktrees: the "Latest snapshot" rule
-// (`AGENTS.md`). The first copy by `compareCopies` wins: a broken one if
-// there is any, otherwise the newest `updatedAt`. Sorted the same way, then
-// by id: broken tasks first (by id), then newest `updatedAt` first.
+// Every task once, across all worktrees and the remote's branches: the
+// "Latest snapshot" rule (`AGENTS.md`). Among the worktrees the first copy
+// by `compareWorktreeCopies` wins: a broken one if there is any, otherwise
+// the newest `updatedAt`. Then the task's copy on the remote (one per
+// task: the server has picked the newest that parses among the branches)
+// takes its place if `remoteWins`. Sorted the same way, then by id: broken
+// tasks first (by id), then newest `updatedAt` first.
 export const selectProjectTasks = createSelector(
-  [selectWorktrees],
-  (worktrees): readonly ProjectTask[] => {
-    const latest = new Map<string, ProjectTask>()
+  [selectWorktrees, selectRemoteTasks],
+  (worktrees, remoteTasks): readonly ProjectTask[] => {
+    const local = new Map<string, WorktreeCopy>()
     for (const worktree of worktrees) {
       for (const task of worktree.tasks) {
-        const copy = { task, worktreePath: worktree.path }
-        const current = latest.get(task.id)
-        if (current === undefined || compareCopies(copy, current) < 0) {
-          latest.set(task.id, copy)
+        const copy = { task, path: worktree.path }
+        const current = local.get(task.id)
+        if (current === undefined || compareWorktreeCopies(copy, current) < 0) {
+          local.set(task.id, copy)
         }
+      }
+    }
+    const latest = new Map<string, ProjectTask>()
+    for (const [id, { task, path }] of local) {
+      latest.set(id, { task, source: { kind: 'worktree', path } })
+    }
+    for (const { branch, task } of remoteTasks) {
+      if (remoteWins(task, local.get(task.id)?.task)) {
+        latest.set(task.id, { task, source: { kind: 'remote', branch } })
       }
     }
     return [...latest.values()].sort(

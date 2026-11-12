@@ -34,5 +34,8 @@ dist
 # Claude Code agent worktrees
 .claude/worktrees/
 
+# Worker agents' worktrees, one per task (the `orchestrating-tasks` skill)
+.agents/worktrees/
+
 # electron-builder
 release

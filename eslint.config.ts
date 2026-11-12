@@ -8,7 +8,10 @@ export default defineConfig(
   globalIgnores(['.turbo/'], 'Ignore .turbo directory'),
   globalIgnores(['**/coverage/'], 'Ignore vitest coverage directory'),
   globalIgnores(['**/dist/'], 'Ignore built distribution files'),
-  globalIgnores(['.claude/worktrees/'], 'Ignore agent worktrees'),
+  globalIgnores(
+    ['.claude/worktrees/', '.agents/worktrees/'],
+    'Ignore agent worktrees'
+  ),
   globalIgnores(['packages/app/release/'], 'Ignore packaged Electron app'),
 
   {

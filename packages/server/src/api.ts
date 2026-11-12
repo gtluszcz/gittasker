@@ -16,6 +16,10 @@ export type AddProjectRequestDto = {
   path: string
 }
 
+// `POST /api/projects/:id/fetch` has no request body and answers 202 with
+// an empty one: the fetch's progress and outcome reach the project's pages
+// over the websocket (`FetchStateDto` in `messages.ts`).
+
 // The body of every error response (4xx and 5xx).
 export type ApiErrorDto = {
   error: string

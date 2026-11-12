@@ -10,7 +10,7 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 function task(id: string): ParsedProjectTask {
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
-    worktreePath: '/repo',
+    source: { kind: 'worktree', path: '/repo' },
     content: {
       title: id,
       version: 8,

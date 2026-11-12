@@ -92,6 +92,8 @@ describe('applyMessage', () => {
         type: 'snapshot',
         project,
         worktrees,
+        remoteTasks: [],
+        fetch: null,
       })
     ).toBe(worktrees)
   })
@@ -144,7 +146,12 @@ describe('createProjectStore', () => {
   it('connects once on creation and tracks the status', () => {
     const { store, sockets, lastSocket } = setup()
     expect(sockets).toHaveLength(1)
-    expect(store.getState()).toEqual({ worktrees: [], status: 'connecting' })
+    expect(store.getState()).toEqual({
+      worktrees: [],
+      remoteTasks: [],
+      fetch: null,
+      status: 'connecting',
+    })
     lastSocket().open()
     expect(store.getState().status).toBe('open')
   })
@@ -155,9 +162,92 @@ describe('createProjectStore', () => {
     store.subscribe(listener)
     lastSocket().open()
     const worktrees = [worktree('/a')]
-    lastSocket().receive({ type: 'snapshot', project, worktrees })
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees,
+      remoteTasks: [],
+      fetch: null,
+    })
     expect(store.getState().worktrees).toEqual(worktrees)
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('follows the fetch state, from the snapshot and from its changes', () => {
+    const { store, lastSocket } = setup()
+    expect(store.getState().fetch).toBeNull()
+    lastSocket().open()
+    const running = { running: true, lastSuccessAt: null, error: null }
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees: [worktree('/a')],
+      remoteTasks: [],
+      fetch: running,
+    })
+    expect(store.getState().fetch).toEqual(running)
+
+    const listener = vi.fn()
+    store.subscribe(listener)
+    const worktrees = store.getState().worktrees
+    const fetched = {
+      running: false,
+      lastSuccessAt: '2026-11-12T10:00:00.000Z',
+      error: null,
+    }
+    lastSocket().receive({ type: 'fetch.changed', fetch: fetched })
+    expect(store.getState().fetch).toEqual(fetched)
+    // The worktrees keep their reference, so their selectors don't rerun
+    expect(store.getState().worktrees).toBe(worktrees)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('follows the remote’s tasks, from the snapshot and from their changes', () => {
+    const { store, lastSocket } = setup()
+    expect(store.getState().remoteTasks).toEqual([])
+    lastSocket().open()
+    const first = [{ branch: 'origin/main', task: task('a') }]
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees: [worktree('/a')],
+      remoteTasks: first,
+      fetch: null,
+    })
+    expect(store.getState().remoteTasks).toEqual(first)
+
+    const listener = vi.fn()
+    store.subscribe(listener)
+    const worktrees = store.getState().worktrees
+    const next = [
+      { branch: 'origin/main', task: task('a') },
+      { branch: 'origin/tasks/b', task: task('b') },
+    ]
+    lastSocket().receive({ type: 'remote.changed', remoteTasks: next })
+    expect(store.getState().remoteTasks).toEqual(next)
+    expect(store.getState().worktrees).toBe(worktrees)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no fetch state for a project with no origin', () => {
+    const { store, lastSocket } = setup()
+    lastSocket().open()
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees: [],
+      remoteTasks: [],
+      fetch: { running: true, lastSuccessAt: null, error: null },
+    })
+    // After a reconnect, the project has lost its remote
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees: [],
+      remoteTasks: [],
+      fetch: null,
+    })
+    expect(store.getState().fetch).toBeNull()
   })
 
   it('keeps the state reference until the state changes', () => {

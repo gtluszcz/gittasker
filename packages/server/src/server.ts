@@ -39,7 +39,7 @@ export function startServer({
 }: ServerOptions): Promise<RunningServer> {
   const store = createDataStore(dataDir)
   const registry = createProjectRegistry()
-  const server = createServer(createApp(webRoot, store))
+  const server = createServer(createApp(webRoot, store, registry))
   const wss = attachWebSocket(server, store, registry)
 
   const close = () => {

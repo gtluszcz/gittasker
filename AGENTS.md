@@ -5,16 +5,38 @@ and basic scripts; this file covers what the code alone won't tell you.
 
 ## What gittasker is
 
-A read-only "Control Room" dashboard for **multi-agent workflows**. Each worker
+A "Control Room" dashboard for **multi-agent workflows**. Each worker
 agent runs in its own **git worktree**; git is the single source of truth for
 both code and task state. The dashboard watches all worktrees and shows task
-progress live.
+progress live, and the tasks on the `origin` remote's branches with them
+(below, Remote branches), so teammates with their own clones see each
+other's task state without pulling. It only reads the repo, with **one
+exception** (the user's
+decision, task KxnNpvf7XFpsPbFvpSY7g): while a project is open, it runs
+`git fetch` on the `origin` remote (below, Fetching the remote), which
+updates the remote-tracking branches in the git folder and never a working
+tree, a local branch or the index.
 
 Domain rules (from the original design doc; keep features consistent with
 them):
 
 - **Worktree discovery:** worktrees are found with `git worktree list`, so they
   can live anywhere on disk.
+- **Remote branches** (task KxnNpvf7XFpsPbFvpSY7g; the user's words: "the
+  task does not make sense for me without this 'Reading task files from
+  remote branches'"; the goal: two developers, each with their own clone
+  and agents, see each other's task state without pulling): besides the
+  worktrees, an open project's tasks are read from every remote-tracking
+  branch of `origin` (never `origin/HEAD`, never another remote): the
+  files in the top-level `tasks/` folder of the branch's tip, with the
+  same id rule and parser as a worktree's. They come straight from git's
+  objects: nothing is checked out or written. They're read when the
+  project is opened (the branches as they are then, without waiting for
+  the first fetch) and after every fetch that succeeds, so what a
+  teammate pushed to any branch shows after the next fetch, and a branch
+  deleted there takes its copies with it. A project with no `origin`
+  has none. Which copy of a task is shown is the Latest snapshot rule
+  (below).
 - **Tasks:** one file per task in `<worktree>/tasks/`. The filename may have any
   extension or none; the task id is the basename without extension
   (`tasks/task_001.md` → `task_001`). Agents write tasks as
@@ -156,6 +178,24 @@ them):
   travels through git with the content. Any real v3+ edit is later than the
   constant, so an upgraded copy beats a stale v2 checkout. Implemented in the
   web (`web/src/projectSelectors.ts`, `selectProjectTasks`).
+  **Copies on the remote's branches join the contest** (the orchestrator's
+  defaults, not yet the user's decisions): the newest `updatedAt` wins
+  across worktrees and remote branches. On equal `updatedAt` a worktree
+  copy wins over a remote one (nearly every task on `origin/main` equals
+  the local copy, and only a local copy has a file to open); among remote
+  copies, the branch name that sorts first. "A copy that can't be parsed
+  always wins" is for worktree copies only, since its reason is that the
+  copy is being edited: a remote copy that can't be parsed never beats a
+  copy that parses or any worktree copy, so it's shown only for a task
+  whose remote copies all fail to parse and that no worktree has. It's
+  done in two steps, which give the same result as one contest: the
+  server picks one copy per task among the remote's branches
+  (`selectRemoteTasks` in `filesystem/src/remoteTasks.ts`: the newest
+  that parses, else an unparsable one, ties to the first branch by
+  name), and the web shows it instead of the worktrees' winner only when
+  no worktree has the task, or both parse and the remote one is newer
+  (`remoteWins` in `selectProjectTasks`). Both steps are tested with
+  made-up copies.
 - **Relay model:** one agent per task. The next agent creates a worktree from
   the previous agent's branch and continues.
 
@@ -171,6 +211,25 @@ filesystem ──▶ server ──(websocket)──▶ web
   and syncs `Worktree`s; each `Worktree` watches its `tasks/` folder; each
   `Task` watches its file. All three are typed `EventEmitter`s; `Project`
   re-emits `worktree.*` and `task.*` events. Call `unwatch()` to stop.
+  The remote's branches aren't watched (they change only on a fetch) but
+  read on demand, in `filesystem/src/remoteTasks.ts`:
+  `createRemoteTaskReader(cwd)` gives `read()`, the `RemoteBranch`es
+  (`origin/<name>`, with their `RemoteTask`s: `id`, `path` in the repo,
+  `content`) as the repo has them now. It takes a fixed number of git
+  processes however many branches there are: `git for-each-ref` for the
+  branches, then `git cat-file` in batch mode for each branch's `tasks`
+  tree id, the trees not seen yet (parsed from their raw form), the sizes
+  of the files not seen yet and their contents. The reader remembers
+  trees and parsed files by git object id, so a folder or file that
+  hasn't changed, or that branches share, isn't read or parsed again; a
+  read with nothing new is two short git calls (about 25ms on this repo;
+  the first read of its 69 task files about 90ms). Reads run one at a
+  time. Only regular files directly in `tasks/` count (no subfolders,
+  symlinks or submodules), the first by name when two share an id. A
+  branch with no `tasks` folder has no tasks; a file over
+  `MAX_REMOTE_TASK_BYTES` (1,000,000) isn't loaded, and it, a binary
+  file or any other non-task file is one unreadable copy. Tested against
+  real temporary repos.
 - **`server`**: Express + `ws` on one HTTP server. `startServer(options)`
   returns `{ port, close }`. `port: 0` picks a free port, and the returned
   `port` is the real one. `webRoot` is a built `web/dist/<target>` folder
@@ -178,12 +237,16 @@ filesystem ──▶ server ──(websocket)──▶ web
   nothing at startup (there's no `PROJECT_PATH`): live data flows over
   the websocket at `/ws?project=<id>`, for a stored project's id. Each
   connection gets that project's `snapshot` (the project, a `ProjectDto`
-  `{ id, name, githubUrl }`, and its worktrees) first, then one message per event of that project only. Besides the web files,
+  `{ id, name, githubUrl }`, its worktrees, the remote's tasks and its
+  fetch state) first,
+  then one message per event of that project only. Besides the web files,
   HTTP has `/api/health` and `/api/projects` (below); any other page path
   (no file extension, not under `/api` or `/ws`) gets `index.html`, the SPA
   fallback in `app.ts`. **REST rule:** the live state of the watched project
-  (worktrees, tasks) stays on the websocket. REST is for commands (writes)
-  and for reading stored data, such as the project list.
+  (worktrees, tasks, the remote's tasks, the fetch state) stays on the
+  websocket. REST is for
+  commands (writes, "fetch now") and for reading stored data, such as the
+  project list.
 - **Stored projects (`/api/projects`, `server/src/projectsRouter.ts`):**
   `POST { path }` adds a project (201; 200 with the stored one if its repo is
   already there; 400 if the path isn't an absolute folder inside a git repo),
@@ -206,6 +269,81 @@ filesystem ──▶ server ──(websocket)──▶ web
   the server refuses is closed with a `CloseCode` from `messages.ts`
   (shared with `web`): `4400` no `project` parameter, `4404` unknown id,
   `4500` can't watch it (the reason says why, e.g. the folder is gone).
+- **Fetching the remote** (task KxnNpvf7XFpsPbFvpSY7g, the user's words:
+  "write the code for fetching every 60 seconds"; step one of a plan for
+  the dashboard to read task files from remote branches, so two developers
+  see each other's tasks without pulling; step two, reading them, is the
+  next point). While a project is
+  watched, the server keeps its `origin` remote fetched, with the
+  watcher's lifetime: the registry starts a `FetchSchedule` with the
+  watcher and stops it with it, so one schedule per project however many
+  pages have it open, and none for a project nobody has open. A project
+  with no `origin` (`projectOrigin` in `projectInfo.ts`, read when
+  watching starts) has no schedule: its fetch state is `null`, and the
+  page shows no fetch controls.
+  - **The schedule** (`server/src/fetchSchedule.ts`, `createFetchSchedule`,
+    pure and tested with fake timers; it knows nothing of git): the first
+    fetch starts at once (opening the project doesn't wait for it: the
+    first snapshot says it's running), and each next one 60 seconds
+    (`FETCH_INTERVAL_MS`) after the previous one **ended**, whether it
+    succeeded or not. One fetch at a time. `fetchNow()` fetches at once
+    and so restarts the 60 seconds; while a fetch runs it does nothing.
+    `stop()` (the last page left, or the server closes) starts no further
+    fetch, aborts a running one through its `AbortSignal` and reports
+    nothing more.
+  - **The command** (`server/src/gitFetch.ts`, `gitFetch`, tested against
+    real temporary repos): `git fetch --prune --no-recurse-submodules
+    origin` in the project's stored folder, with the remote's configured
+    refspec, so branches deleted on the remote go away locally. It's
+    stopped after 30 seconds (`FETCH_TIMEOUT_MS`) and then counts as
+    failed. It runs in its own process group, and a timeout or a stop
+    kills the group, so the ssh it started doesn't live on. A failure's
+    reason is git's stderr (at most 2,000 characters), or "Timed out
+    after 30 seconds". Git's own auto maintenance after a fetch is left
+    on.
+  - **It never asks for anything** (a password, a passphrase, a host
+    key): no stdin and `GIT_TERMINAL_PROMPT=0`; `GIT_ASKPASS` and
+    `SSH_ASKPASS` empty, `core.askPass` emptied and
+    `SSH_ASKPASS_REQUIRE=never`, so no askpass window;
+    `GIT_SSH_COMMAND` is the user's own ssh command (theirs from the
+    environment, else `core.sshCommand`, else `ssh`) plus `-o
+    BatchMode=yes`; `GCM_INTERACTIVE=never` for Git Credential Manager.
+    If git would have to ask, the fetch fails with git's reason. Keys an
+    ssh agent holds and credentials a helper gives without asking still
+    work. Don't add workarounds for a host that can't reach the user's
+    keys: failing cleanly is the rule.
+  - **Its state** is `FetchStateDto` (`messages.ts`): `running`,
+    `lastSuccessAt` (when the last successful fetch ended, ISO; `null`
+    until one has since the project was opened: earlier fetches, or ones
+    made outside gittasker, don't count) and `error` (why the last
+    finished fetch failed; `null` after a success; it stays while the
+    next fetch runs). It's in the `snapshot` (`fetch`, `null` with no
+    `origin`), so a reload or a reconnect shows it at once, and every
+    change is a `fetch.changed` message to all the project's pages.
+    Nothing is stored: a project watched again starts afresh.
+  - **Fetch now** is `POST /api/projects/:id/fetch` (no body; the
+    registry's `fetchNow(id)`): 202 with an empty body once the fetch has
+    started or one was already running (the outcome comes over the
+    websocket), 404 for an unknown id, 409 with an `ApiErrorDto` when no
+    page has the project open or it has no `origin`.
+- **The remote's tasks on the wire** (`server/src/projectRegistry.ts`;
+  above, Remote branches): for a watched project with an `origin` the
+  registry keeps a `RemoteTaskReader` and the last list it gave, as
+  `RemoteTaskDto[]` (`{ branch, task }`, `branch` as git shows it,
+  `origin/tasks/abc`; `task` a `TaskDto` whose `path` is the file's path
+  in the repo): **one copy per task**, the one `selectRemoteTasks`
+  picked, not every branch's copy, so the list is about as large as one
+  worktree's tasks however many branches there are (about 650KB for this
+  repo). It reads when the watching starts, without holding up the first
+  snapshot (whose `remoteTasks` is then still empty: the page shows the
+  worktrees' tasks at once and the remote's a moment later), and after
+  every successful fetch, inside the schedule's fetch, so a fetch counts
+  as running until what it brought has been read. Whenever the list
+  differs from the last one sent, every page gets the whole list again
+  as a `remote.changed` message (no per-task messages: it changes at
+  most once per fetch); a later snapshot has the current list. A read
+  that fails is logged and keeps the last list. Nothing is read after
+  the watching stops.
 - **Data folder (`dataDir`):** `server/src/dataStore.ts` keeps
   `<dataDir>/data.json`: `{ "projects": { "<id>": { "path": "…" } } }`.
   Other top-level keys are kept when it's rewritten. The folder and file are
@@ -236,15 +374,17 @@ filesystem ──▶ server ──(websocket)──▶ web
   first 12 hex chars of a SHA-256 of the git common dir's real path) and
   `name` (the repo folder's name) from a project's path. The id is the same
   across restarts and for every worktree and subfolder of the repo.
-  `projectGithubUrl` reads the `origin` remote (`git remote get-url
-  origin`) for `ProjectDto.githubUrl`: `https://github.com/owner/repo`, or
+  `projectOrigin` reads the `origin` remote's URL (`git remote get-url
+  origin`; `null` with none), which the registry uses for the fetching
+  (above) and for `ProjectDto.githubUrl`: `https://github.com/owner/repo`, or
   `null` with no `origin` or one not on github.com. The conversion is
   `githubUrl(remote)` in `server/src/githubUrl.ts` (no Node imports, so the
   web can use it too; tested in `githubUrl.vi.test.ts`). Only `origin` and
   only github.com for now. The registry reads it when it starts watching,
   so a changed `origin` shows after the next watch (e.g. a page reload).
 - **`server/src/messages.ts`**: the wire types (`ServerMessage`,
-  `ProjectDto`, `TaskDto`, `WorktreeDto`) and the websocket's `CloseCode`s.
+  `ProjectDto`, `TaskDto`, `WorktreeDto`, `RemoteTaskDto`,
+  `FetchStateDto`) and the websocket's `CloseCode`s.
   They're shared with `web`, so this file must not import anything
   Node-specific.
 - **`web`**: React + Tailwind + TanStack Router (code-based routes in
@@ -295,11 +435,13 @@ filesystem ──▶ server ──(websocket)──▶ web
   Components read live state with `useProject` (`useSyncExternalStore` on
   the loader's store) or derived state with `useProjectSelector(selector)`.
   **Selectors** live in `web/src/projectSelectors.ts`, built with
-  `reselect`'s `createSelector` on `state.worktrees` (immutable, so the
-  result keeps its reference until the worktrees change; a selector passed
+  `reselect`'s `createSelector` on `state.worktrees` and
+  `state.remoteTasks` (immutable, so the
+  result keeps its reference until they change; a selector passed
   to `useProjectSelector` must be memoized like this, or React loops):
-  `selectProjectTasks` (each task once, the Latest snapshot rule, with the
-  worktree its copy came from) and `selectBoardTasks` (the parsed tasks,
+  `selectProjectTasks` (each task once, the Latest snapshot rule, with
+  where its copy came from, its `source`, a `TaskSource`: `{ kind:
+  'worktree', path }` or `{ kind: 'remote', branch }`) and `selectBoardTasks` (the parsed tasks,
   newest `updatedAt` first, then by id, plus the unparsable files, by id;
   each board pane filters them, below, outside the selectors). Status labels and
   colors, and type labels, order (`TASK_TYPES`) and icons, are in
@@ -939,8 +1081,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   below it, a subtitle of the items chosen with the toolbar's eye button
   (below, Card subtitle), and
   broken task files as error cards in a strip above the board (never
-  grouped; their subtitle is always the full id and the worktree, whatever
-  the eye button chose). **Card subtitle** (`web/src/cardSubtitle.tsx`):
+  grouped; their subtitle is always the full id and the worktree, or the
+  remote branch, whatever the eye button chose). **Card subtitle** (`web/src/cardSubtitle.tsx`):
   each item a card's subtitle can show is defined **once**, in
   `SUBTITLE_ITEMS` (with `defineSubtitleItem`): its `name` (in the eye
   button's menu), `valueOf(task)` (`undefined` when the task has none:
@@ -962,7 +1104,12 @@ filesystem ──▶ server ──(websocket)──▶ web
   plain text: a click opens the dialog, which has the link), Tags and Areas (a chip per tag or
   area, in the task's order, wrapping on a narrow card, the whole list on
   hover; both drawn by one `Chips` component) and Worktree (the folder
-  name, the full path on hover; `end`). The status pill and the tag and
+  name, the full path on hover; `end`; for a copy that's only on the
+  remote, its branch as git shows it, `origin/tasks/abc`, which no folder
+  name looks like, with "On the remote branch …, not on this machine" on
+  hover; one `SourceName` component, also used by the broken files' cards).
+  The item keeps its name and its id, `worktree`, which saved setups
+  hold. The status pill and the tag and
   area chips share one style, the `Chip` component in
   `cardSubtitle.tsx` (16px tall like the subtitle's line of text, so chips
   never make a card taller; `bg-fill-tertiary`, 11px text); give any new
@@ -1066,7 +1213,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   empty) and the body as Markdown (`web/src/components/Markdown.tsx`:
   `react-markdown` + `remark-gfm`, raw HTML not rendered, web links open
   outside the app and, in Electron, repo-relative links open the file from
-  the task's worktree (`root={task.worktreePath}`; see `window.native`),
+  the task's worktree (`root`, the source's path; a copy on the remote
+  has no files here, so its repo-relative links are plain text, as in
+  the browser; see `window.native`),
   styled by the `.markdown` block in `index.css`); the narrow
   one has status, then "Blocked by" (each blocker's title, its status
   dot and name, and its id, in `blockedBy` order, so it's visible
@@ -1076,7 +1225,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   tasks
   (`describeBlockers`, `web/src/blockers.ts`, tested); an id with no
   task says so, an unreadable one that its file can't be read), type
-  (plain text), id (a click copies it), worktree, file path, created
+  (plain text), id (a click copies it), worktree (for a copy on the
+  remote, "Remote branch" with the branch and "Not on this machine"
+  instead), file path (in the repo, for a remote copy), created
   and updated times (`createdAt`, `updatedAt`; migrated tasks show the
   v6 constant as created), tags and areas (chips), related tasks (a click shows that task in the same dialog; an id not on the
   board is plain text), PR (`#16`; a link
@@ -1248,7 +1399,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   `LineHorizontal3Decrease` (the Filter button), `Checkmark` (dropdown
   menus), `Eye` (the card subtitle button), `Magnifyingglass` (the
   Graph's root combobox), `Link` (the Graph's Blockers control), `Minus`
-  and `Plus` (the Graph's zoom buttons), `Ellipsis` (the board
+  and `Plus` (the Graph's zoom buttons), `ArrowClockwise` (the top bar's
+  Fetch button), `Ellipsis` (the board
   toolbar's More button), `ChartBarFill` (`chart.bar.fill` hanging
   upside down, like a board's columns) and `RectangleGrid1x2Fill` (the
   Columns and Sections selectors);
@@ -1273,9 +1425,41 @@ filesystem ──▶ server ──(websocket)──▶ web
   page puts its own parts in the bar with `TopBarContent` (a portal into
   one of the bar's two slots, `web/src/topBar.ts`): `side="start"`, on
   the left, and `side="end"`, right before the picker (hidden while
-  empty; in a narrow window it gives way first). The project page puts "‹ Projects", the project's name and the
-  connection status at the start and its profile switcher at the end; the
+  empty; in a narrow window it gives way first). The project page puts "‹ Projects", the project's name, the
+  connection status and the fetch note at the start and, at the end, its
+  Fetch button (below, Fetch controls) and its profile switcher; the
   welcome page puts nothing in either (its own title stays on the page).
+  **Fetch controls** (task KxnNpvf7XFpsPbFvpSY7g,
+  `web/src/components/FetchControl.tsx`, `FetchNote` and `FetchButton`;
+  the user's words: "in the ui on
+  top bar i want to see a button to fetch / refresh and an information
+  how long ago was the last fetch"): only for a project with an `origin`
+  (`ProjectState.fetch` isn't `null`; the server's live fetch state,
+  above, Fetching the remote, so every window on the project shows the
+  same). A note, then the Fetch button, before the profile switcher. The
+  note is the last thing in the bar's `start` slot, taking the room
+  nothing else there needs (`flex-1 basis-0`, its text kept right, by the
+  button) and the button the first in the `end` slot, so in a narrow
+  window the note is cut short and then gone before the project's name,
+  the button or the profile switcher give way (checked at 1100, 640, 560,
+  500 and 400px). The
+  note (`fetchNote`, `web/src/fetchNote.ts`, pure and tested) says
+  "Fetching…" while a fetch runs (so also before a newly opened project's
+  first fetch ends, with no time), "Fetch failed" in `system-red` after a
+  failed one (git's reason on hover), and otherwise how long ago the last
+  successful fetch ended (`ago`): "Fetched just now" under a minute, then
+  "Fetched 1 min ago", "2 min ago"…, "1 hr ago" from 60 minutes and "1
+  day ago", "2 days ago" from 24 hours, rounded down. Its hover text
+  always has the exact time of the last successful fetch ("Last fetched
+  Nov 12, 2026, 10:42:07 AM", the viewer's locale), also while fetching
+  and after a failure. It keeps itself current with one timer set for
+  the moment the text next changes (`msUntilAgoChanges`), not a ticking
+  one. The button (an icon-only `CONTROL_SQUARE` with `ArrowClockwise`,
+  named "Fetch") calls `fetchProject(id)` (`projectsQuery.ts`, the `POST`
+  above) through a mutation; while a fetch runs, whoever started it, the
+  arrow turns (not with reduced motion), the button is named "Fetching…"
+  and is disabled. It's also disabled without a connection, since the
+  state would be stale. A request that fails is only logged.
   The choice is never stored (user's decision): navigating
   keeps it, a reload or a new window starts at Auto. An effect sets
   `data-theme="light|dark"` on `<html>` (none for Auto). `index.css`
@@ -1452,11 +1636,14 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   board toolbar's steps, the Graph's traversal, depths, rows, layout, edge
   paths,
   edge hover, `blockedBy` cycles, unblocked tasks, root search and zoom,
-  repo links, the
+  repo links, the fetch note, the
   dashboard setup's
   format, profiles and saving, the project
-  store with a fake socket and fake timers); the `Task` watcher,
-  `checkOpenPath` and dashboard store tests use real temporary folders. New logic comes with tests. The web's config
+  store with a fake socket and fake timers, the Latest snapshot rule with
+  made-up worktree and remote copies); the `Task` watcher,
+  `checkOpenPath` and dashboard store tests use real temporary folders,
+  and the `gitFetch` and remote task reader tests real temporary repos (a
+  bare `origin` and two clones); the fetch schedule is tested with a fake fetch and fake timers. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
   local days give the same result on every machine.
 - **Running tests:** `yarn test` runs each package's `test` script
@@ -1477,12 +1664,34 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
 - **Commits:** the maintainer commits directly to `main`, with short
   imperative subjects. Commit only when asked.
 - **Remote:** `origin` is the private GitHub repo `gtluszcz/gittasker`, with
-  `main` as the default branch. **Worker agents open a pull request** when
-  their task is finished and the checks pass: they push their branch under
-  a short descriptive name, open the PR against `main` and record its
-  number as the task's `pr` (`orchestrating-tasks` has the steps). They
+  `main` as the default branch. **Task branches** (the user's words:
+  "workers should now work on task branches tasks/<id>, when on task
+  branches they should push every time they update the task file. They
+  should never push by themselves when working on other branches"): a
+  worker agent works on the branch `tasks/<task id>`, in a worktree the
+  orchestrator creates for it before starting it (the user's words: "we
+  go with our own worktree setup, they should appear under
+  .agents/worktrees/<id>"): `git worktree add .agents/worktrees/<task id>
+  -b tasks/<task id> main`, from the main checkout's root; the folder is
+  in `.gitignore` and in the root ESLint config's ignores (with
+  `.claude/worktrees/`, where worktrees made the old way live). The Agent tool's `isolation: "worktree"` isn't used
+  any more, since it names the folder and the branch itself. The cost
+  the user accepted: a worker started this way begins in the main
+  checkout, so its prompt must give the worktree's path and tell it to
+  `cd` there first and work only there (`orchestrating-tasks`). The
+  worker never renames or creates branches. On that branch it commits and
+  pushes every time it edits its task file (`git push -u origin
+  tasks/<task id>`), so the task's state can be seen from the remote,
+  where a teammate's dashboard reads it from (above, Remote branches). **Worker agents open a pull request** when
+  their task is finished and the checks pass: from `tasks/<task id>`,
+  against `main`, recording its
+  number as the task's `pr` (`working-on-tasks` and `orchestrating-tasks`
+  have the steps). They
   never merge it; the maintainer merges, or tells the orchestrator to.
-  Otherwise agents never push unless told to.
+  On any other branch (`main`, or one that isn't `tasks/<task id>`) an
+  agent never pushes on its own, only when told to; the main session's
+  pushes the user approved stay as they are (the version commit and its
+  tag, below, Building a version).
 
 ## Verify before finishing
 

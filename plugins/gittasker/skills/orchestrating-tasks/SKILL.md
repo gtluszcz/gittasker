@@ -29,9 +29,25 @@ instructions to workers build on them.
 
 ## Starting a worker
 
-Start each worker with the Agent tool and `isolation: "worktree"`, so it gets
-its own git worktree and branch, which the dashboard picks up. One worker
-per task.
+One worker per task, each in its own git worktree on the task's branch,
+`tasks/<task id>`, which the dashboard picks up. **You create the
+worktree yourself, before starting the worker**, from the main checkout's
+root:
+
+```bash
+git worktree add .agents/worktrees/<task id> -b tasks/<task id> <main branch>
+```
+
+- Worktrees live in `.agents/worktrees/<task id>` in the main checkout.
+  The project must ignore that folder (`.agents/worktrees/` in its
+  `.gitignore`), or the worktrees show as untracked files there; if it
+  doesn't, tell the user before going on.
+- If the folder or the branch already exists, don't reuse or delete it
+  on your own: tell the user.
+- Then start the worker with the Agent tool, **without** `isolation:
+  "worktree"`: that option picks the folder and the branch name itself.
+  So the worker begins in the checkout you're in, and its prompt must
+  send it to its worktree (below).
 
 The worker's prompt must include:
 
@@ -40,11 +56,21 @@ The worker's prompt must include:
   `working-on-tasks` skills of the `gittasker` plugin, first, and follow
   them: edit only its own task file, never rename task files, and keep
   `## Report` and the frontmatter current while it works.
+- Its worktree: the absolute path of the worktree you created. It must
+  `cd` there first, work only in that folder, and never edit or commit
+  in the checkout it was started in. Before its first commit it checks
+  it's on `tasks/<task id>` (`git branch --show-current`), and stops
+  with a `QUESTION:` if it isn't.
+- Pushing: on that branch, it commits and pushes every time it edits its
+  task file (`git push -u origin tasks/<task id>`), from taking the task
+  to finishing it, so the task's state can be seen from the remote. It
+  pushes nothing else on its own.
 - Permissions:
   - whether it may create new task files (by default: no; it lists
     follow-ups in its report instead),
   - it may commit on its own branch, with the repo's commit attribution,
-    but never merge into the main branch or touch other branches,
+    but never merge into the main branch, push to it or touch other
+    branches,
   - whether it may add dependencies.
 - Relevant decisions the user made in this conversation that aren't in the
   task file.
@@ -55,14 +81,13 @@ The worker's prompt must include:
 - Before finishing: run the project's checks (named in its `CLAUDE.md` /
   `AGENTS.md`) after its last change to the work, with no dev servers
   left running. You rely on this run (see "Rerunning the checks").
-- Then, if the project uses pull requests: push its branch under a short
-  descriptive name (`git push origin HEAD:<name>`, e.g.
-  `fix-vite-proxy-errors`) and create the PR with `gh pr create --base
-  <main branch>`. The PR title is the task's title; the body names the task
-  id and covers what changed, why, how it was tested and what to check, and
-  ends with the repo's PR attribution. Then it adds the PR's number to its
-  task file as `pr`, with its final `summary`, and pushes that commit too.
-  It must not merge the PR.
+- Then, if the project uses pull requests: push its task branch
+  (`git push -u origin tasks/<task id>`) and create the PR from it with
+  `gh pr create --base <main branch>`. The PR title is the task's title;
+  the body names the task id and covers what changed, why, how it was
+  tested and what to check, and ends with the repo's PR attribution. Then
+  it adds the PR's number to its task file as `pr`, with its final
+  `summary`, and commits and pushes that too. It must not merge the PR.
 - Finish with a message starting `DONE:` giving the PR URL, the branch,
   commits, whether the project's checks passed (and any it couldn't
   run), a short summary and what you should check.
@@ -77,8 +102,8 @@ including any decision you made on the user's behalf.
   instructions. Tell the user you passed it on.
 - Don't do the worker's work yourself or edit files it is working on.
 - If the user asks for progress, check the worktree (`git worktree list`,
-  `git log <main>..<branch>`, its task file's frontmatter and report).
-  Don't guess.
+  `git log <main>..tasks/<task id>`, its task file's frontmatter and
+  report). Don't guess.
 
 ## Answering questions
 
@@ -101,8 +126,9 @@ to `finished` again when the fix is done (`working-on-tasks`).
 ## When a worker finishes
 
 1. Verify, don't trust the report: check the branch's commits and that the
-   worktree is clean, that the PR exists and its branch matches the local
-   one, that the task's frontmatter is accurate (`status`, a `summary` of
+   worktree is clean, that the worker's branch is `tasks/<task id>`, that
+   the PR exists, is opened from that branch and matches the local one
+   (nothing left unpushed), that the task's frontmatter is accurate (`status`, a `summary` of
    what came out of it, `tags`, `areas`, `related`, `blockedBy`, `pr`; a
    new tag only with the user's approval), and read the key code. Don't
    run the project's checks again unless there's a reason (below,
@@ -163,13 +189,14 @@ to. Either way, once it's merged:
 1. Check the PR really is merged (`gh pr view <number>`), and commit and
    push anything pending on the main branch the user asked for.
 2. Pull the main branch. Delete the PR's remote branch; GitHub usually
-   doesn't (`git push origin --delete <name>`).
+   doesn't (`git push origin --delete tasks/<task id>`).
 3. Only when there's a reason (above, "Rerunning the checks"), run the
    project's checks on the main branch. If something broke, fix it or
    report it; say what you changed.
-4. Remove the worktree (`git worktree remove <path>`) and delete the local
-   branch with `git branch -D <branch>`, so the dashboard no longer lists
-   it. `-D` because a squash-merged branch's commits never land on the main
+4. Remove the worktree (`git worktree remove .agents/worktrees/<task
+   id>`) and delete the local branch with `git branch -D tasks/<task
+   id>`, so the dashboard no longer lists it. Nothing removes them for
+   you. `-D` because a squash-merged branch's commits never land on the main
    branch, so `-d` refuses. Step 1's check is what makes this safe.
 
 Commit only when the user asks, and keep their approvals specific: approval

@@ -24,7 +24,7 @@ type Links = { blockedBy?: string[]; related?: string[] }
 function task(id: string, links: Links): ParsedProjectTask {
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
-    worktreePath: '/repo',
+    source: { kind: 'worktree', path: '/repo' },
     content: {
       title: id,
       version: 8,

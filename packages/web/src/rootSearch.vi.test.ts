@@ -8,7 +8,7 @@ import { matchTasks, moveActive } from '@monorepo/web/src/rootSearch'
 function task(id: string, title: string): ParsedProjectTask {
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
-    worktreePath: '/repo',
+    source: { kind: 'worktree', path: '/repo' },
     content: {
       title,
       version: 8,

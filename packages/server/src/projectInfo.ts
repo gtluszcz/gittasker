@@ -2,7 +2,6 @@ import { execFileSync, execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
-import { githubUrl } from '@monorepo/server/src/githubUrl'
 import type { ProjectDto } from '@monorepo/server/src/messages'
 
 // Whether `value` has the form of a project's id (`describeProject`), which
@@ -39,19 +38,18 @@ export function describeProject(
   return { id, name }
 }
 
-// The repo's page on GitHub, from the `origin` remote of the repo at
-// `projectPath`, or `null` with no `origin` or one that isn't on github.com
-// (`githubUrl`).
-export function projectGithubUrl(projectPath: string): string | null {
-  let remote: string
+// The URL of the `origin` remote of the repo at `projectPath`, or `null`
+// if it has none.
+export function projectOrigin(projectPath: string): string | null {
   try {
-    remote = execFileSync('git', ['remote', 'get-url', 'origin'], {
+    return execFileSync('git', ['remote', 'get-url', 'origin'], {
       cwd: projectPath,
       // "No such remote" isn't worth printing to the server's console
       stdio: ['ignore', 'pipe', 'pipe'],
-    }).toString()
+    })
+      .toString()
+      .trim()
   } catch {
     return null
   }
-  return githubUrl(remote)
 }

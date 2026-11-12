@@ -46,7 +46,10 @@ export function Root() {
           ref={setStart}
           className="flex min-w-[min(13rem,calc(100vw-15rem))] flex-1 items-center gap-3"
         />
-        <div ref={setEnd} className="flex min-w-12 items-center empty:hidden" />
+        <div
+          ref={setEnd}
+          className="flex min-w-12 items-center gap-2 empty:hidden"
+        />
         <ThemePicker theme={theme} onChange={setTheme} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">

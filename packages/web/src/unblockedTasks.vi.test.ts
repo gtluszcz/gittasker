@@ -47,7 +47,7 @@ function task(
       path: `tasks/${id}.md`,
       content: { ok: true, value: content },
     } as TaskDto,
-    worktreePath: '/repo',
+    source: { kind: 'worktree', path: '/repo' },
     content,
   }
 }
@@ -186,6 +186,8 @@ describe('selectUnblockedTasks', () => {
       project: undefined,
       status: 'open',
       error: undefined,
+      remoteTasks: [],
+      fetch: null,
       worktrees: [{ path: '/repo', tasks } as WorktreeDto],
     }) satisfies ProjectState
 
