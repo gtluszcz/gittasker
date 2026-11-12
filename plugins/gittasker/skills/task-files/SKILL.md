@@ -8,10 +8,14 @@ description: What gittasker task files are and how to read, write and edit them 
 A project that uses gittasker tracks every unit of work as one task file in
 `<worktree>/tasks/`. Git is the source of truth, and the gittasker dashboard
 watches these files to show progress live. This skill is the format and how
-to read and edit it. Who does what with tasks is in the other skills of this
-plugin: `working-on-tasks` (the agent that owns a task), `managing-tasks`
+to read and edit it. Who does what with tasks is in the other gittasker
+skills: `working-on-tasks` (the agent that owns a task), `managing-tasks`
 (creating and organizing tasks) and `orchestrating-tasks` (handing tasks to
 worker agents).
+
+The skills name each other by these bare names. Your tool may list them
+with a prefix, as Claude Code does for skills from a plugin
+(`gittasker:working-on-tasks`); load the one your skill list shows.
 
 Follow these rules exactly, so every agent's tasks look the same and the
 dashboard can read them.

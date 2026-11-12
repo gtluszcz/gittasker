@@ -44,21 +44,30 @@ git worktree add .agents/worktrees/<task id> -b tasks/<task id> <main branch>
   doesn't, tell the user before going on.
 - If the folder or the branch already exists, don't reuse or delete it
   on your own: tell the user.
-- Then start the worker with the Agent tool, **without** `isolation:
-  "worktree"`: that option picks the folder and the branch name itself.
-  So the worker begins in the checkout you're in, and its prompt must
-  send it to its worktree (below).
+- Then start the worker as a subagent, with the tool your agent has for
+  that: in Claude Code the Agent tool, in opencode the task tool (with a
+  subagent that may edit files and run commands, such as `general`).
+  **Never let that tool make the worktree**: an option that does (Claude
+  Code's `isolation: "worktree"`) picks the folder and the branch name
+  itself. So the worker begins in the checkout you're in, and its prompt
+  must send it to its worktree (below).
+- If your tool can't start subagents at all, tell the user; don't do the
+  workers' tasks yourself instead.
 
 The worker's prompt must include:
 
 - That you are its orchestrator (its manager), and the task's id and path.
-- Read the project's `CLAUDE.md` / `AGENTS.md`, and the `task-files` and
-  `working-on-tasks` skills of the `gittasker` plugin, first, and follow
-  them: edit only its own task file, never rename task files, and keep
-  `## Report` and the frontmatter current while it works.
+- Read the project's `CLAUDE.md` / `AGENTS.md`, and the gittasker skills
+  `task-files` and `working-on-tasks`, first, and follow them: edit only
+  its own task file, never rename task files, and keep `## Report` and
+  the frontmatter current while it works. Name the skills as your own
+  skill list shows them (`gittasker:task-files` where they come from the
+  Claude Code plugin, `task-files` where they're in a skills folder).
 - Its worktree: the absolute path of the worktree you created. It must
-  `cd` there first, work only in that folder, and never edit or commit
-  in the checkout it was started in. Before its first commit it checks
+  `cd` there first (or, where its tool doesn't keep the folder between
+  commands, run every command there), work only in that folder, and
+  never edit or commit in the checkout it was started in. Before its
+  first commit it checks
   it's on `tasks/<task id>` (`git branch --show-current`), and stops
   with a `QUESTION:` if it isn't.
 - Pushing: on that branch, it commits and pushes every time it edits its
@@ -93,13 +102,20 @@ The worker's prompt must include:
   run), a short summary and what you should check.
 
 After starting it, tell the user what you started and what you told it,
-including any decision you made on the user's behalf.
+including any decision you made on the user's behalf. Where starting a
+worker makes you wait until it stops (opencode's task tool does), tell
+the user this before you start it.
 
 ## While it runs
 
 - If the user corrects or adds something, send it to the running worker
-  with SendMessage right away, stating plainly that it overrides earlier
-  instructions. Tell the user you passed it on.
+  right away, stating plainly that it overrides earlier instructions.
+  Tell the user you passed it on. How depends on your tool: Claude Code
+  messages a running worker with SendMessage. Where a running worker
+  can't be reached (opencode: a subagent takes no messages until it
+  stops), pass it on as soon as the worker stops, by resuming it (below,
+  "Answering questions"), before anything else, and tell the user it
+  hasn't reached the worker yet.
 - Don't do the worker's work yourself or edit files it is working on.
 - If the user asks for progress, check the worktree (`git worktree list`,
   `git log <main>..tasks/<task id>`, its task file's frontmatter and
@@ -117,7 +133,10 @@ When a worker asks, decide who answers:
 - **Always ask the user** about anything the rules reserve for them, such
   as a change to the task file format, and never grant it yourself.
 
-Resume the worker with the answer via SendMessage.
+Resume the worker with the answer, so it goes on with what it knows:
+send it to the same worker, never to a new one (Claude Code: SendMessage
+to that agent; opencode: the task tool again with that worker's
+`task_id`).
 
 When you send a finished worker back to fix something (your review, the
 user's feedback), tell it to set its task back to `in_progress` first and
