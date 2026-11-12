@@ -3,7 +3,7 @@ title: Make the task skills installable in opencode
 version: 8
 type: chore
 status: to_do
-updatedAt: 2026-11-12T09:51:10.839Z
+updatedAt: 2026-11-12T09:58:32.324Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
   A developer who uses opencode instead of Claude Code gets the four
@@ -66,6 +66,10 @@ them, so both developers' agents keep tasks the same way.
   receives them", then "lets go with commited copies".
 - **In `.agents/skills`**, not `.claude/skills`: "it needs to be in
   .agents/skills not in .claude/skills because he uses opencode".
+- **Claude Code reads the same copies through a symbolic link:** "i'd
+  then add a local symbolic link pointing from .claude/skills to
+  ../.agents/skills". So in the shared project both developers work
+  from the same committed copies, whatever tool they use.
 - The user can still give the colleague read access to this repo ("i can
   give my colleague access to gittasker repo if he needs that for
   installing skills"), but the documented route mustn't need it.
@@ -86,10 +90,25 @@ them, so both developers' agents keep tasks the same way.
 - A copy says where it came from and that it's a copy, refreshed with
   that command, so nobody edits it in place (my default; without
   changing how the skill reads).
-- The docs say what a Claude Code user does in such a project, after
-  checking it in a real Claude Code: if Claude Code doesn't read
-  `.agents/skills`, they keep using the plugin; if it does, how to avoid
-  having every skill twice.
+- In such a project `.claude/skills` is a relative symbolic link to
+  `../.agents/skills`, so Claude Code loads the same copies (it doesn't
+  read `.agents/skills` itself: checked on 2026-11-12 in version
+  2.1.322, whose docs don't list the folder and whose only use of it is
+  an importer for Cursor setups). The command that puts the copies in
+  place also makes the link (my default), and the link is committed
+  with them, so a pull is enough for Claude Code users too (my reading
+  of "local": a link inside the repo; ask the user if it should stay
+  out of git instead).
+- Check in the real tools, and document what you find: that Claude Code
+  follows the link and lists the four skills; that opencode, which
+  reads both `.claude/skills` and `.agents/skills`, doesn't end up with
+  every skill twice or with warnings (if it does, stop with a question
+  rather than pick a workaround); and what the command does when
+  `.claude/skills` already exists as a real folder with other skills
+  (my default: it changes nothing there and says what to do by hand).
+- A Claude Code user in such a project turns the gittasker plugin off
+  there, or every skill is listed twice (`task-files` and
+  `gittasker:task-files`); the docs say how.
 - Working in a checkout of this repo with opencode, the four skills are
   available without installing anything, as they are in Claude Code, and
   an edit to a skill is what opencode loads next (my default).
