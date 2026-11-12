@@ -92,6 +92,7 @@ describe('applyMessage', () => {
         type: 'snapshot',
         project,
         worktrees,
+        remoteTasks: [],
         fetch: null,
       })
     ).toBe(worktrees)
@@ -147,6 +148,7 @@ describe('createProjectStore', () => {
     expect(sockets).toHaveLength(1)
     expect(store.getState()).toEqual({
       worktrees: [],
+      remoteTasks: [],
       fetch: null,
       status: 'connecting',
     })
@@ -160,7 +162,13 @@ describe('createProjectStore', () => {
     store.subscribe(listener)
     lastSocket().open()
     const worktrees = [worktree('/a')]
-    lastSocket().receive({ type: 'snapshot', project, worktrees, fetch: null })
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees,
+      remoteTasks: [],
+      fetch: null,
+    })
     expect(store.getState().worktrees).toEqual(worktrees)
     expect(listener).toHaveBeenCalledTimes(2)
   })
@@ -174,6 +182,7 @@ describe('createProjectStore', () => {
       type: 'snapshot',
       project,
       worktrees: [worktree('/a')],
+      remoteTasks: [],
       fetch: running,
     })
     expect(store.getState().fetch).toEqual(running)
@@ -193,6 +202,33 @@ describe('createProjectStore', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
+  it('follows the remote’s tasks, from the snapshot and from their changes', () => {
+    const { store, lastSocket } = setup()
+    expect(store.getState().remoteTasks).toEqual([])
+    lastSocket().open()
+    const first = [{ branch: 'origin/main', task: task('a') }]
+    lastSocket().receive({
+      type: 'snapshot',
+      project,
+      worktrees: [worktree('/a')],
+      remoteTasks: first,
+      fetch: null,
+    })
+    expect(store.getState().remoteTasks).toEqual(first)
+
+    const listener = vi.fn()
+    store.subscribe(listener)
+    const worktrees = store.getState().worktrees
+    const next = [
+      { branch: 'origin/main', task: task('a') },
+      { branch: 'origin/tasks/b', task: task('b') },
+    ]
+    lastSocket().receive({ type: 'remote.changed', remoteTasks: next })
+    expect(store.getState().remoteTasks).toEqual(next)
+    expect(store.getState().worktrees).toBe(worktrees)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('has no fetch state for a project with no origin', () => {
     const { store, lastSocket } = setup()
     lastSocket().open()
@@ -200,6 +236,7 @@ describe('createProjectStore', () => {
       type: 'snapshot',
       project,
       worktrees: [],
+      remoteTasks: [],
       fetch: { running: true, lastSuccessAt: null, error: null },
     })
     // After a reconnect, the project has lost its remote
@@ -207,6 +244,7 @@ describe('createProjectStore', () => {
       type: 'snapshot',
       project,
       worktrees: [],
+      remoteTasks: [],
       fetch: null,
     })
     expect(store.getState().fetch).toBeNull()

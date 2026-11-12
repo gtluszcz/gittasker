@@ -3,6 +3,7 @@ import type {
   CloseCodeValue,
   FetchStateDto,
   ProjectDto,
+  RemoteTaskDto,
   ServerMessage,
   WorktreeDto,
 } from '@monorepo/server/src/messages'
@@ -31,6 +32,10 @@ export type ProjectState = {
   // `undefined` until the first snapshot
   readonly project: ProjectDto | undefined
   readonly worktrees: readonly WorktreeDto[]
+  // One copy per task that's on a branch of the project's `origin` remote,
+  // as of the last fetch (the server has picked it among the remote's
+  // copies); empty with no `origin`
+  readonly remoteTasks: readonly RemoteTaskDto[]
   // Where the server's fetching of the project's `origin` remote stands,
   // live; `null` with no `origin` (and until the first snapshot)
   readonly fetch: FetchStateDto | null
@@ -93,6 +98,7 @@ export function applyMessage(
           : w
       )
     case 'fetch.changed':
+    case 'remote.changed':
       return worktrees
   }
 }
@@ -109,6 +115,7 @@ export function createProjectStore({
   let state: ProjectState = {
     project: undefined,
     worktrees: [],
+    remoteTasks: [],
     fetch: null,
     status: 'connecting',
     error: undefined,
@@ -131,6 +138,7 @@ export function createProjectStore({
     if (
       merged.project === state.project &&
       merged.worktrees === state.worktrees &&
+      merged.remoteTasks === state.remoteTasks &&
       merged.fetch === state.fetch &&
       merged.status === state.status &&
       merged.error === state.error
@@ -155,11 +163,14 @@ export function createProjectStore({
         setState({
           project: message.project,
           worktrees: message.worktrees,
+          remoteTasks: message.remoteTasks,
           fetch: message.fetch,
         })
         resolveReady(message.project)
       } else if (message.type === 'fetch.changed') {
         setState({ fetch: message.fetch })
+      } else if (message.type === 'remote.changed') {
+        setState({ remoteTasks: message.remoteTasks })
       } else {
         setState({ worktrees: applyMessage(state.worktrees, message) })
       }

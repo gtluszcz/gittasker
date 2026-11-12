@@ -33,7 +33,7 @@ function task(fields: Partial<TaskContentDto> = {}): ParsedProjectTask {
       path: 'tasks/W0sOFkLWlZpslcEl8bIyU.md',
       content: { ok: true, value: content },
     },
-    worktreePath: '/repo/.claude/worktrees/agent-1',
+    source: { kind: 'worktree', path: '/repo/.claude/worktrees/agent-1' },
     content,
   }
 }
@@ -66,7 +66,12 @@ describe('cardSubtitle', () => {
         { id: 'type', value: 'fix' },
         { id: 'id', value: 'W0sOFkLWlZpslcEl8bIyU' },
       ],
-      end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
+      end: [
+        {
+          id: 'worktree',
+          value: { kind: 'worktree', path: '/repo/.claude/worktrees/agent-1' },
+        },
+      ],
     })
   })
 
@@ -96,7 +101,12 @@ describe('cardSubtitle', () => {
         { id: 'tags', value: ['statistics', 'board'] },
         { id: 'areas', value: ['web', 'server'] },
       ],
-      end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
+      end: [
+        {
+          id: 'worktree',
+          value: { kind: 'worktree', path: '/repo/.claude/worktrees/agent-1' },
+        },
+      ],
     })
   })
 
@@ -105,7 +115,12 @@ describe('cardSubtitle', () => {
       cardSubtitle(task(), ['status', 'pr', 'tags', 'areas', 'worktree'])
     ).toEqual({
       start: [{ id: 'status', value: 'in_progress' }],
-      end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
+      end: [
+        {
+          id: 'worktree',
+          value: { kind: 'worktree', path: '/repo/.claude/worktrees/agent-1' },
+        },
+      ],
     })
   })
 
@@ -119,7 +134,12 @@ describe('cardSubtitle', () => {
   it('has only an end when only the worktree is on', () => {
     expect(cardSubtitle(task(), ['worktree'])).toEqual({
       start: [],
-      end: [{ id: 'worktree', value: '/repo/.claude/worktrees/agent-1' }],
+      end: [
+        {
+          id: 'worktree',
+          value: { kind: 'worktree', path: '/repo/.claude/worktrees/agent-1' },
+        },
+      ],
     })
   })
 

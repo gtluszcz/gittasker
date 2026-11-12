@@ -2,7 +2,10 @@ import type { ReactNode } from 'react'
 import { BOARD_FIELDS, formatTime } from '@monorepo/web/src/boardFields'
 import { CopyId } from '@monorepo/web/src/components/CopyId'
 import { Mark } from '@monorepo/web/src/components/Mark'
-import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
+import type {
+  ParsedProjectTask,
+  TaskSource,
+} from '@monorepo/web/src/projectSelectors'
 import { folderName } from '@monorepo/web/src/projectsQuery'
 
 // What a task card can show under its title. The eye button of the board
@@ -161,10 +164,11 @@ export const SUBTITLE_ITEMS = {
   }),
   worktree: defineSubtitleItem({
     name: 'Worktree',
-    // The worktree the shown copy came from: its folder's name, the full
-    // path on hover
-    valueOf: (task) => task.worktreePath,
-    render: (path) => <span title={path}>{folderName(path)}</span>,
+    // Where the shown copy came from: its worktree's folder name (the
+    // full path on hover), or, for a copy that's only on the remote, its
+    // branch there
+    valueOf: (task) => task.source,
+    render: (source) => <SourceName source={source} />,
     place: 'end',
   }),
 }
@@ -203,4 +207,17 @@ export function cardSubtitle(
     ;(item.place === 'start' ? start : end).push({ id, value })
   }
   return start.length === 0 && end.length === 0 ? undefined : { start, end }
+}
+
+// Where a task's shown copy is, in a few words: a worktree by its folder's
+// name (the full path on hover), a remote branch by its name as git shows
+// it (`origin/tasks/abc`), which no folder's name looks like
+export function SourceName({ source }: { source: TaskSource }) {
+  return source.kind === 'worktree' ? (
+    <span title={source.path}>{folderName(source.path)}</span>
+  ) : (
+    <span title={`On the remote branch ${source.branch}, not on this machine`}>
+      {source.branch}
+    </span>
+  )
 }

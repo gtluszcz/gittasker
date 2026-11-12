@@ -1,8 +1,15 @@
+import type { RemoteTaskCopy } from '@monorepo/filesystem/src/remoteTasks'
 import type { Task } from '@monorepo/filesystem/src/task'
 import type { Worktree } from '@monorepo/filesystem/src/worktree'
-import type { TaskDto, WorktreeDto } from '@monorepo/server/src/messages'
+import type {
+  RemoteTaskDto,
+  TaskDto,
+  WorktreeDto,
+} from '@monorepo/server/src/messages'
 
-export function serializeTask(task: Task): TaskDto {
+export function serializeTask(
+  task: Pick<Task, 'id' | 'path' | 'content'>
+): TaskDto {
   return {
     id: task.id,
     path: task.path,
@@ -18,4 +25,8 @@ export function serializeWorktree(worktree: Worktree): WorktreeDto {
     path: worktree.path,
     tasks: [...worktree.tasks.values()].map(serializeTask),
   }
+}
+
+export function serializeRemoteTask(copy: RemoteTaskCopy): RemoteTaskDto {
+  return { branch: copy.branch, task: serializeTask(copy.task) }
 }

@@ -43,13 +43,13 @@ import { Mark } from '@monorepo/web/src/components/Mark'
 import { PaneToolbar } from '@monorepo/web/src/components/PaneToolbar'
 import { TaskCard, taskCard } from '@monorepo/web/src/components/TaskCard'
 import { TaskDialog } from '@monorepo/web/src/components/TaskDialog'
+import { SourceName } from '@monorepo/web/src/cardSubtitle'
 import type { PaneViewProps } from '@monorepo/web/src/paneViews'
 import { selectBoardTasks } from '@monorepo/web/src/projectSelectors'
 import type {
   BrokenProjectTask,
   ParsedProjectTask,
 } from '@monorepo/web/src/projectSelectors'
-import { folderName } from '@monorepo/web/src/projectsQuery'
 import { useProject, useProjectSelector } from '@monorepo/web/src/useProject'
 
 // The Board view of a pane (`paneViews.ts`): one kanban board for the
@@ -659,8 +659,8 @@ function BrokenTaskMeta({ task }: { task: BrokenProjectTask }) {
   return (
     <span className="mt-1 flex items-center justify-between gap-3 text-xs text-label-secondary">
       <span className="truncate font-mono">{task.task.id}</span>
-      <span className="truncate" title={task.worktreePath}>
-        {folderName(task.worktreePath)}
+      <span className="truncate">
+        <SourceName source={task.source} />
       </span>
     </span>
   )

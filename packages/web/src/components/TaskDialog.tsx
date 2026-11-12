@@ -146,7 +146,14 @@ function TaskMain({
       )}
       {content.description.trim() !== '' && (
         <div className="mt-6 border-t border-separator pt-6">
-          <Markdown root={task.worktreePath}>{content.description}</Markdown>
+          {/* A copy on the remote has no files here to open */}
+          <Markdown
+            root={
+              task.source.kind === 'worktree' ? task.source.path : undefined
+            }
+          >
+            {content.description}
+          </Markdown>
         </div>
       )}
     </>
@@ -199,12 +206,21 @@ function TaskFields({
           <span className="font-mono break-all">{task.task.id}</span>
         </CopyId>
       </Field>
-      <Field label="Worktree">
-        <span title={task.worktreePath}>{folderName(task.worktreePath)}</span>
-        <span className="mt-0.5 block text-xs break-all text-label-secondary">
-          {task.worktreePath}
-        </span>
-      </Field>
+      {task.source.kind === 'worktree' ? (
+        <Field label="Worktree">
+          <span title={task.source.path}>{folderName(task.source.path)}</span>
+          <span className="mt-0.5 block text-xs break-all text-label-secondary">
+            {task.source.path}
+          </span>
+        </Field>
+      ) : (
+        <Field label="Remote branch">
+          <span className="break-all">{task.source.branch}</span>
+          <span className="mt-0.5 block text-xs text-label-secondary">
+            Not on this machine
+          </span>
+        </Field>
+      )}
       <Field label="File">
         <span className="block font-mono text-xs break-all text-label-secondary">
           {task.task.path}
