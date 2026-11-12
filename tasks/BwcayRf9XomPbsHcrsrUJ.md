@@ -2,17 +2,22 @@
 title: Make the task skills installable in opencode
 version: 8
 type: chore
-status: in_progress
-updatedAt: 2026-11-12T10:29:36.256Z
+status: finished
+updatedAt: 2026-11-12T10:30:22.767Z
 createdAt: 2026-11-12T09:46:02.757Z
 summary: >-
-  A developer who uses opencode instead of Claude Code gets the four
-  gittasker task skills as copies committed in the shared project's
-  .agents/skills folder, refreshed with one command, and can follow
-  them; the Claude Code plugin keeps working as it does.
+  The four task skills reach an opencode user as copies committed in a
+  shared project's .agents/skills, made and refreshed by one shell script
+  run from that project (sh <gittasker>/plugins/gittasker/copy-skills.sh);
+  a Claude Code user there links .claude/skills to them and turns the
+  plugin off. In this repo opencode loads the same skill files through a
+  committed .agents/skills link, the skills' wording covers both tools,
+  and the plugin works as before. Checked with opencode debug skill; no
+  session with a model was run.
 areas: [repo]
 related: [KxnNpvf7XFpsPbFvpSY7g]
 blockedBy: [KxnNpvf7XFpsPbFvpSY7g]
+pr: 64
 ---
 
 ## Definition
@@ -167,7 +172,7 @@ them, so both developers' agents keep tasks the same way.
 
 ### Summary
 
-The work is done and the checks pass; the pull request is next. The
+Finished, in pull request 64, with the checks passing. The
 skills can be copied into a project's `.agents/skills` with one script,
 opencode finds them there and in this repo, and the skills' wording no
 longer assumes Claude Code's tools.
