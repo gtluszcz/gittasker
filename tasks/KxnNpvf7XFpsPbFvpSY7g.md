@@ -2,18 +2,21 @@
 title: Fetch the project's remote every 60 seconds, with a fetch button in the top bar
 version: 8
 type: feature
-status: in_progress
-updatedAt: 2026-11-12T09:52:40.316Z
+status: finished
+updatedAt: 2026-11-12T09:53:18.159Z
 createdAt: 2026-11-12T09:32:28.538Z
 summary: >-
-  While a project is open, gittasker runs git fetch on its origin remote
-  every 60 seconds, and the project page's top bar gets a button that
-  fetches at once and a note saying how long ago the last fetch was.
-  The first step towards two developers seeing each other's tasks
-  without pulling.
+  While a project with an origin remote is open, the server runs git fetch
+  --prune on it at once and then 60 seconds after each fetch ends (30
+  second timeout, never prompting), sends the fetch state over the
+  websocket, and takes POST /api/projects/:id/fetch; the top bar shows a
+  note (Fetching…, Fetched just now, Fetch failed) and a Fetch button.
+  Also wrote the user's new worker rules into the skills: tasks/<id>
+  branches in .agents/worktrees/<id>, pushed on every task file edit.
 areas: [server, web, repo]
 related: [OUtQETr7TcdRIBzbrsHcl]
 blockedBy: []
+pr: 63
 ---
 
 ## Definition
@@ -149,7 +152,7 @@ What must not change:
 
 ### Summary
 
-The work is done and the checks pass; the PR is next. While a project is
+Finished, in PR #63; `yarn lint` and `yarn test` pass. While a project is
 open, the server fetches its `origin` remote (with pruning) at once and
 then 60 seconds after each fetch ends, and the project page's top bar has a
 Fetch button and a note ("Fetching…", "Fetched just now", "Fetch failed").
