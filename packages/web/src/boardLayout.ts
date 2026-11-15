@@ -1,6 +1,9 @@
 import { createContext, useContext } from 'react'
-import { DEFAULT_GROUPING } from '@monorepo/web/src/boardFields'
-import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import {
+  DEFAULT_FILTERS,
+  DEFAULT_GROUPING,
+} from '@monorepo/web/src/boardFields'
+import type { BoardFieldId, FilterFieldId } from '@monorepo/web/src/boardFields'
 import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
 import { DEFAULT_SUBTITLE } from '@monorepo/web/src/cardSubtitle'
@@ -19,18 +22,19 @@ export type BoardPaneState = {
   grouping: BoardGrouping<BoardFieldId>
   layout: BoardLayout
   subtitle: readonly SubtitleItemId[]
-  filters: readonly BoardFilter<BoardFieldId>[]
+  filters: readonly BoardFilter<FilterFieldId>[]
   // The columns closed with their chevrons (`closedColumns.ts`)
   closedColumns: ClosedColumns
 }
 
 // A new board: status columns with day sections, side by side, the
-// default subtitle, no filters, every column open
+// default subtitle, no drafts (`DEFAULT_FILTERS`), every column
+// open
 export const INITIAL_BOARD_PANE: BoardPaneState = {
   grouping: DEFAULT_GROUPING,
   layout: 'horizontal',
   subtitle: DEFAULT_SUBTITLE,
-  filters: [],
+  filters: DEFAULT_FILTERS,
   closedColumns: [],
 }
 

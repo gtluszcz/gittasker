@@ -40,6 +40,13 @@ import type { CardMark } from '@monorepo/web/src/unblockedTasks'
 // and it fades with its card when dimmed. Its size comes from
 // `--card-glow-blur` and `--card-glow-spread`, set by the canvas for the zoom.
 // Screen readers get it as part of the title button's name.
+//
+// A draft (`task.draft`: no copy of the task is on the project's final
+// branch) has diagonal stripes in two tones of the card's colour as its
+// background, wherever its card is shown (`.draft-card` in `index.css`;
+// the user's decision), and "(draft)"
+// in the title button's name. Only a background: the card's size, glow,
+// tints and focus ring are the same.
 export function TaskCard({
   task,
   mark,
@@ -77,7 +84,7 @@ export function TaskCard({
         open()
       }}
       style={style}
-      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${mark === undefined ? '' : `${GLOW_LAYER} ${MARK_GLOWS[mark]}`}`}
+      className={`relative rounded-xl bg-grouped-secondary px-4 py-3 select-none ${task.draft ? 'draft-card' : ''} before:pointer-events-none before:absolute before:inset-0 before:rounded-xl before:transition-colors hover:not-has-[button:not([data-task-card]):hover]:before:bg-fill-tertiary active:not-has-[button:not([data-task-card]):active]:before:bg-fill ${mark === undefined ? '' : `${GLOW_LAYER} ${MARK_GLOWS[mark]}`}`}
     >
       <button
         type="button"
@@ -92,6 +99,7 @@ export function TaskCard({
         className="block w-full text-left text-[15px] leading-snug text-label outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-system-blue"
       >
         {task.content.title}
+        {task.draft && <span className="sr-only"> (draft)</span>}
         {mark !== undefined && <span className="sr-only"> ({mark})</span>}
       </button>
       <TaskSubtitle task={task} />

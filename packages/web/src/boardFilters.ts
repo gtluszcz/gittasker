@@ -6,9 +6,9 @@ import type { ParsedProjectTask } from '@monorepo/web/src/projectSelectors'
 // dimension is a field (`BoardField`, defined once in `boardFields.ts`),
 // and its values are that field's groups. So every field the board can
 // group by can be filtered on, with no code of its own, and the toolbar
-// offers whichever fields it's given (today `BOARD_FIELD_IDS`; a field
-// offered only as a filter would be one more id in that list, kept out of
-// the grouping selectors).
+// offers whichever fields it's given: `FILTER_FIELDS` (`boardFields.ts`),
+// the grouping fields plus the ones offered only as filters, which are
+// kept out of the grouping selectors.
 
 // What a filter keeps of its field's groups. One kind for now: the groups
 // picked from a list. Another way to pick (e.g. a date range for a field
@@ -89,6 +89,26 @@ export function filterOf<Id extends string>(
   id: Id
 ): BoardFilter<Id> | undefined {
   return filters.find((filter) => filter.field === id)
+}
+
+// Whether `a` and `b` filter the same way: the same fields, each keeping
+// the same groups, in any order (the board's Reset is offered when its
+// filters aren't the ones it starts with)
+export function sameFilters(
+  a: readonly BoardFilter[],
+  b: readonly BoardFilter[]
+): boolean {
+  if (a.length !== b.length) return false
+  return a.every((filter) => {
+    const other = filterOf(b, filter.field)
+    if (other === undefined) return false
+    const groups = filter.condition.groups
+    const otherGroups = other.condition.groups
+    return (
+      groups.length === otherGroups.length &&
+      groups.every((group) => otherGroups.includes(group))
+    )
+  })
 }
 
 // The filters after adding `filter`, or changing the one on its field (in

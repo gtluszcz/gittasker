@@ -48,6 +48,7 @@ function task(
       content: { ok: true, value: content },
     } as TaskDto,
     source: { kind: 'worktree', path: '/repo' },
+    draft: false,
     content,
   }
 }

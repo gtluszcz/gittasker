@@ -6,6 +6,7 @@ import type {
 } from '@monorepo/server/src/messages'
 import {
   selectBoardTasks,
+  selectFinalBranchTasks,
   selectProjectTasks,
 } from '@monorepo/web/src/projectSelectors'
 import type { ProjectState } from '@monorepo/web/src/projectStore'
@@ -42,20 +43,37 @@ function broken(id: string, error = 'Missing frontmatter'): TaskDto {
   return { id, path: `tasks/${id}.md`, content: { ok: false, error } }
 }
 
+// A worktree on a task branch
 function worktree(path: string, ...tasks: TaskDto[]): WorktreeDto {
-  return { path, tasks }
+  return { path, branch: 'tasks/x', tasks }
 }
 
-function remote(branch: string, task: TaskDto): RemoteTaskDto {
-  return { branch, task }
+// A worktree on `branch` (`null`: a detached HEAD)
+function worktreeOn(
+  branch: string | null,
+  path: string,
+  ...tasks: TaskDto[]
+): WorktreeDto {
+  return { path, branch, tasks }
+}
+
+// The task's chosen copy on the remote, the server having seen a copy on
+// the remote's final branch or not
+function remote(
+  branch: string,
+  task: TaskDto,
+  onFinalBranch = false
+): RemoteTaskDto {
+  return { branch, task, onFinalBranch }
 }
 
 function state(
   worktrees: WorktreeDto[],
-  remoteTasks: RemoteTaskDto[] = []
+  remoteTasks: RemoteTaskDto[] = [],
+  finalBranch = 'main'
 ): ProjectState {
   return {
-    project: { id: 'abc123', name: 'repo', githubUrl: null },
+    project: { id: 'abc123', name: 'repo', githubUrl: null, finalBranch },
     worktrees,
     remoteTasks,
     fetch: null,
@@ -219,6 +237,7 @@ describe('selectProjectTasks', () => {
         {
           task: broken('b', 'Missing title'),
           source: { kind: 'remote', branch: 'origin/feature' },
+          draft: true,
           error: 'Missing title',
         },
       ])
@@ -266,5 +285,108 @@ describe('selectProjectTasks', () => {
     expect(selectProjectTasks(state(worktrees, [...remoteTasks]))).not.toBe(
       first
     )
+  })
+})
+
+describe('selectFinalBranchTasks', () => {
+  // The ids of the shown tasks that aren't drafts
+  function notDrafts(projectState: ProjectState): string[] {
+    return selectProjectTasks(projectState)
+      .filter((task) => !task.draft)
+      .map(({ task }) => task.id)
+      .sort()
+  }
+
+  it('counts the tasks in a worktree on the final branch, pushed or not', () => {
+    const projectState = state([
+      worktreeOn('main', '/repo', parsed('a', OLD), parsed('b', OLD)),
+      worktreeOn('tasks/c', '/repo/c', parsed('a', OLD), parsed('c', OLD)),
+    ])
+    expect([...selectFinalBranchTasks(projectState)].sort()).toEqual(['a', 'b'])
+    expect(notDrafts(projectState)).toEqual(['a', 'b'])
+  })
+
+  it('counts the tasks on the remote’s final branch', () => {
+    expect(
+      notDrafts(
+        state(
+          [worktreeOn('tasks/c', '/repo/c', parsed('c', OLD))],
+          [
+            remote('origin/main', parsed('a', OLD), true),
+            remote('origin/tasks/b', parsed('b', OLD)),
+          ]
+        )
+      )
+    ).toEqual(['a'])
+  })
+
+  it('leaves out a task that’s only on other branches', () => {
+    expect(
+      notDrafts(
+        state(
+          [worktreeOn('tasks/a', '/repo/a', parsed('a', NEW))],
+          [remote('origin/tasks/a', parsed('a', OLD))]
+        )
+      )
+    ).toEqual([])
+  })
+
+  it('never changes which copy is shown', () => {
+    // The newest copy is on the task's branch; the final branch has an
+    // older one
+    const projectState = state([
+      worktreeOn('main', '/repo', parsed('a', OLD, 'on main')),
+      worktreeOn('tasks/a', '/repo/a', parsed('a', NEW, 'in progress')),
+    ])
+    expect(shown(projectState)).toEqual(['a: /repo/a (in progress)'])
+    expect(notDrafts(projectState)).toEqual(['a'])
+  })
+
+  it('counts a task shown from a task branch on the remote when another copy is on the remote’s final branch', () => {
+    const projectState = state(
+      [],
+      [remote('origin/tasks/a', parsed('a', NEW), true)]
+    )
+    expect(shown(projectState)).toEqual(['a: origin/tasks/a (a)'])
+    expect(notDrafts(projectState)).toEqual(['a'])
+  })
+
+  it('counts a copy that can’t be parsed', () => {
+    expect(
+      notDrafts(
+        state(
+          [worktreeOn('main', '/repo', broken('a'))],
+          [remote('origin/main', broken('b'), true)]
+        )
+      )
+    ).toEqual(['a', 'b'])
+  })
+
+  it('goes by the project’s final branch', () => {
+    const worktrees = [
+      worktreeOn('main', '/repo', parsed('a', OLD)),
+      worktreeOn('master', '/repo-2', parsed('b', OLD)),
+    ]
+    expect(notDrafts(state(worktrees, [], 'main'))).toEqual(['a'])
+    expect(notDrafts(state(worktrees, [], 'master'))).toEqual(['b'])
+  })
+
+  it('counts no worktree on a detached HEAD', () => {
+    expect(
+      notDrafts(state([worktreeOn(null, '/repo', parsed('a', OLD))]))
+    ).toEqual([])
+  })
+
+  it('follows a worktree’s branch and the remote', () => {
+    const task = parsed('a', OLD)
+    expect(notDrafts(state([worktreeOn('tasks/a', '/repo', task)]))).toEqual([])
+    expect(notDrafts(state([worktreeOn('main', '/repo', task)]))).toEqual(['a'])
+    const onBranch = [worktreeOn('tasks/a', '/repo/a', task)]
+    expect(
+      notDrafts(state(onBranch, [remote('origin/tasks/a', task)]))
+    ).toEqual([])
+    expect(
+      notDrafts(state(onBranch, [remote('origin/main', task, true)]))
+    ).toEqual(['a'])
   })
 })

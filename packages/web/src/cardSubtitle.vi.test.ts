@@ -34,6 +34,7 @@ function task(fields: Partial<TaskContentDto> = {}): ParsedProjectTask {
       content: { ok: true, value: content },
     },
     source: { kind: 'worktree', path: '/repo/.claude/worktrees/agent-1' },
+    draft: false,
     content,
   }
 }

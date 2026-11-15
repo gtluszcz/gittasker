@@ -28,6 +28,7 @@ function task(
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
     source: { kind: 'worktree', path: '/repo' },
+    draft: false,
     content: {
       title,
       version: 8,

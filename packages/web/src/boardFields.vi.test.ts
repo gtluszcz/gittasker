@@ -7,11 +7,16 @@ import type {
 import {
   BOARD_FIELD_IDS,
   BOARD_FIELDS,
+  DEFAULT_FILTERS,
   DEFAULT_GROUPING,
+  FILTER_FIELD_IDS,
+  FILTER_FIELDS,
   localDay,
   NO_TAG,
 } from '@monorepo/web/src/boardFields'
+import { filterTasks } from '@monorepo/web/src/boardFilters'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
+import { INITIAL_BOARD_PANE } from '@monorepo/web/src/boardLayout'
 import { BookmarkFill } from '@monorepo/web/src/components/icons/BookmarkFill'
 import { LadybugFill } from '@monorepo/web/src/components/icons/LadybugFill'
 import { WrenchFill } from '@monorepo/web/src/components/icons/WrenchFill'
@@ -56,8 +61,13 @@ function task(
 
 function state(tasks: TaskDto[]): ProjectState {
   return {
-    project: { id: 'abc123', name: 'repo', githubUrl: null },
-    worktrees: [{ path: '/repo', tasks }],
+    project: {
+      id: 'abc123',
+      name: 'repo',
+      githubUrl: null,
+      finalBranch: 'main',
+    },
+    worktrees: [{ path: '/repo', branch: 'main', tasks }],
     status: 'open',
     error: undefined,
     remoteTasks: [],
@@ -86,6 +96,56 @@ const projectState = state([
   // The same time as `a`: then by id
   task('a0', '2026-11-02T10:00:00.000Z'),
 ])
+
+describe('the Draft filter', () => {
+  const TIME = '2026-11-02T10:00:00.000Z'
+  // `a` is on the final branch, `b` only on its task's branch
+  const { tasks } = selectBoardTasks({
+    ...state([]),
+    worktrees: [
+      { path: '/repo', branch: 'main', tasks: [task('a', TIME)] },
+      { path: '/repo/b', branch: 'tasks/b', tasks: [task('b', TIME)] },
+    ],
+  })
+  const shown = (...groups: string[]) =>
+    filterTasks(
+      tasks,
+      [{ field: 'draft', condition: { kind: 'oneOf', groups } }],
+      FILTER_FIELDS
+    ).map(({ task }) => task.id)
+
+  it('is offered after the grouping fields, as a filter only', () => {
+    expect(FILTER_FIELD_IDS).toEqual([...BOARD_FIELD_IDS, 'draft'])
+    expect(FILTER_FIELDS.draft.name).toBe('Draft')
+    expect(BOARD_FIELD_IDS).not.toContain('draft')
+  })
+
+  it('has the values Yes and No', () => {
+    const field = FILTER_FIELDS.draft
+    expect('groups' in field && field.groups.map(field.label)).toEqual([
+      'Yes',
+      'No',
+    ])
+  })
+
+  it('shows the drafts, the others, or all of them', () => {
+    expect(shown('yes')).toEqual(['b'])
+    expect(shown('no')).toEqual(['a'])
+    expect(shown('yes', 'no')).toEqual(['a', 'b'])
+  })
+
+  it('is what a new board pane starts with, set to No', () => {
+    expect(DEFAULT_FILTERS).toEqual([
+      { field: 'draft', condition: { kind: 'oneOf', groups: ['no'] } },
+    ])
+    expect(INITIAL_BOARD_PANE.filters).toBe(DEFAULT_FILTERS)
+    expect(
+      filterTasks(tasks, DEFAULT_FILTERS, FILTER_FIELDS).map(
+        ({ task }) => task.id
+      )
+    ).toEqual(['a'])
+  })
+})
 
 describe('localDay', () => {
   it('is the day in the local time zone, not in UTC', () => {

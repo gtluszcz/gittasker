@@ -38,6 +38,10 @@
   --color-separator: rgb(60 60 67 / 0.29);
   --color-fill: rgb(120 120 128 / 0.2);
   --color-fill-tertiary: rgb(118 118 128 / 0.12);
+  /* The darker bands of a draft card's stripes (`.draft-card` below): a
+     tone only slightly darker than the card (`grouped-secondary`) in
+     both themes, so the stripes are subtle */
+  --color-draft-stripe: #f3f3f6;
   /* The dimmed page behind a modal dialog (`backdrop:bg-backdrop`) */
   --color-backdrop: rgb(0 0 0 / 0.35);
 
@@ -61,6 +65,7 @@
     --color-separator: rgb(84 84 88 / 0.6);
     --color-fill: rgb(120 120 128 / 0.36);
     --color-fill-tertiary: rgb(118 118 128 / 0.24);
+    --color-draft-stripe: #141416;
     --color-backdrop: rgb(0 0 0 / 0.6);
 
     --color-system-gray: #8e8e93;
@@ -95,6 +100,22 @@
   :root:has(dialog[open]) {
     overflow: hidden;
   }
+}
+
+/* The card of a draft task (`components/TaskCard.tsx`): diagonal stripes
+   like construction tape, between the card's own background and a slightly
+   darker tone of it, `draft-stripe`, in both themes (the user's
+   decisions: "the stripes should be darker in dark mode and darker in
+   light mode", then "the change in tone should be smaller, stripe color
+   should be closer to original background").
+   Only a background image, so the card keeps its size and place, and its
+   hover and pressed tints still show over it. */
+.draft-card {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 8px,
+    var(--color-draft-stripe) 8px 16px
+  );
 }
 
 /* A task's body, rendered Markdown (`components/Markdown.tsx`), styled

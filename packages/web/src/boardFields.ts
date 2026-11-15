@@ -1,3 +1,4 @@
+import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import { defineField } from '@monorepo/web/src/boardGrouping'
 import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
 import { TASK_STATUSES } from '@monorepo/web/src/projectSelectors'
@@ -70,6 +71,33 @@ export type BoardFieldId = keyof typeof BOARD_FIELDS
 
 // Every field's id, in the toolbar's order
 export const BOARD_FIELD_IDS = Object.keys(BOARD_FIELDS) as BoardFieldId[]
+
+// The fields a board filter can be on, in the Filter button's order: every
+// grouping field, then the ones offered only as filters, which the Columns
+// and Sections selectors don't list. A new filter-only field is one entry
+// here.
+export const FILTER_FIELDS = {
+  ...BOARD_FIELDS,
+  draft: defineField({
+    name: 'Draft',
+    // Whether the task is a draft: no copy of it is on the project's final
+    // branch (`selectFinalBranchTasks`)
+    groupsOf: (task) => [task.draft ? 'yes' : 'no'],
+    groups: ['yes', 'no'],
+    label: (group) => (group === 'yes' ? 'Yes' : 'No'),
+  }),
+}
+
+export type FilterFieldId = keyof typeof FILTER_FIELDS
+
+// Every filter field's id, in the Filter button's order
+export const FILTER_FIELD_IDS = Object.keys(FILTER_FIELDS) as FilterFieldId[]
+
+// The filters a new board pane starts with, and what Reset goes back to
+// (the user's decision): no drafts, so only the tasks on the final branch
+export const DEFAULT_FILTERS: readonly BoardFilter<FilterFieldId>[] = [
+  { field: 'draft', condition: { kind: 'oneOf', groups: ['no'] } },
+]
 
 // The board as it starts (and as it was before it could be changed):
 // status columns, day sections

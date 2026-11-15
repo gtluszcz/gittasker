@@ -78,6 +78,10 @@ export function applyMessage(
       ]
     case 'worktree.removed':
       return worktrees.filter((w) => w.path !== message.worktreePath)
+    case 'worktree.changed':
+      return worktrees.map((w) =>
+        w.path === message.worktreePath ? { ...w, branch: message.branch } : w
+      )
     case 'task.added':
     case 'task.changed':
       return worktrees.map((w) =>

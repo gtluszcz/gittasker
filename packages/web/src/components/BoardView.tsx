@@ -7,12 +7,17 @@ import {
   useState,
 } from 'react'
 import type { BlockerLookup } from '@monorepo/web/src/blockers'
-import { BOARD_FIELDS } from '@monorepo/web/src/boardFields'
-import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import {
+  BOARD_FIELDS,
+  DEFAULT_FILTERS,
+  FILTER_FIELDS,
+} from '@monorepo/web/src/boardFields'
+import type { FilterFieldId } from '@monorepo/web/src/boardFields'
 import {
   filterOf,
   filterTasks,
   restrictField,
+  sameFilters,
 } from '@monorepo/web/src/boardFilters'
 import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import { groupBoard } from '@monorepo/web/src/boardGrouping'
@@ -67,7 +72,7 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
   const { tasks, broken } = useProjectSelector(selectBoardTasks)
   const { grouping, layout, subtitle, filters } = state
   const setFilters = useCallback(
-    (filters: readonly BoardFilter<BoardFieldId>[]) => {
+    (filters: readonly BoardFilter<FilterFieldId>[]) => {
       setState((current) => ({ ...current, filters }))
     },
     [setState]
@@ -102,7 +107,7 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
   // Everything below shows only the tasks that match: the board, its
   // counts and the task dialog (`tasksById`)
   const shownTasks = useMemo(
-    () => filterTasks(tasks, filters, BOARD_FIELDS),
+    () => filterTasks(tasks, filters, FILTER_FIELDS),
     [tasks, filters]
   )
   const tasksById = useMemo(
@@ -142,9 +147,10 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
     () => groupBoard(shownTasks, columnField, sectionField, layout),
     [shownTasks, columnField, sectionField, layout]
   )
-  const noMatches = filters.length > 0 && shownTasks.length === 0
-  // No task at all, and no filter to blame: the board would have no columns
-  const noTasks = filters.length === 0 && shownTasks.length === 0
+  // No task at all, so no filter to blame: the board would have no columns
+  const noTasks = tasks.length === 0
+  const noMatches = !noTasks && shownTasks.length === 0
+  const canReset = !sameFilters(filters, DEFAULT_FILTERS)
   // The columns closed with their chevrons
   const closedColumns = useMemo(
     () => new Set(state.closedColumns),
@@ -199,9 +205,13 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
 
             {noMatches && (
               <NoMatches
-                onReset={() => {
-                  setFilters([])
-                }}
+                onReset={
+                  canReset
+                    ? () => {
+                        setFilters(DEFAULT_FILTERS)
+                      }
+                    : undefined
+                }
               />
             )}
             {noTasks && <NoTasks />}
@@ -242,19 +252,20 @@ export function BoardView({ state, setState }: PaneViewProps<BoardPaneState>) {
   )
 }
 
-// In place of the board when the filters leave no task, with a way out
-function NoMatches({ onReset }: { onReset: () => void }) {
+// In place of the board when the filters leave no task, with a way back to
+// the filters the board starts with (`undefined`: these are the ones)
+function NoMatches({ onReset }: { onReset: (() => void) | undefined }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 pb-16 text-center">
       <p className="text-[17px] text-label-secondary">
         No tasks match the filters
       </p>
-      <ResetButton onReset={onReset} />
+      {onReset !== undefined && <ResetButton onReset={onReset} />}
     </div>
   )
 }
 
-// In place of the board when the project has no tasks (and no filters)
+// In place of the board when the project has no tasks
 function NoTasks() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">

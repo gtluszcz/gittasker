@@ -23,10 +23,20 @@ export function serializeTask(
 export function serializeWorktree(worktree: Worktree): WorktreeDto {
   return {
     path: worktree.path,
+    branch: worktree.branch,
     tasks: [...worktree.tasks.values()].map(serializeTask),
   }
 }
 
-export function serializeRemoteTask(copy: RemoteTaskCopy): RemoteTaskDto {
-  return { branch: copy.branch, task: serializeTask(copy.task) }
+// `onFinalBranch`: the ids of the tasks with a copy on the remote's final
+// branch
+export function serializeRemoteTask(
+  copy: RemoteTaskCopy,
+  onFinalBranch: ReadonlySet<string>
+): RemoteTaskDto {
+  return {
+    branch: copy.branch,
+    task: serializeTask(copy.task),
+    onFinalBranch: onFinalBranch.has(copy.task.id),
+  }
 }

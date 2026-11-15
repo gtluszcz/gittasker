@@ -51,8 +51,9 @@ export type ToolbarWidths = {
   filterCollapsed: number
   // Each filter's chip, at its natural width
   chips: readonly number[]
-  // The Reset button (only shown with filters)
-  reset: number
+  // The Reset button; `undefined` while it isn't shown (the filters are
+  // the ones the board starts with)
+  reset: number | undefined
   columns: { full: number; compact: number }
   sections: { full: number; compact: number }
   layout: number
@@ -101,15 +102,13 @@ export function stepWidth(step: ToolbarStep, widths: ToolbarWidths): number {
   const filters =
     step.chips === 'collapsed'
       ? [widths.filterCollapsed]
-      : widths.chips.length === 0
-        ? [widths.filter]
-        : [
-            widths.filter,
-            ...widths.chips.map((chip) =>
-              step.chips === 'cut' ? Math.min(chip, CHIP_MIN_WIDTH) : chip
-            ),
-            widths.reset,
-          ]
+      : [
+          widths.filter,
+          ...widths.chips.map((chip) =>
+            step.chips === 'cut' ? Math.min(chip, CHIP_MIN_WIDTH) : chip
+          ),
+          ...(widths.reset === undefined ? [] : [widths.reset]),
+        ]
   const right = step.more
     ? [widths.more]
     : [

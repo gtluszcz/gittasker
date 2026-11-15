@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskDto, TaskStatusDto } from '@monorepo/server/src/messages'
-import { BOARD_FIELD_IDS, BOARD_FIELDS } from '@monorepo/web/src/boardFields'
+import { FILTER_FIELD_IDS, FILTER_FIELDS } from '@monorepo/web/src/boardFields'
 import {
   describeCondition,
   filterChoices,
@@ -8,6 +8,7 @@ import {
   inChoiceOrder,
   removeFilter,
   restrictField,
+  sameFilters,
   setFilter,
   unfilteredFields,
 } from '@monorepo/web/src/boardFilters'
@@ -30,6 +31,7 @@ function task(
   return {
     task: { id, path: `tasks/${id}.md` } as TaskDto,
     source: { kind: 'worktree', path: '/repo' },
+    draft: false,
     content: {
       title,
       version: 8,
@@ -224,6 +226,27 @@ describe('the filter list', () => {
     expect(removeFilter(filters, 'tags')).toEqual(filters)
   })
 
+  it('tells the same filters whatever their order, and any others apart', () => {
+    const filters = [oneOf<FieldId>('letter', 'a', 'b'), oneOf('digit', '1')]
+    expect(sameFilters(filters, filters)).toBe(true)
+    expect(sameFilters([], [])).toBe(true)
+    expect(
+      sameFilters(filters, [oneOf('digit', '1'), oneOf('letter', 'b', 'a')])
+    ).toBe(true)
+    expect(sameFilters(filters, [])).toBe(false)
+    expect(sameFilters([], filters)).toBe(false)
+    expect(sameFilters(filters, [oneOf('letter', 'a', 'b')])).toBe(false)
+    expect(
+      sameFilters(filters, [oneOf('letter', 'a'), oneOf('digit', '1')])
+    ).toBe(false)
+    expect(
+      sameFilters(filters, [oneOf('letter', 'a', 'c'), oneOf('digit', '1')])
+    ).toBe(false)
+    expect(
+      sameFilters(filters, [oneOf('letter', 'a', 'b'), oneOf('tags', '1')])
+    ).toBe(false)
+  })
+
   it('offers only the fields with no filter yet, in order', () => {
     const all: FieldId[] = ['letter', 'digit', 'tags']
     expect(unfilteredFields(all, [])).toEqual(all)
@@ -280,13 +303,16 @@ describe('every field', () => {
   const realTasks = [
     task('r1', 'a/1/x/y', 'to_do', '2026-11-02T10:00:00.000Z'),
     task('r2', 'b/2/y', 'finished', '2026-11-01T08:00:00.000Z'),
-    task('r3', 'c/3', 'in_progress', '2026-10-31T23:30:00.000Z'),
+    {
+      ...task('r3', 'c/3', 'in_progress', '2026-10-31T23:30:00.000Z'),
+      draft: true,
+    },
   ]
   const cases = [
     ...Object.entries(fields).map(([id, field]) => ({ id, field, tasks })),
-    ...BOARD_FIELD_IDS.map((id) => ({
+    ...FILTER_FIELD_IDS.map((id) => ({
       id,
-      field: BOARD_FIELDS[id],
+      field: FILTER_FIELDS[id],
       tasks: realTasks,
     })),
   ]

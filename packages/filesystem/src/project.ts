@@ -8,6 +8,8 @@ import { Worktree } from '@monorepo/filesystem/src/worktree'
 export class Project extends EventEmitter<{
   'worktree.added': [Worktree]
   'worktree.removed': [Worktree]
+  // A worktree's branch changed (`Worktree.branch`)
+  'worktree.changed': [Worktree]
   'task.added': [Task, Worktree]
   'task.removed': [Task, Worktree]
   'task.changed': [Task, Worktree]
@@ -76,6 +78,9 @@ export class Project extends EventEmitter<{
     )
     worktree.on('task.changed', (task, worktree) =>
       this.emit('task.changed', task, worktree)
+    )
+    worktree.on('branch.changed', (worktree) =>
+      this.emit('worktree.changed', worktree)
     )
     this.worktrees.set(path, worktree)
     this.emit('worktree.added', worktree)
