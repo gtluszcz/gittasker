@@ -187,6 +187,13 @@ function TaskFields({
           {statusLabel[content.status]}
         </span>
       </Field>
+      {task.draft && (
+        <Field label="Draft">
+          <span className="text-label-secondary">
+            Not on the final branch yet
+          </span>
+        </Field>
+      )}
       {content.blockedBy.length > 0 && (
         <Field label="Blocked by">
           <ul className="-mx-2 space-y-0.5">

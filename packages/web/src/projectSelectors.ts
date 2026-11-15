@@ -10,8 +10,9 @@ import type { ProjectState } from '@monorepo/web/src/projectStore'
 import { findUnblockedTasks } from '@monorepo/web/src/unblockedTasks'
 
 // Derived views of a project's live state (`ProjectState`), for the
-// dashboard. Each selector is memoized on `state.worktrees` and
-// `state.remoteTasks`, which keep their references until they change, so a
+// dashboard. Each selector is memoized on `state.worktrees`,
+// `state.remoteTasks` and the project's final branch, which keep their
+// references until they change, so a
 // selector returns the same result (same reference) until then, as
 // `useSyncExternalStore` requires.
 
@@ -26,6 +27,9 @@ export type TaskSource =
 export type ProjectTask = {
   task: TaskDto
   source: TaskSource
+  // Whether the task is a draft: it has no copy on the project's final
+  // branch (`selectFinalBranchTasks`), neither this one nor another
+  draft: boolean
 }
 
 // A task whose winning copy parsed, with its content at hand
@@ -56,6 +60,31 @@ export type BoardTasks = {
 
 const selectWorktrees = (state: ProjectState) => state.worktrees
 const selectRemoteTasks = (state: ProjectState) => state.remoteTasks
+// `undefined` until the first snapshot (then there are no tasks either)
+const selectFinalBranch = (state: ProjectState) => state.project?.finalBranch
+
+// The ids of the tasks that aren't drafts: those with at least one copy on
+// the project's final branch (`ProjectDto.finalBranch`: `main`, or `master`),
+// whichever copy the board shows for them. A copy counts when it's in a
+// worktree that has the final branch checked out (the files on disk, like
+// every worktree copy, committed or not; local, so pushed or not), or at
+// the tip of `origin`'s branch of that name, as of the last fetch (the
+// server marks those). Whether it parses doesn't matter. A worktree on a
+// detached HEAD is on no branch.
+export const selectFinalBranchTasks = createSelector(
+  [selectWorktrees, selectRemoteTasks, selectFinalBranch],
+  (worktrees, remoteTasks, finalBranch): ReadonlySet<string> => {
+    const onFinalBranch = new Set<string>()
+    for (const worktree of worktrees) {
+      if (worktree.branch === null || worktree.branch !== finalBranch) continue
+      for (const task of worktree.tasks) onFinalBranch.add(task.id)
+    }
+    for (const remote of remoteTasks) {
+      if (remote.onFinalBranch) onFinalBranch.add(remote.task.id)
+    }
+    return onFinalBranch
+  }
+)
 
 // Newest first. A broken copy (no content) always comes first: it's usually
 // the copy being edited right now (the user's decision). Parsed copies go by
@@ -109,10 +138,12 @@ function compareText(a: string, b: string): number {
 // the newest `updatedAt`. Then the task's copy on the remote (one per
 // task: the server has picked the newest that parses among the branches)
 // takes its place if `remoteWins`. Sorted the same way, then by id: broken
-// tasks first (by id), then newest `updatedAt` first.
+// tasks first (by id), then newest `updatedAt` first. Each says whether
+// it's a draft (not on the final branch), which never changes the copy
+// shown.
 export const selectProjectTasks = createSelector(
-  [selectWorktrees, selectRemoteTasks],
-  (worktrees, remoteTasks): readonly ProjectTask[] => {
+  [selectWorktrees, selectRemoteTasks, selectFinalBranchTasks],
+  (worktrees, remoteTasks, finalBranchTasks): readonly ProjectTask[] => {
     const local = new Map<string, WorktreeCopy>()
     for (const worktree of worktrees) {
       for (const task of worktree.tasks) {
@@ -125,11 +156,19 @@ export const selectProjectTasks = createSelector(
     }
     const latest = new Map<string, ProjectTask>()
     for (const [id, { task, path }] of local) {
-      latest.set(id, { task, source: { kind: 'worktree', path } })
+      latest.set(id, {
+        task,
+        source: { kind: 'worktree', path },
+        draft: !finalBranchTasks.has(id),
+      })
     }
     for (const { branch, task } of remoteTasks) {
       if (remoteWins(task, local.get(task.id)?.task)) {
-        latest.set(task.id, { task, source: { kind: 'remote', branch } })
+        latest.set(task.id, {
+          task,
+          source: { kind: 'remote', branch },
+          draft: !finalBranchTasks.has(task.id),
+        })
       }
     }
     return [...latest.values()].sort(

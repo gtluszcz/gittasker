@@ -97,6 +97,20 @@
   }
 }
 
+/* The card of a draft task (`components/TaskCard.tsx`): diagonal stripes
+   like construction tape, between the card's own background and a
+   slightly different tone of it (`fill-tertiary` over it: a bit darker in
+   the light theme, a bit lighter in the dark one; the user's decision).
+   Only a background image, so the card keeps its size and place, and its
+   hover and pressed tints still show over it. */
+.draft-card {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 8px,
+    var(--color-fill-tertiary) 8px 16px
+  );
+}
+
 /* A task's body, rendered Markdown (`components/Markdown.tsx`), styled
    with the theme tokens only (no typography plugin) */
 .markdown {

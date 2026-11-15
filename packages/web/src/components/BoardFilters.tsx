@@ -4,6 +4,7 @@ import {
   filterChoices,
   inChoiceOrder,
   removeFilter,
+  sameFilters,
   setFilter,
   unfilteredFields,
 } from '@monorepo/web/src/boardFilters'
@@ -34,7 +35,8 @@ type Editing<Id extends string> =
   | { from: 'chip'; field: Id }
 
 // The board's filters, at the left end of the toolbar: the Filter button,
-// a chip per filter, then Reset (only with filters). The toolbar keeps
+// a chip per filter, then Reset (back to `start`, the filters the board
+// starts with; only while the filters differ from them). The toolbar keeps
 // them on its one line (`boardToolbarFit.ts`): the chips can be `cut`
 // short (each down to its `chipMinWidths`), or `collapsed` into the Filter
 // button, which then shows how many filters there are and lists them,
@@ -46,6 +48,7 @@ export function BoardFilters<Id extends string>({
   fieldIds,
   tasks,
   filters,
+  start,
   onChange,
   chips,
   chipMinWidths,
@@ -57,6 +60,8 @@ export function BoardFilters<Id extends string>({
   // picked from theirs
   tasks: readonly ParsedProjectTask[]
   filters: readonly BoardFilter<Id>[]
+  // The filters Reset goes back to
+  start: readonly BoardFilter<Id>[]
   onChange: (filters: readonly BoardFilter<Id>[]) => void
   chips: ToolbarStep['chips']
   // The least width of each filter's chip, in pixels, when they're `cut`
@@ -68,6 +73,7 @@ export function BoardFilters<Id extends string>({
   // A chip being edited went into the Filter button: its panel is gone
   if (collapsed && editing?.from === 'chip') setEditing(undefined)
   const addable = unfilteredFields(fieldIds, filters)
+  const canReset = !sameFilters(filters, start)
   // With the chips in it, the button also opens them
   const disabled = addable.length === 0 && !(collapsed && filters.length > 0)
   // The field picked in the Filter button's panel, if any
@@ -129,6 +135,7 @@ export function BoardFilters<Id extends string>({
                 // filter goes, as the one focused is gone
                 key={`overview-${String(filters.length)}`}
                 filters={filters}
+                canReset={canReset}
                 fields={fields}
                 addable={addable}
                 onEdit={pick}
@@ -136,7 +143,7 @@ export function BoardFilters<Id extends string>({
                   onChange(removeFilter(filters, field))
                 }}
                 onReset={() => {
-                  onChange([])
+                  onChange(start)
                 }}
               />
             ) : (
@@ -213,10 +220,10 @@ export function BoardFilters<Id extends string>({
           )
         })}
 
-      {!collapsed && filters.length > 0 && (
+      {!collapsed && canReset && (
         <ResetButton
           onReset={() => {
-            onChange([])
+            onChange(start)
             focusFilterButton()
           }}
         />
@@ -239,10 +246,12 @@ export function FilterButtonContent({ count }: { count: number }) {
 }
 
 // The Filter button's first step with the chips collapsed into it: the
-// filters as chips (a click edits one, its X removes it) and Reset, then
-// the fields with no filter yet
+// filters as chips (a click edits one, its X removes it) and Reset (while
+// they aren't the ones the board starts with), then the fields with no
+// filter yet
 function FilterOverview<Id extends string>({
   filters,
+  canReset,
   fields,
   addable,
   onEdit,
@@ -250,6 +259,7 @@ function FilterOverview<Id extends string>({
   onReset,
 }: {
   filters: readonly BoardFilter<Id>[]
+  canReset: boolean
   fields: FilterFields<Id>
   addable: readonly Id[]
   onEdit: (field: Id) => void
@@ -282,15 +292,17 @@ function FilterOverview<Id extends string>({
               </li>
             ))}
           </ul>
-          <div className="mt-1 px-1">
-            <ResetButton onReset={onReset} />
-          </div>
         </>
+      )}
+      {canReset && (
+        <div className="mt-1 px-1">
+          <ResetButton onReset={onReset} />
+        </div>
       )}
       {addable.length > 0 && (
         <div
           className={
-            filters.length > 0
+            filters.length > 0 || canReset
               ? 'mt-1.5 border-t border-separator pt-1'
               : undefined
           }
@@ -298,7 +310,7 @@ function FilterOverview<Id extends string>({
           <FieldList
             ids={addable}
             fields={fields}
-            autoFocus={filters.length === 0}
+            autoFocus={filters.length === 0 && !canReset}
             onPick={onEdit}
           />
         </div>
@@ -307,7 +319,8 @@ function FilterOverview<Id extends string>({
   )
 }
 
-// Removes every filter. Also offered by the board when no task matches,
+// Back to the filters the board starts with. Also offered by the board
+// when no task matches,
 // and by the Graph's Blockers panel (back to the start depths; `disabled`
 // while they're the start)
 export function ResetButton({

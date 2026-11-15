@@ -1,9 +1,10 @@
 import {
   BOARD_FIELD_IDS,
-  BOARD_FIELDS,
   DEFAULT_GROUPING,
+  FILTER_FIELD_IDS,
+  FILTER_FIELDS,
 } from '@monorepo/web/src/boardFields'
-import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import type { BoardFieldId, FilterFieldId } from '@monorepo/web/src/boardFields'
 import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import type { BoardGrouping } from '@monorepo/web/src/boardGrouping'
 import type { BoardPaneState } from '@monorepo/web/src/boardLayout'
@@ -24,6 +25,9 @@ type StoredGraph = Extract<StoredPane, { view: 'graph' }>['state']
 
 const isBoardField = (id: string | null): id is BoardFieldId =>
   BOARD_FIELD_IDS.some((known) => known === id)
+
+const isFilterField = (id: string): id is FilterFieldId =>
+  FILTER_FIELD_IDS.some((known) => known === id)
 
 const isSubtitleItem = (id: string): id is SubtitleItemId =>
   SUBTITLE_ITEM_IDS.some((known) => known === id)
@@ -54,11 +58,11 @@ function restoreGrouping(
 // the filter's editor still lists it.
 function restoreFilters(
   filters: StoredBoard['filters']
-): BoardFilter<BoardFieldId>[] {
-  const restored = new Map<BoardFieldId, BoardFilter<BoardFieldId>>()
+): BoardFilter<FilterFieldId>[] {
+  const restored = new Map<FilterFieldId, BoardFilter<FilterFieldId>>()
   for (const { field, condition } of filters) {
-    if (!isBoardField(field) || restored.has(field)) continue
-    const definition = BOARD_FIELDS[field]
+    if (!isFilterField(field) || restored.has(field)) continue
+    const definition = FILTER_FIELDS[field]
     const fixed: readonly string[] | undefined =
       'groups' in definition ? definition.groups : undefined
     const groups = condition.groups.filter(

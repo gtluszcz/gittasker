@@ -59,10 +59,15 @@ function task(id: string, title = id): TaskDto {
   }
 }
 
-const project = { id: 'abc123', name: 'repo', githubUrl: null }
+const project = {
+  id: 'abc123',
+  name: 'repo',
+  githubUrl: null,
+  finalBranch: 'main',
+}
 
 function worktree(path: string, tasks: TaskDto[] = []): WorktreeDto {
-  return { path, tasks }
+  return { path, branch: 'main', tasks }
 }
 
 function setup() {
@@ -109,6 +114,24 @@ describe('applyMessage', () => {
       worktreePath: '/a',
     })
     expect(state).toEqual([])
+  })
+
+  it('follows a worktree’s branch, in that worktree only', () => {
+    const a = worktree('/a', [task('t1')])
+    const b = worktree('/b')
+    let state = applyMessage([a, b], {
+      type: 'worktree.changed',
+      worktreePath: '/a',
+      branch: 'tasks/t1',
+    })
+    expect(state).toEqual([{ ...a, branch: 'tasks/t1' }, b])
+    expect(state[1]).toBe(b)
+    state = applyMessage(state, {
+      type: 'worktree.changed',
+      worktreePath: '/a',
+      branch: null,
+    })
+    expect(state[0]).toEqual({ ...a, branch: null })
   })
 
   it('adds, changes and removes tasks in their worktree only', () => {
@@ -206,7 +229,9 @@ describe('createProjectStore', () => {
     const { store, lastSocket } = setup()
     expect(store.getState().remoteTasks).toEqual([])
     lastSocket().open()
-    const first = [{ branch: 'origin/main', task: task('a') }]
+    const first = [
+      { branch: 'origin/main', task: task('a'), onFinalBranch: true },
+    ]
     lastSocket().receive({
       type: 'snapshot',
       project,
@@ -220,8 +245,8 @@ describe('createProjectStore', () => {
     store.subscribe(listener)
     const worktrees = store.getState().worktrees
     const next = [
-      { branch: 'origin/main', task: task('a') },
-      { branch: 'origin/tasks/b', task: task('b') },
+      { branch: 'origin/main', task: task('a'), onFinalBranch: true },
+      { branch: 'origin/tasks/b', task: task('b'), onFinalBranch: false },
     ]
     lastSocket().receive({ type: 'remote.changed', remoteTasks: next })
     expect(store.getState().remoteTasks).toEqual(next)

@@ -59,6 +59,9 @@ export type TaskDto = {
 
 export type WorktreeDto = {
   path: string
+  // The branch checked out in it (`main`, `tasks/abc`); `null` on a
+  // detached HEAD
+  branch: string | null
   tasks: TaskDto[]
 }
 
@@ -71,6 +74,9 @@ export type RemoteTaskDto = {
   // The remote-tracking branch it's on, as git shows it: `origin/main`
   branch: string
   task: TaskDto
+  // Whether the task has a copy on the remote's final branch
+  // (`origin/<ProjectDto.finalBranch>`), this one or another, parsed or not
+  onFinalBranch: boolean
 }
 
 // A watched project. `id` is short, URL-safe and stable: the
@@ -83,6 +89,12 @@ export type ProjectDto = {
   // `origin` remote; `null` with no `origin` or one that isn't on
   // github.com
   githubUrl: string | null
+  // The project's final branch: a task with no copy on it is a draft. A
+  // copy is on it when it's in a worktree on this branch or on `origin`'s
+  // branch of this name. `main`, or `master` for a project with no `main`
+  // (`filesystem/src/finalBranch.ts`), as the branches were when the
+  // watching started.
+  finalBranch: string
 }
 
 // Where the fetching of a watched project's `origin` remote stands
@@ -120,6 +132,8 @@ export type ServerMessage =
   | { type: 'fetch.changed'; fetch: FetchStateDto }
   | { type: 'worktree.added'; worktree: WorktreeDto }
   | { type: 'worktree.removed'; worktreePath: string }
+  // The worktree is on another branch (`null`: on none)
+  | { type: 'worktree.changed'; worktreePath: string; branch: string | null }
   | { type: 'task.added'; worktreePath: string; task: TaskDto }
   | { type: 'task.changed'; worktreePath: string; task: TaskDto }
   | { type: 'task.removed'; worktreePath: string; taskId: string }

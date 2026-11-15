@@ -20,7 +20,8 @@ const noFilters: ToolbarWidths = {
   filter: 60,
   filterCollapsed: 60,
   chips: [],
-  reset: 40,
+  // Not shown: the filters are the board's start
+  reset: undefined,
   columns: { full: 140, compact: 80 },
   sections: { full: 120, compact: 60 },
   layout: 50,
@@ -32,6 +33,7 @@ const twoFilters: ToolbarWidths = {
   ...noFilters,
   filterCollapsed: 80,
   chips: [150, 200],
+  reset: 40,
 }
 
 const step = (index: number): ToolbarStep => {
@@ -96,6 +98,18 @@ describe('stepWidth', () => {
     const narrowChip = { ...twoFilters, chips: [50] }
     expect(stepWidth(step(1), narrowChip)).toBe(
       60 + 50 + 40 + 2 * CONTROL_GAP + GROUP_GAP + compactRight
+    )
+  })
+
+  it('counts Reset only while it’s shown', () => {
+    // The start's one chip, with no Reset after it
+    const start: ToolbarWidths = { ...noFilters, chips: [100] }
+    expect(stepWidth(step(0), start)).toBe(
+      60 + CONTROL_GAP + 100 + GROUP_GAP + 140 + 120 + 50 + 30 + 3 * CONTROL_GAP
+    )
+    // No filters, which isn't the start: Reset alone after the button
+    expect(stepWidth(step(0), { ...noFilters, reset: 40 })).toBe(
+      60 + CONTROL_GAP + 40 + GROUP_GAP + 140 + 120 + 50 + 30 + 3 * CONTROL_GAP
     )
   })
 

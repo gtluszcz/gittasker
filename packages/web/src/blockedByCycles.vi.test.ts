@@ -49,6 +49,7 @@ function task(
       content: { ok: true, value: content },
     } as TaskDto,
     source: { kind: 'worktree', path: '/repo' },
+    draft: false,
     content,
   }
 }
@@ -291,7 +292,11 @@ describe('selectBlockedByCycles', () => {
       remoteTasks: [],
       fetch: null,
       worktrees: [
-        { path: '/repo', tasks: tasks.map(({ task }) => task) } as WorktreeDto,
+        {
+          path: '/repo',
+          branch: 'main',
+          tasks: tasks.map(({ task }) => task),
+        } as WorktreeDto,
       ],
     }) satisfies ProjectState
 

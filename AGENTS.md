@@ -232,6 +232,33 @@ them):
   no worktree has the task, or both parse and the remote one is newer
   (`remoteWins` in `selectProjectTasks`). Both steps are tested with
   made-up copies.
+- **Drafts and the final branch** (task xwQdx5wrWvpcSdpbPoEmr; the
+  user's words: "Finalised tasks are the ones that have at least one copy
+  on master", then "i think we should change naming: 'finalised' to
+  'draft'"): a task is a **draft** when no copy of it is on the project's
+  **final branch**, whichever copy the board shows for it. A copy is on
+  the final branch when it's in a worktree that has that branch checked
+  out (the files on disk, like every worktree copy, so committed or not,
+  pushed or not; the user's words: "local main is finalised as well even
+  if not pushed") or at the tip of `origin`'s branch of that name, as of
+  the last fetch. A copy that can't be parsed still counts; a worktree on
+  a detached HEAD is on no branch; a local final branch no worktree has
+  checked out isn't read (then only `origin`'s copy counts). The final
+  branch is one name per project (the user's words: "a branch chosen as
+  final, 'main' or 'master' by default"): `main`, or `master` when the
+  project has no `main`, `main` with neither, where "has" means a local
+  branch or a branch on `origin` (`filesystem/src/finalBranch.ts`,
+  `FINAL_BRANCH_CANDIDATES`, `chooseFinalBranch` and `readFinalBranch`,
+  the one place the names are; tested, also against real temporary
+  repos). Choosing it in the UI isn't built: a setting would replace
+  `readFinalBranch`'s result. Being a draft never changes which copy is
+  shown (Latest snapshot, above): a task on `main` whose newest copy is
+  on its task branch shows that copy and isn't a draft. It's live: a
+  task stops being a draft when its file appears on the final branch (a
+  merge into the main checkout, a checkout of the final branch, a fetch).
+  A project with no `origin` goes by its worktrees alone. What the
+  dashboard does with it: the board's Draft filter, on for new panes, and
+  striped cards (below, Filters and Draft cards).
 - **Relay model:** one agent per task. The next agent creates a worktree from
   the previous agent's branch and continues.
 
@@ -247,6 +274,16 @@ filesystem ──▶ server ──(websocket)──▶ web
   and syncs `Worktree`s; each `Worktree` watches its `tasks/` folder; each
   `Task` watches its file. All three are typed `EventEmitter`s; `Project`
   re-emits `worktree.*` and `task.*` events. Call `unwatch()` to stop.
+  **A worktree reports its branch** (the user's words: "worktree should
+  report which branch its on"): `Worktree.branch` (`main`, `tasks/abc`;
+  `null` on a detached HEAD or when git can't say), read with `git
+  symbolic-ref` when the worktree is found and again whenever the `HEAD`
+  file in the worktree's git folder changes (`git rev-parse
+  --absolute-git-dir`: `<repo>/.git`, or `<repo>/.git/worktrees/<name>`
+  for a linked one; the folder is watched, since git replaces the file),
+  so it follows a checkout. A change is the worktree's `branch.changed`
+  event, re-emitted by `Project` as `worktree.changed`. Tested against a
+  real temporary repo.
   The remote's branches aren't watched (they change only on a fetch) but
   read on demand, in `filesystem/src/remoteTasks.ts`:
   `createRemoteTaskReader(cwd)` gives `read()`, the `RemoteBranch`es
@@ -273,8 +310,9 @@ filesystem ──▶ server ──(websocket)──▶ web
   nothing at startup (there's no `PROJECT_PATH`): live data flows over
   the websocket at `/ws?project=<id>`, for a stored project's id. Each
   connection gets that project's `snapshot` (the project, a `ProjectDto`
-  `{ id, name, githubUrl }`, its worktrees, the remote's tasks and its
-  fetch state) first,
+  `{ id, name, githubUrl, finalBranch }`, its worktrees, each a
+  `WorktreeDto` with its `path`, `branch` and tasks, the remote's tasks
+  and its fetch state) first,
   then one message per event of that project only. Besides the web files,
   HTTP has `/api/health` and `/api/projects` (below); any other page path
   (no file extension, not under `/api` or `/ws`) gets `index.html`, the SPA
@@ -365,9 +403,12 @@ filesystem ──▶ server ──(websocket)──▶ web
 - **The remote's tasks on the wire** (`server/src/projectRegistry.ts`;
   above, Remote branches): for a watched project with an `origin` the
   registry keeps a `RemoteTaskReader` and the last list it gave, as
-  `RemoteTaskDto[]` (`{ branch, task }`, `branch` as git shows it,
-  `origin/tasks/abc`; `task` a `TaskDto` whose `path` is the file's path
-  in the repo): **one copy per task**, the one `selectRemoteTasks`
+  `RemoteTaskDto[]` (`{ branch, task, onFinalBranch }`, `branch` as git
+  shows it, `origin/tasks/abc`; `task` a `TaskDto` whose `path` is the
+  file's path in the repo; `onFinalBranch`: whether the task has a copy,
+  this one or another, parsed or not, on `origin/<final branch>`,
+  `tasksOnBranch` in `remoteTasks.ts`, which is all the page learns of
+  the copies that weren't picked): **one copy per task**, the one `selectRemoteTasks`
   picked, not every branch's copy, so the list is about as large as one
   worktree's tasks however many branches there are (about 650KB for this
   repo). It reads when the watching starts, without holding up the first
@@ -380,6 +421,14 @@ filesystem ──▶ server ──(websocket)──▶ web
   most once per fetch); a later snapshot has the current list. A read
   that fails is logged and keeps the last list. Nothing is read after
   the watching stops.
+- **Branches on the wire** (above, Drafts and the final branch): a
+  worktree's branch is `WorktreeDto.branch`, in the snapshot and in
+  `worktree.added`, and a change of it is a `worktree.changed` message
+  (`{ worktreePath, branch }`). The project's final branch is
+  `ProjectDto.finalBranch`, which the registry reads when it starts
+  watching, like `githubUrl`: a project that gets a `main` later shows it
+  after the next watch (e.g. a page reload). The remote's part is
+  `RemoteTaskDto.onFinalBranch`.
 - **Data folder (`dataDir`):** `server/src/dataStore.ts` keeps
   `<dataDir>/data.json`: `{ "projects": { "<id>": { "path": "…" } } }`.
   Other top-level keys are kept when it's rewritten. The folder and file are
@@ -471,13 +520,17 @@ filesystem ──▶ server ──(websocket)──▶ web
   Components read live state with `useProject` (`useSyncExternalStore` on
   the loader's store) or derived state with `useProjectSelector(selector)`.
   **Selectors** live in `web/src/projectSelectors.ts`, built with
-  `reselect`'s `createSelector` on `state.worktrees` and
-  `state.remoteTasks` (immutable, so the
+  `reselect`'s `createSelector` on `state.worktrees`,
+  `state.remoteTasks` and the project's final branch (immutable, so the
   result keeps its reference until they change; a selector passed
   to `useProjectSelector` must be memoized like this, or React loops):
   `selectProjectTasks` (each task once, the Latest snapshot rule, with
   where its copy came from, its `source`, a `TaskSource`: `{ kind:
-  'worktree', path }` or `{ kind: 'remote', branch }`) and `selectBoardTasks` (the parsed tasks,
+  'worktree', path }` or `{ kind: 'remote', branch }`, and whether it's a
+  draft, `draft`, from `selectFinalBranchTasks`: the ids of the tasks
+  with a copy in a worktree on the final branch or marked `onFinalBranch`
+  by the server; the one place a draft is decided, for the filter and
+  the cards) and `selectBoardTasks` (the parsed tasks,
   newest `updatedAt` first, then by id, plus the unparsable files, by id;
   each board pane filters them, below, outside the selectors). Status labels and
   colors, and type labels, order (`TASK_TYPES`) and icons, are in
@@ -640,7 +693,10 @@ filesystem ──▶ server ──(websocket)──▶ web
     afterwards by `restoreScreen` (`restoreScreen.ts`), which drops the
     ones that are gone (a grouping field falls back to the start's, a
     filter on a gone field or left with no group is dropped), so **adding
-    a board field or a subtitle item needs no new version**. Task ids and
+    a board field, a filter-only field or a subtitle item needs no new
+    version** (the Draft filter came without one: a setup saved before it
+    opens with the filters it had, none included, and an older build
+    drops a `draft` filter it doesn't know). Task ids and
     open-ended groups are kept as they are: a gone root shows the usual
     empty state, a filter or closed column for a group with no tasks does
     nothing. **Adding a view needs a new version** (its state needs a
@@ -1101,8 +1157,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   8oMcRiXyA0FWX9FnFEoi1, the user's decision: "the columns on the board
   that don't have any tasks should not be displayed"), whatever the
   field, counting the tasks the pane's filters leave, so a column comes
-  and goes live with its tasks; with no tasks and no filters the board
-  says "No tasks yet". Each column opens and closes **with its chevron
+  and goes live with its tasks; a project with no tasks at all says "No
+  tasks yet", whatever the filters. Each column opens and closes **with its chevron
   only** (closed: a sideways strip with its name and count, compact
   (the user's review): 34px wide, the 22px chevron (`CONTROL_SQUARE`)
   with 6px (`p-1.5`) around it, 12px text), starting
@@ -1162,7 +1218,27 @@ filesystem ──▶ server ──(websocket)──▶ web
   (`web/src/components/TaskCard.tsx`, with its subtitle), used by the
   board and as the Graph's nodes, and the eye button is one,
   `SubtitlePicker` (`web/src/components/SubtitlePicker.tsx`); never copy
-  either. **Grouping fields:** what
+  either. **Draft cards** (task xwQdx5wrWvpcSdpbPoEmr, the user's words:
+  "a task card that is draft should be displayed with a background being
+  stripes like on a yellow/black buildign tape liek construction", then
+  "the stripe should be between current card background color and and bit
+  lighter tone in dark mode and bit darek tone in dark mode", the second
+  "dark mode" read as light mode): a draft's `TaskCard` (`task.draft`;
+  above, Drafts and the final branch) has diagonal stripes as its
+  background, wherever it's shown: on a board whose Draft filter lets
+  drafts through and on the Graph's nodes, which show every task. The
+  stripes alternate between the card's own background and
+  `fill-tertiary` over it, so a bit darker in the light theme and a bit
+  lighter in the dark one, with no colour of their own: 8px bands at 45°
+  (`.draft-card` in `index.css`, the orchestrator's and worker's choice
+  by eye). Only a background image: the card keeps its size and place,
+  its hover and pressed tints show over the stripes, and the glow, the
+  dimming and the focus ring are unchanged; in the Graph the stripes
+  scale with the card. Screen readers get "(draft)" in the card's name,
+  before "(unblocked)" or "(finished)". Broken-file cards and the Graph's
+  placeholders are never striped. The task dialog has a "Draft" row
+  ("Not on the final branch yet") for a draft, none otherwise.
+  **Grouping fields:** what
   the columns and the sections group by is chosen in the board toolbar
   (both list the fields in `BOARD_FIELDS` order: Columns: Status | Day |
   Type | Tag; Sections: Status | Day | Type | Tag | None; start: status
@@ -1390,22 +1466,38 @@ filesystem ──▶ server ──(websocket)──▶ web
   without one, e.g. days, by a comma; inline text, so a long list is cut
   mid-label with an ellipsis, the tooltip has it all; a click opens the
   same values to change them, with
-  Apply; its `Xmark` removes it) and Reset (only with filters). The chips
+  Apply; its `Xmark` removes it) and Reset (back to the filters a board
+  starts with, `DEFAULT_FILTERS`, below; only while the filters differ
+  from them, `sameFilters`, so with no filters too). The chips
   never wrap: in a narrow pane they're cut short, then go into the Filter
   button (above, One line at every width). One filter per field; values within a filter are
   OR, filters are AND; a task with several groups matches by any. A
-  filter's dimensions are the grouping fields (`BOARD_FIELDS`), its
-  values their groups: fixed groups all listed, open-ended ones only
+  filter's dimensions are `FILTER_FIELDS` (`boardFields.ts`): the
+  grouping fields (`BOARD_FIELDS`), then the fields offered only as
+  filters, which the Columns and Sections selectors don't list; its
+  values are their groups: fixed groups all listed, open-ended ones only
   those the project's tasks have (plus any already picked), in the
   field's order. Nothing in the filter code or the toolbar names a
   field, so a new `BOARD_FIELDS` entry gets filters for free (shown with
   a temporary Area field, then removed; `boardFilters.vi.test.ts` uses
-  made-up fields and checks every real field). Room left, not built: a
+  made-up fields and checks every real field). **A filter-only field is
+  one entry in `FILTER_FIELDS`**, defined like a grouping field. There's
+  one, **Draft** (task xwQdx5wrWvpcSdpbPoEmr; the user's words: "I need a
+  filter that will show me only finalised tasks, should be on by
+  default", before the naming changed to drafts): field id `draft`, the
+  values Yes (`yes`: the drafts) and No (`no`: the tasks on the final
+  branch), both checked showing everything (the id and the Yes/No
+  wording are the orchestrator's choices). **A new board pane starts
+  with "Draft: No"** (`DEFAULT_FILTERS`, in `INITIAL_BOARD_PANE`: a new
+  project's first pane, a pane switched to the Board view, Default after
+  unreadable data), so drafts are hidden until the chip is changed or
+  removed; a split copies its pane's filters, and Reset goes back to
+  "Draft: No" alone. Panes in setups saved before it keep the filters
+  they had (the user's decision: no migration turns it on); there, Reset
+  is offered, since no filters isn't the start. Room left, not built: a
   filter is `{ field, condition }`, and the one condition kind is
   `oneOf` (picked groups); another way to pick (e.g. a date range) would
-  be another kind, with its picker in `BoardFilters`; a field offered
-  only as a filter would be one more id in the list the toolbar passes
-  to `BoardFilters` (`fieldIds`), kept out of the grouping selectors.
+  be another kind, with its picker in `BoardFilters`.
   The board pane applies them: `filterTasks` gives the shown tasks (the
   board, its counts and the task dialog all use only those; the
   broken-files strip isn't filtered), and `restrictField` narrows the
@@ -1413,7 +1505,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   filter excludes are hidden (they come back, open or closed as they
   were, when the filter goes). When no task matches, the
   board is hidden (kept mounted) behind "No tasks match the filters" and
-  a Reset. Filters are the board pane's, saved with the setup, never put
+  a Reset (left out while the filters are the start's, e.g. a project
+  whose tasks are all drafts: the "Draft: No" chip is the way out). Filters are the board pane's, saved with the setup, never put
   in the URL. **Two layouts:** horizontal (the default;
   columns left to right) and vertical (`VerticalColumn`: the same columns
   stacked top to bottom, full width, one full-width card per row, the
@@ -1675,10 +1768,11 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   repo links, the fetch note, the
   dashboard setup's
   format, profiles and saving, the project
-  store with a fake socket and fake timers, the Latest snapshot rule with
-  made-up worktree and remote copies); the `Task` watcher,
+  store with a fake socket and fake timers, the Latest snapshot rule and
+  drafts with made-up worktree and remote copies); the `Task` watcher,
   `checkOpenPath` and dashboard store tests use real temporary folders,
-  and the `gitFetch` and remote task reader tests real temporary repos (a
+  and the `gitFetch`, remote task reader, worktree branch and final
+  branch tests real temporary repos (a
   bare `origin` and two clones); the fetch schedule is tested with a fake fetch and fake timers. New logic comes with tests. The web's config
   extends `vite.config.ts` and pins `TZ` to `Europe/Warsaw`, so tests of
   local days give the same result on every machine.

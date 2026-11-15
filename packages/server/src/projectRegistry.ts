@@ -1,7 +1,9 @@
+import { readFinalBranch } from '@monorepo/filesystem/src/finalBranch'
 import { Project } from '@monorepo/filesystem/src/project'
 import {
   createRemoteTaskReader,
   selectRemoteTasks,
+  tasksOnBranch,
 } from '@monorepo/filesystem/src/remoteTasks'
 import { createFetchSchedule } from '@monorepo/server/src/fetchSchedule'
 import type { FetchSchedule } from '@monorepo/server/src/fetchSchedule'
@@ -77,10 +79,13 @@ export function createProjectRegistry(
     // Read once per watch: a changed `origin` shows after the project is
     // watched again (e.g. a page reload)
     const origin = projectOrigin(path)
+    // Also once per watch
+    const finalBranch = readFinalBranch(path)
     const dto: ProjectDto = {
       id,
       name,
       githubUrl: origin === null ? null : githubUrl(origin),
+      finalBranch,
     }
     const project = new Project(path)
     const clients = new Set<Client>()
@@ -103,8 +108,10 @@ export function createProjectRegistry(
       let sent = '[]'
       const readRemoteTasks = async () => {
         try {
-          const remoteTasks = selectRemoteTasks(await reader.read()).map(
-            serializeRemoteTask
+          const branches = await reader.read()
+          const onFinalBranch = tasksOnBranch(branches, `origin/${finalBranch}`)
+          const remoteTasks = selectRemoteTasks(branches).map((copy) =>
+            serializeRemoteTask(copy, onFinalBranch)
           )
           const text = JSON.stringify(remoteTasks)
           // Not after the watching stopped, and not for the same list
@@ -141,6 +148,13 @@ export function createProjectRegistry(
     })
     project.on('worktree.removed', (worktree) => {
       broadcast({ type: 'worktree.removed', worktreePath: worktree.path })
+    })
+    project.on('worktree.changed', (worktree) => {
+      broadcast({
+        type: 'worktree.changed',
+        worktreePath: worktree.path,
+        branch: worktree.branch,
+      })
     })
     project.on('task.added', (task, worktree) => {
       broadcast({

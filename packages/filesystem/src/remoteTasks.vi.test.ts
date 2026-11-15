@@ -13,6 +13,7 @@ import {
   createRemoteTaskReader,
   MAX_REMOTE_TASK_BYTES,
   selectRemoteTasks,
+  tasksOnBranch,
 } from '@monorepo/filesystem/src/remoteTasks'
 import type {
   RemoteBranch,
@@ -381,5 +382,31 @@ describe('selectRemoteTasks', () => {
   it('has nothing for no branches', () => {
     expect(selectRemoteTasks([])).toEqual([])
     expect(selectRemoteTasks([branch('origin/main')])).toEqual([])
+  })
+})
+
+describe('tasksOnBranch', () => {
+  const task = (id: string, content: RemoteTask['content']): RemoteTask => ({
+    id,
+    path: `tasks/${id}.md`,
+    content,
+  })
+  const parsed = (id: string) => task(id, parseTaskFile(taskText(id)))
+  const branches: RemoteBranch[] = [
+    {
+      name: 'origin/main',
+      tasks: [parsed('a'), task('b', new Error('Missing frontmatter'))],
+    },
+    { name: 'origin/tasks/c', tasks: [parsed('a'), parsed('c')] },
+  ]
+
+  it('gives the tasks with a copy on the branch, parsed or not', () => {
+    expect([...tasksOnBranch(branches, 'origin/main')]).toEqual(['a', 'b'])
+    expect([...tasksOnBranch(branches, 'origin/tasks/c')]).toEqual(['a', 'c'])
+  })
+
+  it('gives none for a branch the remote doesn’t have', () => {
+    expect(tasksOnBranch(branches, 'origin/master').size).toBe(0)
+    expect(tasksOnBranch([], 'origin/main').size).toBe(0)
   })
 })

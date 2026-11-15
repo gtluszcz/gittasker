@@ -1,16 +1,17 @@
 ---
-title: Filter the board to finalised tasks, on by default
+title: Hide draft tasks on the board by default
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-15T10:23:00.899Z
+updatedAt: 2026-11-15T10:28:19.082Z
 createdAt: 2026-11-15T10:13:34.346Z
 summary: >-
-  The board shows every task from every worktree and remote branch, also
-  ones that only exist on a task branch. Add a "Finalised" board filter
-  (a task is finalised when a copy of it is on the project's final branch,
-  main or master by default, local or on origin), on by default for new
-  board panes, with worktrees reporting which branch they're on.
+  A task with no copy on the project's final branch (main, else master;
+  a worktree checked out on it, or origin's branch) is a draft. Worktrees
+  report their branch live, the board has a filter-only "Draft" field
+  (Yes/No), new board panes start with "Draft: No" and Reset returns to
+  it, and a draft's card is striped in two tones of the card colour.
+  Saved setups are untouched (no new setup version).
 areas: [filesystem, server, web]
 tags: [board]
 related: [KxnNpvf7XFpsPbFvpSY7g]
@@ -129,9 +130,80 @@ finalised tasks by default, with a filter they can change or remove.
 
 ### Summary
 
-In progress. Worktrees report their branch, the project has a final
-branch, and the board has the new filter, on for new panes; being renamed
-from "finalised" to "draft" (below), then docs and a check in the real app.
+Done. A task with no copy on the project's final branch is a draft; new
+board panes hide drafts with a "Draft: No" filter chip, and a draft's
+card is striped wherever it's shown. The naming and the stripes came from
+the user after work started (Decisions, below), so where the definition
+says "finalised", read "not a draft".
+
+### What was done
+
+- **Worktrees report their branch.** Each worktree's live state has the
+  branch checked out in it (none on a detached HEAD), re-read whenever
+  its `HEAD` changes, so a checkout shows without a reload; the page gets
+  it in the snapshot and as a `worktree.changed` message.
+- **The final branch** is `main`, or `master` for a project with no
+  `main` (a local branch or one on `origin`), `main` with neither; one
+  module has the names. It's part of the project's data in the snapshot.
+- **The remote's part:** each task's copy from the remote says whether
+  the task has a copy on `origin`'s final branch (any copy, parsed or
+  not), since the page only gets one copy per task.
+- **Draft, decided in one place:** a selector over the worktrees, the
+  remote's tasks and the final branch gives each shown task `draft`; the
+  filter and the cards both read it. The copy shown never changes.
+- **The Draft filter:** a filter-only field (Yes: drafts, No: tasks on
+  the final branch), listed in the Filter button after the grouping
+  fields and not in Columns or Sections. New board panes start with
+  "Draft: No"; Reset goes back to that and is offered whenever the
+  filters differ from it (also with no filters); the toolbar's one-line
+  fitting counts Reset only while it's shown.
+- **Empty states:** a project with no tasks says "No tasks yet" whatever
+  the filters; "No tasks match the filters" has its Reset only when the
+  filters aren't the start's.
+- **Draft cards:** diagonal 8px stripes at 45 degrees between the card's
+  background and the tertiary fill over it (darker in light, lighter in
+  dark), on the board and the Graph's nodes; "(draft)" in the card's name
+  for screen readers; a "Draft" row in the task dialog.
+- **Saved setups:** no new setup version and no migration. A stored
+  `draft` filter is restored like any other; a setup with no filters
+  opens with none.
+- `AGENTS.md` covers all of it.
+
+### How it was checked
+
+- Vitest: the final branch (pure, and real temporary repos), a
+  worktree's branch following checkouts (real repo, main and linked
+  worktrees, through the project), the remote's tasks on a branch, the
+  draft selector (worktree on the final branch, remote, both, unparsable
+  copies, detached HEAD, `master`, the shown copy unchanged), the Draft
+  field and the start filters, comparing filters, the toolbar fit with
+  and without Reset, restoring setups, the store's `worktree.changed`.
+  `yarn lint` and `yarn test` pass.
+- The real server and page (a scratch repo with a bare `origin`, a
+  teammate's clone and a task-branch worktree; a throwaway script, not
+  committed): a new pane showed "Draft: No" with no Reset and hid the two
+  drafts (one only in a task-branch worktree, one only on
+  `origin/tasks/d`), showing the tasks on unpushed local `main` and only
+  on `origin/main`; removing the chip showed the drafts striped and
+  offered Reset; "Draft: Yes" showed only them; merging the task branch
+  into local `main`, switching the main checkout to another branch and
+  back, and a fetch that brought a task to `origin/main` each updated the
+  board with no reload; a setup saved with no filters opened with none,
+  was left byte for byte until a change, and saved after Reset. The
+  stripes were looked at in light and dark, on the board (with the hover
+  tint) and in the Graph at 100% and 33% next to the blue and green
+  glows.
+
+### Key findings
+
+- The page couldn't tell which branches a task's remote copies are on
+  (one copy per task on the wire), so the server marks it per task.
+- A worktree's `HEAD` is in its git folder, which for a linked worktree
+  is outside the worktree, and git replaces the file, so the folder is
+  watched.
+- A project whose trunk is neither `main` nor `master` (e.g. `develop`)
+  has only drafts: a new pane then shows "No tasks match the filters"
+  until the chip is removed. Choosing the final branch is the follow-up.
 
 ### Decisions
 
@@ -166,3 +238,28 @@ from "finalised" to "draft" (below), then docs and a check in the real app.
   the second "dark mode" as light mode). The diagonal bands stay; they
   alternate between the card's background and a slightly darker tone of it
   in the light theme, a slightly lighter one in the dark theme.
+- Stripes: 8px bands at 45 degrees, the second tone being the existing
+  tertiary fill over the card (no new colour token); picked by eye in
+  both themes. Hover and pressed tints lie over the stripes and stay
+  visible.
+- The final branch is read when the project starts being watched, like
+  its GitHub URL: a project that gets a `main` later shows it after the
+  next watch (a reload). Following it live was left out as not worth the
+  moving parts.
+- Reset compares filters ignoring their order.
+- "No tasks yet" now depends only on the project having no tasks, since
+  a new pane always has a filter.
+- The task dialog got a "Draft" row ("Not on the final branch yet"), as
+  it was nearly free.
+- The task's title was changed to the new naming, as the orchestrator
+  allowed.
+
+### Follow-ups
+
+- Choosing the final branch per project (a setting), for projects whose
+  trunk isn't `main` or `master`.
+- Reading the local final branch from git when no worktree has it
+  checked out.
+- The board toolbar's documented example widths (which step applies at
+  which pane width) were measured with no filters; with the start's chip
+  they shift a little and weren't re-measured.

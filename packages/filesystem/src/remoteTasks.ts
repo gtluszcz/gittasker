@@ -157,6 +157,16 @@ export function selectRemoteTasks(
   return [...best.values()].sort((a, b) => compareText(a.task.id, b.task.id))
 }
 
+// The ids of the tasks with a copy on the branch `name` (`origin/main`),
+// parsed or not; none if there's no such branch
+export function tasksOnBranch(
+  branches: readonly RemoteBranch[],
+  name: string
+): ReadonlySet<string> {
+  const branch = branches.find((branch) => branch.name === name)
+  return new Set(branch?.tasks.map((task) => task.id))
+}
+
 // Negative when `a` is the better copy
 function compareCopies(a: RemoteTaskCopy, b: RemoteTaskCopy): number {
   const aContent = a.task.content

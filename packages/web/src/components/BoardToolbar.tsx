@@ -1,7 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { BOARD_FIELD_IDS, BOARD_FIELDS } from '@monorepo/web/src/boardFields'
-import type { BoardFieldId } from '@monorepo/web/src/boardFields'
+import {
+  BOARD_FIELD_IDS,
+  BOARD_FIELDS,
+  DEFAULT_FILTERS,
+  FILTER_FIELD_IDS,
+  FILTER_FIELDS,
+} from '@monorepo/web/src/boardFields'
+import type { BoardFieldId, FilterFieldId } from '@monorepo/web/src/boardFields'
+import { sameFilters } from '@monorepo/web/src/boardFilters'
 import type { BoardFilter } from '@monorepo/web/src/boardFilters'
 import { chooseColumns, chooseSections } from '@monorepo/web/src/boardGrouping'
 import type { BoardLayout } from '@monorepo/web/src/boardLayout'
@@ -67,8 +74,8 @@ export function BoardToolbar({
 }: {
   // All the board's tasks, before the filters
   tasks: readonly ParsedProjectTask[]
-  filters: readonly BoardFilter<BoardFieldId>[]
-  onFiltersChange: (filters: readonly BoardFilter<BoardFieldId>[]) => void
+  filters: readonly BoardFilter<FilterFieldId>[]
+  onFiltersChange: (filters: readonly BoardFilter<FilterFieldId>[]) => void
 }) {
   const row = useRef<HTMLDivElement>(null)
   const measures = useRef<HTMLDivElement>(null)
@@ -83,12 +90,14 @@ export function BoardToolbar({
 
   return (
     <div ref={row} className="relative flex items-center gap-3">
-      {/* Every field the board can group by is a filter's dimension */}
+      {/* Every field the board can group by is a filter's dimension, and
+          so are the filter-only fields */}
       <BoardFilters
-        fields={BOARD_FIELDS}
-        fieldIds={BOARD_FIELD_IDS}
+        fields={FILTER_FIELDS}
+        fieldIds={FILTER_FIELD_IDS}
         tasks={tasks}
         filters={filters}
+        start={DEFAULT_FILTERS}
         onChange={onFiltersChange}
         chips={step.chips}
         chipMinWidths={(widths?.chips ?? []).map((width) =>
@@ -122,7 +131,8 @@ function readWidths(row: HTMLElement, measures: HTMLElement): ToolbarWidths {
     filter: one('filter'),
     filterCollapsed: one('filter-collapsed'),
     chips: measuredWidths(measures, 'chip'),
-    reset: one('reset'),
+    // Measured only while it's shown
+    reset: measuredWidths(measures, 'reset')[0],
     columns: { full: one('columns-full'), compact: one('columns-compact') },
     sections: { full: one('sections-full'), compact: one('sections-compact') },
     layout: one('layout'),
@@ -139,7 +149,7 @@ function BoardMeasures({
   filters,
 }: {
   ref: RefObject<HTMLDivElement | null>
-  filters: readonly BoardFilter<BoardFieldId>[]
+  filters: readonly BoardFilter<FilterFieldId>[]
 }) {
   const { grouping } = useBoardGrouping()
   const ignore = () => undefined
@@ -158,7 +168,7 @@ function BoardMeasures({
       {filters.map((filter) => (
         <Measure key={filter.field} name="chip">
           <FilterChip
-            field={BOARD_FIELDS[filter.field]}
+            field={FILTER_FIELDS[filter.field]}
             condition={filter.condition}
             open={false}
             onEdit={ignore}
@@ -166,9 +176,11 @@ function BoardMeasures({
           />
         </Measure>
       ))}
-      <Measure name="reset">
-        <ResetButton onReset={ignore} />
-      </Measure>
+      {!sameFilters(filters, DEFAULT_FILTERS) && (
+        <Measure name="reset">
+          <ResetButton onReset={ignore} />
+        </Measure>
+      )}
       {(['full', 'compact'] as const).map((form) => (
         <Fragment key={form}>
           <Measure name={`columns-${form}`}>

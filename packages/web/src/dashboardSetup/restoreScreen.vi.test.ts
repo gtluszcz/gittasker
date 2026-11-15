@@ -112,6 +112,22 @@ describe('restoreScreen', () => {
     ).toEqual([{ field: 'tag', condition: { kind: 'oneOf', groups: ['one'] } }])
   })
 
+  it('keeps a board saved with no filters as it was, and the Draft filter', () => {
+    // Saved before new board panes started with "Draft: No"
+    expect(restoredBoard({ filters: [] }).filters).toEqual([])
+    expect(
+      restoredBoard({
+        filters: [
+          { field: 'status', groups: ['to_do'] },
+          { field: 'draft', groups: ['yes', 'gone'] },
+        ],
+      }).filters
+    ).toEqual([
+      { field: 'status', condition: { kind: 'oneOf', groups: ['to_do'] } },
+      { field: 'draft', condition: { kind: 'oneOf', groups: ['yes'] } },
+    ])
+  })
+
   it('keeps only a fixed field’s groups, dropping a filter left with none', () => {
     expect(
       restoredBoard({
