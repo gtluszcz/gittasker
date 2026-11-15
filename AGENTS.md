@@ -1222,16 +1222,19 @@ filesystem ──▶ server ──(websocket)──▶ web
   "a task card that is draft should be displayed with a background being
   stripes like on a yellow/black buildign tape liek construction", then
   "the stripe should be between current card background color and and bit
-  lighter tone in dark mode and bit darek tone in dark mode", the second
-  "dark mode" read as light mode): a draft's `TaskCard` (`task.draft`;
+  lighter tone in dark mode and bit darek tone in dark mode", and, after
+  seeing it, "the stripes should be darker in dark mode and darker in
+  light mode" and "the change in tone should be smaller, stripe color
+  should be closer to original background"): a draft's `TaskCard` (`task.draft`;
   above, Drafts and the final branch) has diagonal stripes as its
   background, wherever it's shown: on a board whose Draft filter lets
   drafts through and on the Graph's nodes, which show every task. The
-  stripes alternate between the card's own background and
-  `fill-tertiary` over it, so a bit darker in the light theme and a bit
-  lighter in the dark one, with no colour of their own: 8px bands at 45°
-  (`.draft-card` in `index.css`, the orchestrator's and worker's choice
-  by eye). Only a background image: the card keeps its size and place,
+  stripes alternate between the card's own background and a slightly
+  darker tone of it in both themes, the `draft-stripe` token (`#f3f3f6`
+  on the light theme's white card, `#141416` on the dark theme's
+  `#1c1c1e`; the worker's choice by eye: subtle on purpose, a smaller
+  step than the `fill-tertiary` stripes it replaced, the pattern still
+  made out when looking at the card): 8px bands at 45° (`.draft-card` in `index.css`). Only a background image: the card keeps its size and place,
   its hover and pressed tints show over the stripes, and the glow, the
   dimming and the focus ring are unchanged; in the Graph the stripes
   scale with the card. Screen readers get "(draft)" in the card's name,
@@ -1542,7 +1545,8 @@ filesystem ──▶ server ──(websocket)──▶ web
   values; the dark values override the same variables once, in
   `:root { @variant dark { … } }`): `grouped`,
   `grouped-secondary` (cards, list rows), `label`, `label-secondary`,
-  `label-tertiary`, `separator`, `fill`, `fill-tertiary`, `backdrop` (the
+  `label-tertiary`, `separator`, `fill`, `fill-tertiary`, `draft-stripe` (the
+  darker bands of a draft card's stripes), `backdrop` (the
   dimmed page behind a modal), `system-gray|blue|orange|green|red`. Use
   these names (`bg-grouped`, `text-label-secondary`), never raw colors; every page does. **Auto /
   Light / Dark:** the root route's component, `web/src/pages/Root.tsx`,
