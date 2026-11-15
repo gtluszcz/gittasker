@@ -2,8 +2,8 @@
 title: Filter the board to finalised tasks, on by default
 version: 8
 type: feature
-status: to_do
-updatedAt: 2026-11-15T10:13:34.346Z
+status: in_progress
+updatedAt: 2026-11-15T10:14:46.194Z
 createdAt: 2026-11-15T10:13:34.346Z
 summary: >-
   The board shows every task from every worktree and remote branch, also
@@ -124,3 +124,10 @@ finalised tasks by default, with a filter they can change or remove.
 - A setup saved before the change opens with the panes and filters it
   had, and still saves.
 - The new logic has tests; `yarn lint` and `yarn test` pass.
+
+## Report
+
+### Summary
+
+Work started: reading the board filters, the worktree watcher and the
+remote task reader.
