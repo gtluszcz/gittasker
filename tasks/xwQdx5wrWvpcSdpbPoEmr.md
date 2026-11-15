@@ -3,7 +3,7 @@ title: Filter the board to finalised tasks, on by default
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-15T10:21:46.462Z
+updatedAt: 2026-11-15T10:23:00.899Z
 createdAt: 2026-11-15T10:13:34.346Z
 summary: >-
   The board shows every task from every worktree and remote branch, also
@@ -158,3 +158,11 @@ from "finalised" to "draft" (below), then docs and a check in the real app.
   text staying easy to read, the card keeping its size and place, colours
   through theme tokens, "(draft)" in the card's name for screen readers,
   broken-file cards and placeholders not striped.
+- **The stripes are two tones of the card's own colour, not yellow and
+  black** (the user's decision, passed on by the orchestrator; it
+  overrides the colours of the point above). The user's words: "the stripe
+  should be between current card background color and and bit lighter tone
+  in dark mode and bit darek tone in dark mode" (the orchestrator reads
+  the second "dark mode" as light mode). The diagonal bands stay; they
+  alternate between the card's background and a slightly darker tone of it
+  in the light theme, a slightly lighter one in the dark theme.
