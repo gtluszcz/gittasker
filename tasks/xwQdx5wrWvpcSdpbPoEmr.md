@@ -2,8 +2,8 @@
 title: Hide draft tasks on the board by default
 version: 8
 type: feature
-status: finished
-updatedAt: 2026-11-15T10:28:35.930Z
+status: in_progress
+updatedAt: 2026-11-15T10:31:54.877Z
 createdAt: 2026-11-15T10:13:34.346Z
 summary: >-
   A task with no copy on the project's final branch (main, else master;
