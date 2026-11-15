@@ -3,7 +3,7 @@ title: Filter the board to finalised tasks, on by default
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-15T10:14:46.194Z
+updatedAt: 2026-11-15T10:20:52.202Z
 createdAt: 2026-11-15T10:13:34.346Z
 summary: >-
   The board shows every task from every worktree and remote branch, also
@@ -129,5 +129,21 @@ finalised tasks by default, with a filter they can change or remove.
 
 ### Summary
 
-Work started: reading the board filters, the worktree watcher and the
-remote task reader.
+In progress. Worktrees report their branch, the project has a final
+branch, and the board has the new filter, on for new panes; being renamed
+from "finalised" to "draft" (below), then docs and a check in the real app.
+
+### Decisions
+
+- **Naming: "draft", not "finalised"** (the user's decision, passed on by
+  the orchestrator after work had started; it overrides the wording of the
+  definition above). The user's words: "i think we should change naming:
+  'finalised' to 'draft'". The rule is the same with the meaning inverted:
+  a task is a draft when it has no copy on the final branch (none in a
+  worktree checked out on it, none on `origin`'s branch of that name).
+  The filter field is "Draft" with the values Yes (drafts only) and No
+  (tasks on the final branch); a new board pane starts with "Draft: No",
+  and Reset goes back to "Draft: No" alone. Where the definition says
+  "finalised", read "not a draft".
+- The filter's field id (`draft`) and the Yes/No wording are the
+  orchestrator's choices, not the user's.
