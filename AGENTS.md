@@ -1820,7 +1820,26 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   their task is finished and the checks pass: from `tasks/<task id>`,
   against `main`, recording its
   number as the task's `pr` (`working-on-tasks` and `orchestrating-tasks`
-  have the steps). They
+  have the steps). **Screenshots on PRs** (the user's words: "i want our
+  workers to do screenshots of affected changes and attach them to PRs
+  using gh --attach"; a rule of this repo only, so it's here and not in
+  the skills: "the screenshot thing is local to this repo"): a worker
+  whose task changes anything the dashboard shows takes screenshots of
+  the changed parts in the real app, as it is after its last change, and
+  attaches them to its PR with `--attach`: `gh pr create --attach
+  './board.png#The board with the new filter'`, the flag repeated per
+  file, the text after `#` saying what the image shows; `gh pr edit
+  <number> --attach` adds one to a PR that's already open, e.g. after a
+  fix. One per state worth seeing: the light and the dark theme when
+  colours changed, each layout or view the change touches, before and
+  after where that helps, sized so the change is easy to find. They're
+  taken in the worker's one-off real-app check, saved outside its
+  worktree and never committed. A task with nothing to see gets none,
+  and the PR body says so. A worker that can't take or attach them says
+  so in its `DONE:` message and still opens the PR. The orchestrator
+  puts this in the worker's prompt and, when the worker finishes, checks
+  the PR has them.
+  They
   never merge it; the maintainer merges, or tells the orchestrator to.
   On any other branch (`main`, or one that isn't `tasks/<task id>`) an
   agent never pushes on its own, only when told to; the main session's
