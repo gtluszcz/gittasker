@@ -3,7 +3,7 @@ title: Filter the board to finalised tasks, on by default
 version: 8
 type: feature
 status: in_progress
-updatedAt: 2026-11-15T10:20:52.202Z
+updatedAt: 2026-11-15T10:21:46.462Z
 createdAt: 2026-11-15T10:13:34.346Z
 summary: >-
   The board shows every task from every worktree and remote branch, also
@@ -147,3 +147,14 @@ from "finalised" to "draft" (below), then docs and a check in the real app.
   "finalised", read "not a draft".
 - The filter's field id (`draft`) and the Yes/No wording are the
   orchestrator's choices, not the user's.
+- **A draft's card is striped like construction tape** (the user's
+  decision, passed on by the orchestrator after work had started; it
+  overrides the definition's "Out of scope: showing whether a task is
+  finalised on its card"). The user's words: "a task card that is draft
+  should be displayed with a background being stripes like on a
+  yellow/black buildign tape liek construction". The details are the
+  orchestrator's: diagonal yellow and black stripes in both themes,
+  wherever a draft's card is shown (the board and the Graph's nodes), the
+  text staying easy to read, the card keeping its size and place, colours
+  through theme tokens, "(draft)" in the card's name for screen readers,
+  broken-file cards and placeholders not striped.
