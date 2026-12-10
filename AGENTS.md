@@ -69,10 +69,10 @@ them):
   - **Instructions:** `AGENTS.md` is the real file, which opencode
     reads; `CLAUDE.md` is one line importing it, for Claude Code.
 
-  **Other projects** get the skills as the plugin (Claude Code only,
-  needs access to this repo) or as copies committed in their
-  `.agents/skills` (the user's decision, for a teammate on opencode
-  with no access to this repo: "lets go with commited copies", "it needs
+  **Other projects** get the skills as the plugin (Claude Code only)
+  or as copies committed in their
+  `.agents/skills` (the user's decision, for a teammate on opencode,
+  made while this repo was private: "lets go with commited copies", "it needs
   to be in .agents/skills"), made and refreshed with
   `plugins/gittasker/copy-skills.sh`, run from that project (a POSIX
   shell script, no dependencies). A copy has a comment under its
@@ -1797,7 +1797,7 @@ yarn workspace @monorepo/web build:electron  # → web/dist/electron (the app's 
   composition, env-var prefixes), not separate build-script files.
 - **Commits:** the maintainer commits directly to `main`, with short
   imperative subjects. Commit only when asked.
-- **Remote:** `origin` is the private GitHub repo `gtluszcz/gittasker`, with
+- **Remote:** `origin` is the public GitHub repo `gtluszcz/gittasker`, with
   `main` as the default branch. **Task branches** (the user's words:
   "workers should now work on task branches tasks/<id>, when on task
   branches they should push every time they update the task file. They

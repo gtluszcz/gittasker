@@ -27,16 +27,11 @@ to its `.gitignore`, where the workers' worktrees go.
 
 Which route:
 
-- Everyone on the project uses Claude Code and can read this repo: the
-  plugin (next section).
-- Someone uses opencode, or can't read this repo: committed copies
-  (below). Then the Claude Code users link to the copies and don't use
+- Everyone on the project uses Claude Code: the plugin (next section).
+- Someone uses opencode or another tool: committed copies (below). Then the Claude Code users link to the copies and don't use
   the plugin in that project.
 
 ## Claude Code: the plugin
-
-The repo is private, so you need read access to `gtluszcz/gittasker` with
-your git credentials (e.g. `gh auth login`).
 
 1. Add the marketplace and enable the plugin in the project's checked-in
    `.claude/settings.json`, so everyone working in the project gets it:
@@ -96,8 +91,8 @@ opencode reads no Claude Code plugins. It reads skill folders, among other
 places from a project's `.agents/skills`
 ([its docs](https://opencode.ai/docs/skills/)). So the project commits
 copies of the skills there, and everyone gets them with a pull. Only the
-person who makes the copies needs a gittasker checkout; the others need
-no access to this repo and install nothing.
+person who makes the copies needs a gittasker checkout; the others
+install nothing.
 
 ### Put the copies in the project
 

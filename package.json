@@ -1,5 +1,8 @@
 {
-  "name": "monorepo",
+  "name": "gittasker",
+  "private": true,
+  "description": "A dashboard for multi-agent coding workflows, with tasks kept as files in git",
+  "license": "UNLICENSED",
   "packageManager": "yarn@4.11.0",
   "workspaces": [
     "packages/*"
